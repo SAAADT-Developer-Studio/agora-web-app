@@ -20,18 +20,18 @@ import { loader } from "~/routes/story";
 
 type LoaderArgs = Parameters<typeof loader>[0];
 
-function load(storyId: string) {
+function load(storyId: string, search = "") {
   return loader({
     params: { storyId },
     context: {},
-    request: new Request(`https://vidik.si/zgodba/${storyId}`),
+    request: new Request(`https://vidik.si/zgodba/${storyId}${search}`),
   } as unknown as LoaderArgs);
 }
 
 /** The loader throws its redirects and 404s as Responses. */
-async function thrownResponse(storyId: string): Promise<Response> {
+async function thrownResponse(storyId: string, search = ""): Promise<Response> {
   try {
-    await load(storyId);
+    await load(storyId, search);
   } catch (error) {
     if (error instanceof Response) return error;
     throw error;
@@ -88,6 +88,19 @@ describe("story loader", () => {
       "public, max-age=300, s-maxage=300",
     );
     expect(resolveMergedStoryId).toHaveBeenCalledWith(expect.anything(), 5);
+  });
+
+  it("keeps the query string on redirects", async () => {
+    findFirst.mockResolvedValue({ ...liveStory, id: 5, storyArticles: [] });
+    resolveMergedStoryId.mockResolvedValue(9);
+    expect(
+      (await thrownResponse("5", "?utm_source=facebook")).headers.get(
+        "Location",
+      ),
+    ).toBe("/zgodba/9?utm_source=facebook");
+    expect(
+      (await thrownResponse("007", "?ref=x")).headers.get("Location"),
+    ).toBe("/zgodba/7?ref=x");
   });
 
   it("404s an empty story with nowhere to go", async () => {

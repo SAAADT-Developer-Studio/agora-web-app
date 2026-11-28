@@ -22,11 +22,12 @@ const DEVELOPING_WINDOW_MS = 3 * 60 * 60 * 1000;
 const STORY_WINDOW_MS = STORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 /**
- * 301 to a story's own URL. Short-lived at first: the Worker page cache keeps
- * redirects for their max-age, so a wrong one washes out quickly.
+ * 301 to a story's own URL, keeping the query string (campaign tags on shared
+ * links). Short-lived at first: the Worker page cache keeps redirects for
+ * their max-age, so a wrong one washes out quickly.
  */
-function storyRedirect(storyId: number) {
-  return redirect(`/zgodba/${storyId}`, {
+function storyRedirect(storyId: number, search: string) {
+  return redirect(`/zgodba/${storyId}${search}`, {
     status: 301,
     headers: { "Cache-Control": "public, max-age=300, s-maxage=300" },
   });
@@ -100,19 +101,20 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   });
 }
 
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ params, context, request }: Route.LoaderArgs) {
   const rawId = params.storyId;
   if (!rawId || !/^\d+$/.test(rawId)) {
     throw new Response("Story Not Found", { status: 404 });
   }
   const storyId = Number.parseInt(rawId, 10);
+  const { search } = new URL(request.url);
   // Beyond int4 the id query would error; no story can have that id.
   if (storyId > INT4_MAX) {
     throw new Response("Story Not Found", { status: 404 });
   }
   // `/zgodba/007` is the same story as `/zgodba/7`: one URL per story.
   if (rawId !== String(storyId)) {
-    throw storyRedirect(storyId);
+    throw storyRedirect(storyId, search);
   }
 
   const { db, measurer } = getAppContext(context);
@@ -174,7 +176,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     const mergedInto = await measurer.time("resolveMergedStory", () =>
       resolveMergedStoryId(db, storyId),
     );
-    if (mergedInto != null) throw storyRedirect(mergedInto);
+    if (mergedInto != null) throw storyRedirect(mergedInto, search);
     throw new Response("Story Not Found", { status: 404 });
   }
 
