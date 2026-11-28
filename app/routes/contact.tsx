@@ -1,16 +1,28 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { data, useFetcher, useSearchParams } from "react-router";
 import { Check } from "lucide-react";
-import { z } from "zod";
 import { ErrorComponent } from "~/components/error-component";
 import { feedback } from "~/drizzle/schema";
 import { readAnonymousUserId } from "~/lib/anonymousUserId";
 import { getAppContext } from "~/lib/appContext";
+import {
+  enforceFeedbackRateLimit,
+  feedbackClientKey,
+} from "~/lib/feedback/rateLimit";
+import {
+  FEEDBACK_MESSAGE_MAX as MESSAGE_MAX,
+  feedbackCopy,
+} from "~/lib/feedback/messages";
+import {
+  feedbackBodyTooLarge,
+  formPayloadTooLarge,
+  honeypotFilled,
+  parseFeedbackForm,
+} from "~/lib/feedback/submission";
 import { getSeoMetas } from "~/lib/seo";
 import { cn } from "~/lib/utils";
 import type { Route } from "./+types/contact";
 
-const MESSAGE_MAX = 5000;
 const CONTACT_EMAIL = "info@vidik.si";
 
 /** Keys match the `ck_feedback_kind` constraint on the `feedback` table. */
@@ -43,67 +55,65 @@ const KINDS = [
 
 type KindKey = (typeof KINDS)[number]["key"];
 
-const FeedbackSchema = z.object({
-  kind: z.enum(["idea", "issue", "rating", "other"]),
-  message: z.string().trim().min(3).max(MESSAGE_MAX),
-  email: z
-    .union([z.literal(""), z.email().max(320)])
-    .optional()
-    .transform((v) => v || null),
-  pagePath: z
-    .string()
-    .max(500)
-    .optional()
-    .transform((v) => (v && v.startsWith("/") ? v : null)),
-  userId: z
-    .union([z.literal(""), z.uuid()])
-    .optional()
-    .transform((v) => v || null),
-});
-
 type ActionResult =
   | { ok: true }
   | { ok: false; field?: "message" | "email"; error: string };
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const form = await request.formData();
+  if (feedbackBodyTooLarge(request.headers.get("content-length"))) {
+    return reject(400, {
+      field: "message",
+      error: feedbackCopy.messageTooLong,
+    });
+  }
 
-  // Honeypot: people never see this field, form-filling bots do.
-  const trap = form.get("website");
-  if (typeof trap === "string" && trap !== "") {
+  const form = await request.formData();
+  if (formPayloadTooLarge(form)) {
+    return reject(400, {
+      field: "message",
+      error: feedbackCopy.messageTooLong,
+    });
+  }
+
+  if (honeypotFilled(form)) {
     return { ok: true } satisfies ActionResult;
   }
 
-  const parsed = FeedbackSchema.safeParse({
-    kind: form.get("kind"),
-    message: form.get("message") ?? "",
-    email: form.get("email") ?? "",
-    pagePath: form.get("pagePath") ?? "",
-    userId: form.get("userId") ?? "",
-  });
-
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const field = issue?.path[0];
-    const result: ActionResult =
-      field === "email"
-        ? {
-            ok: false,
-            field: "email",
-            error:
-              "E-poštni naslov ni veljaven. Popravi ga ali pusti polje prazno.",
-          }
-        : field === "message"
-          ? {
-              ok: false,
-              field: "message",
-              error: "Sporočilo je prazno ali predolgo.",
-            }
-          : { ok: false, error: "Izberi, o čem nam pišeš." };
-    return data(result, { status: 400 });
+  const parsed = parseFeedbackForm(form);
+  if (!parsed.ok) {
+    return reject(400, parsed);
   }
 
-  const { db, measurer } = getAppContext(context);
+  const { db, measurer, cloudflare } = getAppContext(context);
+  const kv = cloudflare.env.VIDIK_CACHE;
+
+  let decision;
+  try {
+    decision = await enforceFeedbackRateLimit({
+      store: {
+        get: (key) => kv.get(key),
+        put: (key, value, options) => kv.put(key, value, options),
+      },
+      clientKey: feedbackClientKey(request),
+      message: parsed.data.message,
+      kind: parsed.data.kind,
+      keyPrefix: import.meta.env.DEV
+        ? "dev"
+        : cloudflare.env.ENVIRONMENT || "prod",
+    });
+  } catch (error) {
+    console.error("kontakt: rate limit check failed", error);
+    return reject(503, { error: feedbackCopy.unavailable });
+  }
+
+  if (!decision.allowed) {
+    return reject(
+      429,
+      { error: decision.error },
+      { "Retry-After": String(decision.retryAfterSeconds) },
+    );
+  }
+
   try {
     await measurer.time("feedback-insert", () =>
       db.insert(feedback).values({
@@ -113,16 +123,23 @@ export async function action({ request, context }: Route.ActionArgs) {
     );
   } catch (error) {
     console.error("kontakt: feedback insert failed", error);
-    return data(
-      {
-        ok: false,
-        error: `Sporočila nismo mogli shraniti. Poskusi znova ali piši na ${CONTACT_EMAIL}.`,
-      } satisfies ActionResult,
-      { status: 500 },
-    );
+    return reject(500, {
+      error: `Sporočila nismo mogli shraniti. Poskusi znova ali piši na ${CONTACT_EMAIL}.`,
+    });
   }
 
   return { ok: true } satisfies ActionResult;
+}
+
+function reject(
+  status: number,
+  body: { error: string; field?: "message" | "email" },
+  responseHeaders?: HeadersInit,
+) {
+  const result: ActionResult = body.field
+    ? { ok: false, field: body.field, error: body.error }
+    : { ok: false, error: body.error };
+  return data(result, { status, headers: responseHeaders });
 }
 
 export function headers() {
@@ -306,42 +323,60 @@ function FeedbackForm() {
           placeholder={active.placeholder}
           onChange={(e) => setLength(e.target.value.length)}
           aria-invalid={fieldError === "message" || undefined}
+          aria-errormessage={
+            fieldError === "message" && error ? ids.error : undefined
+          }
           className="text-primary placeholder:text-primary/35 block min-h-52 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-lg leading-relaxed outline-none md:px-6"
         />
 
-        <div className="border-primary/[0.08] flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center md:px-6">
-          <label htmlFor={ids.email} className="sr-only">
-            E-pošta za odgovor (neobvezno)
-          </label>
-          <input
-            id={ids.email}
-            type="email"
-            name="email"
-            autoComplete="email"
-            inputMode="email"
-            maxLength={320}
-            placeholder="E-pošta za odgovor (neobvezno)"
-            aria-invalid={fieldError === "email" || undefined}
-            className="text-primary placeholder:text-primary/40 dark:aria-invalid:decoration-leftred h-11 w-full min-w-0 shrink-0 bg-transparent text-[15px] outline-none aria-invalid:underline aria-invalid:decoration-red-700 aria-invalid:decoration-wavy aria-invalid:underline-offset-4 sm:w-auto sm:flex-1"
-          />
-          <div className="flex items-center justify-between gap-4 sm:justify-end">
-            {length > MESSAGE_MAX - 500 && (
-              <span
-                className={cn(
-                  "text-primary/50 text-sm tabular-nums",
-                  length >= MESSAGE_MAX && "dark:text-leftred text-red-700",
-                )}
-              >
-                {length} / {MESSAGE_MAX}
-              </span>
-            )}
-            <button
-              type="submit"
-              disabled={submitting}
-              className="bg-primary text-primary-text focus-visible:ring-primary/40 focus-visible:ring-offset-surface-light ml-auto inline-flex h-11 items-center justify-center rounded-full px-6 text-[15px] font-semibold transition-[opacity,transform] duration-200 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+        <div className="border-primary/[0.08] border-t px-4 py-3 md:px-6">
+          {error && (
+            <p
+              id={ids.error}
+              role="alert"
+              className="dark:text-leftred mb-3 text-sm font-medium text-pretty text-red-700"
             >
-              {submitting ? "Pošiljam …" : "Pošlji"}
-            </button>
+              {error}
+            </p>
+          )}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <label htmlFor={ids.email} className="sr-only">
+              E-pošta za odgovor (neobvezno)
+            </label>
+            <input
+              id={ids.email}
+              type="email"
+              name="email"
+              autoComplete="email"
+              inputMode="email"
+              maxLength={320}
+              placeholder="E-pošta za odgovor (neobvezno)"
+              aria-invalid={fieldError === "email" || undefined}
+              aria-errormessage={
+                fieldError === "email" && error ? ids.error : undefined
+              }
+              className="text-primary placeholder:text-primary/40 dark:aria-invalid:decoration-leftred h-11 w-full min-w-0 shrink-0 bg-transparent text-[15px] outline-none aria-invalid:underline aria-invalid:decoration-red-700 aria-invalid:decoration-wavy aria-invalid:underline-offset-4 sm:w-auto sm:flex-1"
+            />
+            <div className="flex items-center justify-between gap-4 sm:justify-end">
+              {length > MESSAGE_MAX - 500 && (
+                <span
+                  className={cn(
+                    "text-primary/50 text-sm tabular-nums",
+                    length >= MESSAGE_MAX && "dark:text-leftred text-red-700",
+                  )}
+                >
+                  {length} / {MESSAGE_MAX}
+                </span>
+              )}
+              <button
+                type="submit"
+                disabled={submitting}
+                aria-describedby={error ? ids.error : undefined}
+                className="bg-primary text-primary-text focus-visible:ring-primary/40 focus-visible:ring-offset-surface-light ml-auto inline-flex h-11 items-center justify-center rounded-full px-6 text-[15px] font-semibold transition-[opacity,transform] duration-200 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] disabled:cursor-wait disabled:opacity-60"
+              >
+                {submitting ? "Pošiljam …" : "Pošlji"}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -357,16 +392,6 @@ function FeedbackForm() {
           <input type="text" name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
-
-      {error && (
-        <p
-          id={ids.error}
-          role="alert"
-          className="dark:text-leftred mt-3 text-sm font-medium text-red-700"
-        >
-          {error}
-        </p>
-      )}
     </fetcher.Form>
   );
 }
