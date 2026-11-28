@@ -1,17 +1,8 @@
 const REEL_MOUNTED_KEY = "vidik.utrinki.v1.mounted";
 
-/** How long a reel-owned URL update may suppress a loader revalidation. */
-const SYNC_WINDOW_MS = 250;
-
-let syncingUntil = 0;
-
-/** The next in-reel URL change came from the reel, not from a link click. */
-export function markUtrinkiUrlSync() {
-  syncingUntil = Date.now() + SYNC_WINDOW_MS;
-}
-
-export function reelIsSyncingUrl() {
-  return Date.now() < syncingUntil;
+/** Same document, only the query changed (`?zgodba=`, back/forward, swipe). */
+export function isUtrinkiSearchChange(current: URL, next: URL) {
+  return current.pathname === "/utrinki" && next.pathname === "/utrinki";
 }
 
 /** History state the reel sets when it writes `?zgodba=` itself. */
@@ -79,17 +70,12 @@ export function shouldPinFocusedStory(input: {
 }
 
 export function shouldRevalidateUtrinki(input: {
-  currentPath: string;
-  nextPath: string;
-  syncing: boolean;
+  current: URL;
+  next: URL;
   defaultShouldRevalidate: boolean;
 }) {
-  if (
-    input.syncing &&
-    input.currentPath === "/utrinki" &&
-    input.nextPath === "/utrinki"
-  ) {
-    return false;
-  }
+  // Swipes and back/forward only change the query. Reloading the loader
+  // hands the reel a new `page.stories` and resets it to the first card.
+  if (isUtrinkiSearchChange(input.current, input.next)) return false;
   return input.defaultShouldRevalidate;
 }

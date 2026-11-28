@@ -53,7 +53,6 @@ import {
   isReelSyncedLocation,
   isReturningToReel,
   markReelMounted,
-  markUtrinkiUrlSync,
   reelMountedBefore,
   shouldPinFocusedStory,
 } from "~/lib/utrinki/navigation";
@@ -149,6 +148,14 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   );
   const [orderSeen, setOrderSeen] = useState(store.seen);
   const [clientReady, setClientReady] = useState(false);
+  // False until the post-reorder render. Marks before that stick to the
+  // server-first card, which the reader never actually had on screen.
+  const [settled, setSettled] = useState(false);
+  const blockMark = useRef(true);
+  /** Index we have actually settled on. Marks and the URL follow only this. */
+  const intendedIndex = useRef(0);
+  const positioned = useRef(false);
+  const aligned = useRef(false);
   const seenRef = useRef(store.seen);
   seenRef.current = store.seen;
   const openedSeen = useRef<SeenMap>({});
@@ -174,6 +181,13 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     inflightPage.current = null;
     loadedPages.current = new Set([page.page]);
     latestPage.current = page.page;
+    // A loader re-run briefly activates index 0 before the reorder. Hold
+    // marks for this commit so that flash is not stored as seen.
+    blockMark.current = true;
+    positioned.current = false;
+    aligned.current = false;
+    intendedIndex.current = 0;
+    setSettled(false);
     setPages([page.stories]);
     setHasMore(page.hasMore);
     setActiveIndex(0);
@@ -372,11 +386,48 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     return () => observer.disconnect();
   }, [visible.length, hasMore]);
 
+  useLayoutEffect(() => {
+    if (!settled || positioned.current) return;
+    if (page.focus !== undefined) {
+      intendedIndex.current = activeIndex;
+      positioned.current = true;
+      return;
+    }
+    const saved = readScroll(sessionStorage);
+    const index =
+      saved && saved.category === page.category
+        ? visible.findIndex((story) => story.id === saved.storyId)
+        : -1;
+    const savedStory = index >= 0 ? visible[index] : undefined;
+    const resume =
+      savedStory !== undefined &&
+      !isDeprioritized(
+        savedStory.updatedAt,
+        seenEntryFor(orderSeen, savedStory.id, savedStory.mergedFrom),
+      );
+    const next = resume ? index : 0;
+    intendedIndex.current = next;
+    positioned.current = true;
+    if (activeIndex !== next) setActiveIndex(next);
+    if (!resume) scrollerRef.current?.scrollTo?.({ top: 0 });
+  }, [settled, page.focus, page.category, activeIndex, visible, orderSeen]);
+
   useEffect(() => {
+    if (!settled || blockMark.current || !positioned.current) return;
     if (page.focus !== undefined) return;
     const saved = readScroll(sessionStorage);
     if (!saved || saved.category !== page.category) return;
     const index = visible.findIndex((story) => story.id === saved.storyId);
+    const savedStory = index >= 0 ? visible[index] : undefined;
+    if (
+      !savedStory ||
+      isDeprioritized(
+        savedStory.updatedAt,
+        seenEntryFor(orderSeen, savedStory.id, savedStory.mergedFrom),
+      )
+    ) {
+      return;
+    }
     if (index >= 0) {
       scrollToIndex(index, "auto");
       return;
@@ -390,9 +441,9 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
       const next = latestPage.current + 1;
       if (next <= saved.page) void fetchPage(next);
     }
-    // Restore once per loaded set.
+    // Restore once per loaded set, after the reorder has settled.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible.map((story) => story.id).join(","), page.category]);
+  }, [visible.map((story) => story.id).join(","), page.category, settled]);
 
   const flushDwell = () => {
     const current = dwell.current;
@@ -409,6 +460,8 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   const activeIndexRef = useRef(activeIndex);
   visibleRef.current = visible;
   activeIndexRef.current = activeIndex;
+  const settledRef = useRef(false);
+  settledRef.current = settled && !blockMark.current;
   const activeStoryId = visible[activeIndex]?.id;
 
   const markSeen = (story: UtrinkiStory) => {
@@ -422,6 +475,14 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   };
 
   useEffect(() => {
+    if (!positioned.current || !aligned.current) return;
+    intendedIndex.current = activeIndex;
+  }, [activeIndex]);
+
+  useEffect(() => {
+    if (!settled || blockMark.current || !positioned.current) return undefined;
+    if (activeIndex !== intendedIndex.current) return undefined;
+    aligned.current = true;
     const story = visible[activeIndex];
     if (!story) {
       flushDwell();
@@ -450,9 +511,11 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     };
     // remember identity changes every render; the card on screen is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex, activeStoryId, page.category, page.page]);
+  }, [settled, activeIndex, activeStoryId, page.category, page.page]);
 
   useEffect(() => {
+    if (!settled || blockMark.current || !positioned.current) return;
+    if (activeIndex !== intendedIndex.current) return;
     if (location.pathname !== "/utrinki") return;
     const story = visible[activeIndex];
     if (!story) return;
@@ -485,16 +548,17 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     }
     if (next === current || pendingUrl.current === next) return;
     pendingUrl.current = next;
-    const replace = storyInUrl == null || syncedKey.current === null;
-    markUtrinkiUrlSync();
+    // Replace, so a swipe does not add a history entry. Opening a story is
+    // a normal link and still pushes; Back from that story returns here.
     void navigate(next, {
-      replace,
+      replace: true,
       preventScrollReset: true,
       state: { utrinkiSync: true },
     });
     // location.key is read inside; the story id and the search are the triggers.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    settled,
     activeIndex,
     activeStoryId,
     historyAction,
@@ -524,6 +588,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
 
   useEffect(() => {
     const markCurrent = () => {
+      if (!settledRef.current) return;
       const story = visibleRef.current[activeIndexRef.current];
       if (story) rememberRef.current(story.id, story.updatedAt);
     };
@@ -547,6 +612,21 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Runs after the mark effect, so a reset in this commit can block marks
+  // and the following render is the one that records the card on screen.
+  useEffect(() => {
+    if (!clientReady) return;
+    blockMark.current = false;
+    setSettled(true);
+  }, [
+    clientReady,
+    orderSeen,
+    page.category,
+    page.page,
+    page.stories,
+    page.hasMore,
+  ]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

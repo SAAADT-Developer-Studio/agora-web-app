@@ -1,9 +1,6 @@
 import type { Route } from "./+types/utrinki";
 import { data, type ShouldRevalidateFunctionArgs } from "react-router";
-import {
-  reelIsSyncingUrl,
-  shouldRevalidateUtrinki,
-} from "~/lib/utrinki/navigation";
+import { shouldRevalidateUtrinki } from "~/lib/utrinki/navigation";
 import type { ReactNode } from "react";
 import { ErrorComponent } from "~/components/error-component";
 import { Header } from "~/components/header";
@@ -57,9 +54,8 @@ export function shouldRevalidate({
   defaultShouldRevalidate,
 }: ShouldRevalidateFunctionArgs) {
   return shouldRevalidateUtrinki({
-    currentPath: currentUrl.pathname,
-    nextPath: nextUrl.pathname,
-    syncing: reelIsSyncingUrl(),
+    current: currentUrl,
+    next: nextUrl,
     defaultShouldRevalidate,
   });
 }

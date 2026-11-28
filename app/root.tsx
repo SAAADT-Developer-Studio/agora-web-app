@@ -1,4 +1,12 @@
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import {
+  Links,
+  Meta,
+  Outlet,
+  Scripts,
+  ScrollRestoration,
+  type ShouldRevalidateFunctionArgs,
+} from "react-router";
+import { shouldRevalidateUtrinki } from "~/lib/utrinki/navigation";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -85,6 +93,19 @@ const queryClient = new QueryClient();
 
 export function loader() {
   return { renderedAt: new Date().toISOString() };
+}
+
+/** A swipe only changes `?zgodba=`. The root loader must not refetch for that. */
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return shouldRevalidateUtrinki({
+    current: currentUrl,
+    next: nextUrl,
+    defaultShouldRevalidate,
+  });
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {

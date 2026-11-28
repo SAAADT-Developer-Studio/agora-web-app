@@ -6,11 +6,14 @@ import {
   createMemoryRouter,
   MemoryRouter,
   RouterProvider,
+  useLoaderData,
   useLocation,
 } from "react-router";
 import { Toaster } from "sonner";
 import { UtrinkiFeed } from "~/components/utrinki/feed";
 import { fixtureUtrinkiPage } from "~/lib/utrinki/fixtures";
+import { shouldRevalidate as reelShouldRevalidate } from "~/routes/utrinki";
+import { shouldRevalidate as rootShouldRevalidate } from "~/root";
 import { UTRINKI_KEYS, UTRINKI_SCROLL_KEY } from "~/lib/utrinki/store";
 import type { UtrinkiPage, UtrinkiStory } from "~/lib/utrinki/model";
 
@@ -435,21 +438,37 @@ describe("utrinki feed", () => {
     expect(counterText()).not.toMatch(/od 2\./);
   });
 
-  it("keeps Back on the previous card instead of leaving the reel", async () => {
+  it("replaces the reel url on swipe, and Back from a story returns to that card", async () => {
     const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
     const stories = source.stories.slice(0, 3);
+    function ReelRoute() {
+      const loaded = useLoaderData() as ReturnType<typeof pageOf>;
+      return (
+        <>
+          <LocationEcho />
+          <UtrinkiFeed page={loaded} />
+        </>
+      );
+    }
     const router = createMemoryRouter(
       [
         { path: "/", element: <div>Domov</div> },
         {
           path: "/utrinki",
-          element: (
-            <>
-              <LocationEcho />
-              <UtrinkiFeed page={pageOf(stories, false)} />
-            </>
-          ),
+          loader({ request }) {
+            const focus = Number(
+              new URL(request.url).searchParams.get("zgodba"),
+            );
+            return {
+              ...pageOf(stories, false),
+              focus:
+                Number.isSafeInteger(focus) && focus > 0 ? focus : undefined,
+            };
+          },
+          shouldRevalidate: reelShouldRevalidate,
+          Component: ReelRoute,
         },
+        { path: "/zgodba/:storyId", element: <div>Zgodba</div> },
       ],
       { initialEntries: ["/", "/utrinki"], initialIndex: 1 },
     );
@@ -471,16 +490,119 @@ describe("utrinki feed", () => {
     });
 
     await act(async () => {
+      await router.navigate(`/zgodba/${stories[1].id}`);
+    });
+    expect(screen.getByText("Zgodba")).toBeTruthy();
+
+    await act(async () => {
       await router.navigate(-1);
     });
 
     await waitFor(() => {
       expect(screen.getByTestId("location").textContent).toContain(
-        `zgodba=${stories[0].id}`,
+        `zgodba=${stories[1].id}`,
       );
     });
-    expect(screen.queryByText("Domov")).toBeNull();
-    expect(counterText()).toContain(stories[0].title);
-    expect(counterText()).toMatch(/Sklop 1 od 3/);
+    expect(counterText()).toContain(stories[1].title);
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    expect(screen.getByText("Domov")).toBeTruthy();
+  });
+
+  it("does not mark or restore the server-first card before the reorder settles", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const [seenFirst, unseen] = source.stories;
+    localStorage.setItem(
+      UTRINKI_KEYS.seen,
+      JSON.stringify({
+        [String(seenFirst.id)]: {
+          seenAt: Date.now(),
+          updatedAt: seenFirst.updatedAt,
+        },
+      }),
+    );
+    const scrolls: number[] = [];
+    const setItem = sessionStorage.setItem.bind(sessionStorage);
+    vi.spyOn(sessionStorage, "setItem").mockImplementation((key, value) => {
+      if (key === UTRINKI_SCROLL_KEY) {
+        scrolls.push(JSON.parse(String(value)).storyId as number);
+      }
+      return setItem(key, value);
+    });
+
+    renderFeed(pageOf([seenFirst, unseen], false));
+
+    await waitFor(() => {
+      expect(
+        document
+          .querySelector("[data-feed-index='0']")
+          ?.getAttribute("data-story-id"),
+      ).toBe(String(unseen.id));
+    });
+    expect(scrolls.includes(seenFirst.id)).toBe(false);
+    expect(scrolls[0]).toBe(unseen.id);
+    expect(storedSeen()[String(unseen.id)]?.updatedAt).toBe(unseen.updatedAt);
+  });
+
+  it("does not reload the reel when back only changes the story query", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const stories = source.stories.slice(0, 3);
+    const [first, second] = stories;
+    let loads = 0;
+    function ReelRoute() {
+      const loaded = useLoaderData() as ReturnType<typeof pageOf>;
+      return (
+        <>
+          <LocationEcho />
+          <UtrinkiFeed page={loaded} />
+        </>
+      );
+    }
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/utrinki",
+          loader({ request }) {
+            loads += 1;
+            const focus = Number(
+              new URL(request.url).searchParams.get("zgodba"),
+            );
+            return {
+              ...pageOf(stories, false),
+              stories: stories.map((story) => ({ ...story })),
+              focus,
+            };
+          },
+          shouldRevalidate: reelShouldRevalidate,
+          Component: ReelRoute,
+        },
+      ],
+      {
+        initialEntries: [
+          `/utrinki?zgodba=${first.id}`,
+          `/utrinki?zgodba=${second.id}`,
+        ],
+        initialIndex: 1,
+      },
+    );
+
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(counterText()).toContain(second.title);
+    });
+    const loadsAfterOpen = loads;
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+
+    await waitFor(() => {
+      expect(counterText()).toContain(first.title);
+    });
+    expect(loads).toBe(loadsAfterOpen);
+    expect(counterText()).not.toMatch(/Sklop 1 od/);
   });
 });

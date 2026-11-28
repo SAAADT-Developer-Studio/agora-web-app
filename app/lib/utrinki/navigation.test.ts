@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isReturningToReel,
+  isUtrinkiSearchChange,
   shouldPinFocusedStory,
   shouldRevalidateUtrinki,
 } from "~/lib/utrinki/navigation";
@@ -52,28 +53,28 @@ describe("utrinki focus and history", () => {
     ).toBe(false);
   });
 
-  it("skips a loader reload only while the reel is writing its own url", () => {
+  it("does not revalidate a same-path search change, including back/forward", () => {
+    const current = new URL("https://vidik.si/utrinki");
+    const next = new URL("https://vidik.si/utrinki?zgodba=7");
+    expect(isUtrinkiSearchChange(current, next)).toBe(true);
     expect(
       shouldRevalidateUtrinki({
-        currentPath: "/utrinki",
-        nextPath: "/utrinki",
-        syncing: true,
+        current,
+        next,
         defaultShouldRevalidate: true,
       }),
     ).toBe(false);
     expect(
       shouldRevalidateUtrinki({
-        currentPath: "/utrinki",
-        nextPath: "/zgodba/7",
-        syncing: true,
+        current: next,
+        next: new URL("https://vidik.si/utrinki?zgodba=8"),
         defaultShouldRevalidate: true,
       }),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       shouldRevalidateUtrinki({
-        currentPath: "/utrinki",
-        nextPath: "/utrinki",
-        syncing: false,
+        current: next,
+        next: new URL("https://vidik.si/zgodba/7"),
         defaultShouldRevalidate: true,
       }),
     ).toBe(true);

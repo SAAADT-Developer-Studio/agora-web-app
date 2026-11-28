@@ -52,6 +52,21 @@ export function useUtrinkiStore() {
   seenRef.current = seen;
   hiddenRef.current = hidden;
   savedRef.current = saved;
+  // Parsed once, then updated in place. remember() used to re-read storage
+  // on every card.
+  const seenMemory = useRef<SeenMap | null>(null);
+
+  function storedSeen() {
+    if (seenMemory.current) return seenMemory.current;
+    try {
+      seenMemory.current = sanitizeSeen(
+        JSON.parse(localStorage.getItem(UTRINKI_KEYS.seen) ?? "null"),
+      );
+    } catch {
+      seenMemory.current = {};
+    }
+    return seenMemory.current;
+  }
 
   const pruned = useRef(false);
   useEffect(() => {
@@ -94,22 +109,16 @@ export function useUtrinkiStore() {
     remember(id: number, updatedAt: string) {
       // The ref can still be the empty pre-mount snapshot. Merge it with
       // what is already stored so one new card does not erase the rest.
-      let stored: SeenMap = {};
-      try {
-        stored = sanitizeSeen(
-          JSON.parse(localStorage.getItem(UTRINKI_KEYS.seen) ?? "null"),
-        );
-      } catch {
-        stored = {};
-      }
-      const base = { ...stored, ...seenRef.current };
+      const base = { ...storedSeen(), ...seenRef.current };
       const existing = base[String(id)];
       if (existing?.updatedAt === updatedAt) {
         seenRef.current = base;
+        seenMemory.current = base;
         return;
       }
       const next = rememberSeen(base, id, updatedAt, Date.now());
       seenRef.current = next;
+      seenMemory.current = next;
       setSeenRaw(next);
     },
     hide(id: number) {
