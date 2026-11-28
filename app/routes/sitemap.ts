@@ -35,6 +35,10 @@ export async function loader({ context }: Route.LoaderArgs) {
     );
   }
 
+  sitemap.append(new URL(href("/volitve"), origin), {
+    lastmod,
+    priority: 0.8,
+  });
   sitemap.append(new URL(href("/mediji"), origin), {
     lastmod,
     priority: 0.8,
