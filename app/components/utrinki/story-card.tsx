@@ -121,6 +121,7 @@ const hookTone = {
 export function StoryCard({
   story,
   saved,
+  justSaved = false,
   near = true,
   onOpenSources,
   onToggleSave,
@@ -130,6 +131,8 @@ export function StoryCard({
 }: {
   story: UtrinkiStory;
   saved: boolean;
+  /** Saved a moment ago: the bookmark pops. */
+  justSaved?: boolean;
   /** Within one card of the active one: load images eagerly. */
   near?: boolean;
   onOpenSources: () => void;
@@ -270,9 +273,15 @@ export function StoryCard({
             onClick={onToggleSave}
           >
             <Bookmark
+              key={justSaved ? "pop" : "rest"}
               size={20}
               fill={saved ? "currentColor" : "none"}
               aria-hidden
+              className={cn(
+                saved && "text-[#0084e5]",
+                justSaved &&
+                  "motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:duration-300",
+              )}
             />
           </IconButton>
           {likeButton}

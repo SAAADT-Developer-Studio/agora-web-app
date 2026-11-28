@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Bookmark, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "~/lib/utils";
 import { StoryCard } from "~/components/utrinki/story-card";
 import { SourcesSheet } from "~/components/utrinki/sources-sheet";
 import { SavedSheet } from "~/components/utrinki/saved-sheet";
@@ -114,6 +115,11 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   );
   const [sourcesId, setSourcesId] = useState<number | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
+  /** Last save, so its bookmark pops and the chip briefly says "Shranjeno". */
+  const [justSaved, setJustSaved] = useState<{
+    id: number;
+    at: number;
+  } | null>(null);
   const [readerId, setReaderId] = useState<string | null>();
   const [hintVisible, setHintVisible] = useState(false);
   const hintChecked = useRef(false);
@@ -488,12 +494,15 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
       updatedAt: story.updatedAt,
     });
     captureReel("reel_save", { story_id: story.id, saved });
-    if (saved) {
-      toast("Shranjeno.", {
-        action: { label: "Shranjeni", onClick: () => openSaved(story) },
-      });
-    }
+    // No toast: the bookmark pops and the chip (the way back) says it.
+    setJustSaved(saved ? { id: story.id, at: Date.now() } : null);
   }
+
+  useEffect(() => {
+    if (!justSaved) return undefined;
+    const timer = window.setTimeout(() => setJustSaved(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [justSaved]);
 
   function openSources(story: UtrinkiStory) {
     setSourcesId(story.id);
@@ -577,6 +586,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
               <StoryCard
                 story={story}
                 saved={savedStories.isSaved(story.id)}
+                justSaved={justSaved?.id === story.id}
                 near={near}
                 onOpenSources={() => openSources(story)}
                 onToggleSave={() => toggleSave(story)}
@@ -616,16 +626,41 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
           }
         }}
       />
+      {/* Polite: screen readers hear the save without a toast. */}
+      <p className="sr-only" aria-live="polite">
+        {justSaved ? "Shranjeno." : ""}
+      </p>
       {savedStories.count > 0 && (
         <button
           type="button"
           onClick={() => openSaved(activeStory ?? undefined)}
           aria-label={`Shranjeno (${savedStories.count})`}
           title="Shranjeno"
-          className="motion-safe:animate-in motion-safe:fade-in absolute top-5 left-5 z-20 flex h-8 items-center gap-1.5 rounded-full bg-black/45 px-3 text-[13px] font-bold text-white backdrop-blur-md transition-colors hover:bg-black/60 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+          className={cn(
+            "motion-safe:animate-in motion-safe:fade-in absolute top-5 left-5 z-20 flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold text-white backdrop-blur-md transition-[background-color,box-shadow] duration-300 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
+            justSaved
+              ? "bg-[#0084e5]/90 shadow-[0_0_0_4px_rgba(0,132,229,0.3)]"
+              : "bg-black/45 hover:bg-black/60",
+          )}
         >
           <Bookmark size={14} fill="currentColor" aria-hidden />
-          <span className="tabular-nums">{savedStories.count}</span>
+          {justSaved && (
+            <span
+              key={justSaved.at}
+              className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-1 whitespace-nowrap"
+            >
+              Shranjeno ·
+            </span>
+          )}
+          <span
+            key={`count-${justSaved?.at ?? 0}`}
+            className={cn(
+              "tabular-nums",
+              justSaved && "motion-safe:animate-in motion-safe:zoom-in-50",
+            )}
+          >
+            {savedStories.count}
+          </span>
         </button>
       )}
       <SavedSheet
