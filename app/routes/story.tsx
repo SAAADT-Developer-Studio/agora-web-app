@@ -11,14 +11,27 @@ import { extractHeroImage } from "~/utils/extractHeroImage";
 import { collectSocialMentions } from "~/utils/socialPost";
 import { parseStoryBullets } from "~/utils/storySummary";
 import StoryPage, { type StoryPageData } from "~/components/story-page";
-import { clanekCacheControl } from "~/lib/articleClusterLookup";
+import { clanekCacheControl, INT4_MAX } from "~/lib/articleClusterLookup";
 import { STORY_WINDOW_DAYS } from "~/lib/services/storyRanking";
-import { data } from "react-router";
+import { resolveMergedStoryId } from "~/lib/services/storyMerge";
+import { data, redirect } from "react-router";
 
 /** A story whose newest article is younger than this reads as developing. */
 const DEVELOPING_WINDOW_MS = 3 * 60 * 60 * 1000;
 
 const STORY_WINDOW_MS = STORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+
+/**
+ * 301 to a story's own URL, keeping the query string (campaign tags on shared
+ * links). Short-lived at first: the Worker page cache keeps redirects for
+ * their max-age, so a wrong one washes out quickly.
+ */
+function storyRedirect(storyId: number, search: string) {
+  return redirect(`/zgodba/${storyId}${search}`, {
+    status: 301,
+    headers: { "Cache-Control": "public, max-age=300, s-maxage=300" },
+  });
+}
 
 /** Same policy as clanek: live pages for 10 seconds, archives for an hour. */
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
@@ -88,12 +101,21 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
   });
 }
 
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ params, context, request }: Route.LoaderArgs) {
   const rawId = params.storyId;
   if (!rawId || !/^\d+$/.test(rawId)) {
     throw new Response("Story Not Found", { status: 404 });
   }
   const storyId = Number.parseInt(rawId, 10);
+  const { search } = new URL(request.url);
+  // Beyond int4 the id query would error; no story can have that id.
+  if (storyId > INT4_MAX) {
+    throw new Response("Story Not Found", { status: 404 });
+  }
+  // `/zgodba/007` is the same story as `/zgodba/7`: one URL per story.
+  if (rawId !== String(storyId)) {
+    throw storyRedirect(storyId, search);
+  }
 
   const { db, measurer } = getAppContext(context);
 
@@ -148,6 +170,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   );
 
   if (!story || story.storyArticles.length === 0) {
+    // A merged story keeps its row but loses its members. Its URL may be
+    // indexed or linked, so send it to the story that absorbed it. Only this
+    // branch pays for the lookup.
+    const mergedInto = await measurer.time("resolveMergedStory", () =>
+      resolveMergedStoryId(db, storyId),
+    );
+    if (mergedInto != null) throw storyRedirect(mergedInto, search);
     throw new Response("Story Not Found", { status: 404 });
   }
 
