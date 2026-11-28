@@ -49,6 +49,10 @@ const ON_SERVER: Row[] = [
     what: "Tvoj glas in anonimni ID. Ime, e-pošta ali drugi podatki o tebi niso del glasu.",
   },
   {
+    name: "Všečki v Utrinkih",
+    what: "Zgodba in anonimni ID. Tako lahko všeček pozneje odstraniš. Ob zgodbi je prikazano skupno število všečkov.",
+  },
+  {
     name: "Povratne informacije",
     what: (
       <>

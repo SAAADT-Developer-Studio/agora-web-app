@@ -1,7 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import type { ReactElement } from "react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryRouter,
   MemoryRouter,
@@ -13,7 +22,7 @@ import { Toaster } from "sonner";
 import { UtrinkiFeed } from "~/components/utrinki/feed";
 import { fixtureUtrinkiPage } from "~/lib/utrinki/fixtures";
 import { shouldRevalidate as reelShouldRevalidate } from "~/routes/utrinki";
-import { shouldRevalidate as rootShouldRevalidate } from "~/root";
+import { resetDocumentNavigationForTests } from "~/lib/utrinki/navigation";
 import { UTRINKI_KEYS, UTRINKI_SCROLL_KEY } from "~/lib/utrinki/store";
 import type { UtrinkiPage, UtrinkiStory } from "~/lib/utrinki/model";
 
@@ -32,6 +41,7 @@ beforeEach(() => {
   jumps.length = 0;
   localStorage.clear();
   sessionStorage.clear();
+  resetDocumentNavigationForTests();
   HTMLElement.prototype.scrollIntoView = function scrollIntoView() {
     jumps.push(
       this.getAttribute("data-feed-index") ??
@@ -117,11 +127,41 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderFeed(page: UtrinkiPage) {
+function renderRouter(ui: ReactElement) {
+  const fetchPage = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    typeof input === "string" && input.startsWith("/api/utrinki/vsecki/")
+      ? Promise.resolve(Response.json({ count: 0, liked: false }))
+      : fetchPage(input, init),
+  );
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+  );
+}
+
+function renderFeed(
+  page: UtrinkiPage,
+  requestLike = async (_init?: RequestInit) =>
+    Response.json({ count: 0, liked: false }),
+) {
+  const fetchPage = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    typeof input === "string" && input.startsWith("/api/utrinki/vsecki/")
+      ? requestLike(init)
+      : fetchPage(input, init),
+  );
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
     <MemoryRouter>
-      <Toaster />
-      <UtrinkiFeed page={page} />
+      <QueryClientProvider client={queryClient}>
+        <Toaster />
+        <UtrinkiFeed page={page} />
+      </QueryClientProvider>
     </MemoryRouter>,
   );
 }
@@ -145,7 +185,10 @@ describe("utrinki feed", () => {
       UTRINKI_KEYS.hidden,
       JSON.stringify(
         Object.fromEntries(
-          source.stories.map((story) => [String(story.id), { hiddenAt: 1 }]),
+          source.stories.map((story) => [
+            String(story.id),
+            { hiddenAt: Date.now() },
+          ]),
         ),
       ),
     );
@@ -187,22 +230,49 @@ describe("utrinki feed", () => {
     ).toBeNull();
   });
 
-  it("moves focus to the restored card CTA after undo", async () => {
+  it("shows the shared count and toggles a persisted like", async () => {
     const user = userEvent.setup();
     const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
-    const story = source.stories[0];
-    renderFeed(pageOf([story], false));
-
-    await user.click(screen.getByRole("button", { name: "Skrij sklop" }));
-    await user.click(await screen.findByRole("button", { name: "Razveljavi" }));
-
-    await waitFor(() => {
-      const cta = document.querySelector(
-        `[data-story-id="${story.id}"] [data-story-cta]`,
-      );
-      expect(cta).toBeTruthy();
-      expect(document.activeElement).toBe(cta);
+    const page = pageOf([source.stories[0]], false);
+    let liked = false;
+    const requestLike = vi.fn(async (init?: RequestInit) => {
+      if (init?.method === "PUT") liked = true;
+      if (init?.method === "DELETE") liked = false;
+      return Response.json({ count: liked ? 8 : 7, liked });
     });
+    const first = renderFeed(page, requestLike);
+
+    const button = screen.getByRole("button", {
+      name: "Všeč mi je",
+      pressed: false,
+    });
+    expect(await within(button).findByText("7")).toBeTruthy();
+    await user.click(button);
+    await waitFor(() =>
+      expect(button.getAttribute("aria-disabled")).toBe("false"),
+    );
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(within(button).getByText("8")).toBeTruthy();
+
+    first.unmount();
+    renderFeed(page, requestLike);
+    const savedLike = await screen.findByRole("button", {
+      name: "Všeč mi je",
+      pressed: true,
+    });
+    expect(within(savedLike).getByText("8")).toBeTruthy();
+    await user.click(savedLike);
+    await waitFor(() =>
+      expect(savedLike.getAttribute("aria-disabled")).toBe("false"),
+    );
+    expect(savedLike.getAttribute("aria-pressed")).toBe("false");
+    expect(within(savedLike).getByText("7")).toBeTruthy();
+    expect(requestLike.mock.calls.map(([init]) => init?.method)).toEqual([
+      "GET",
+      "PUT",
+      "GET",
+      "DELETE",
+    ]);
   });
 
   it("keeps loading past duplicate pages and restores without a jump", async () => {
@@ -320,7 +390,7 @@ describe("utrinki feed", () => {
       }),
     );
 
-    render(
+    renderRouter(
       <MemoryRouter
         initialEntries={[
           {
@@ -354,7 +424,7 @@ describe("utrinki feed", () => {
     );
     sessionStorage.setItem("vidik.utrinki.v1.mounted", "1");
 
-    render(
+    renderRouter(
       <MemoryRouter
         initialEntries={[
           {
@@ -473,7 +543,7 @@ describe("utrinki feed", () => {
       { initialEntries: ["/", "/utrinki"], initialIndex: 1 },
     );
 
-    render(<RouterProvider router={router} />);
+    renderRouter(<RouterProvider router={router} />);
 
     await waitFor(() => {
       expect(screen.getByTestId("location").textContent).toContain(
@@ -599,7 +669,7 @@ describe("utrinki feed", () => {
       },
     );
 
-    render(<RouterProvider router={router} />);
+    renderRouter(<RouterProvider router={router} />);
 
     await waitFor(() => {
       expect(
@@ -631,6 +701,90 @@ describe("utrinki feed", () => {
         .querySelector("[data-feed-index='0']")
         ?.getAttribute("data-story-id"),
     ).not.toBe(String(later.id));
+  });
+
+  it("after a second refresh, opens the next unseen card again", async () => {
+    vi.spyOn(performance, "getEntriesByType").mockImplementation((type) => {
+      if (type !== "navigation") return [];
+      return [{ type: "reload" } as PerformanceNavigationTiming];
+    });
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const [alreadySeen, shown, later] = source.stories;
+    localStorage.setItem(
+      UTRINKI_KEYS.seen,
+      JSON.stringify({
+        [String(alreadySeen.id)]: {
+          seenAt: Date.now(),
+          updatedAt: alreadySeen.updatedAt,
+        },
+      }),
+    );
+    function ReelRoute() {
+      const loaded = useLoaderData() as ReturnType<typeof pageOf>;
+      return <UtrinkiFeed page={loaded} />;
+    }
+    function routerOn(storyId: number) {
+      return createMemoryRouter(
+        [
+          {
+            path: "/utrinki",
+            loader({ request }) {
+              const focus = Number(
+                new URL(request.url).searchParams.get("zgodba"),
+              );
+              return {
+                ...pageOf([alreadySeen, shown, later], false),
+                stories: [alreadySeen, shown, later].map((story) => ({
+                  ...story,
+                })),
+                focus:
+                  Number.isSafeInteger(focus) && focus > 0 ? focus : undefined,
+              };
+            },
+            shouldRevalidate: reelShouldRevalidate,
+            Component: ReelRoute,
+          },
+          { path: "/zgodba/:storyId", element: <div>Zgodba</div> },
+        ],
+        {
+          initialEntries: [
+            {
+              pathname: "/utrinki",
+              search: `?zgodba=${storyId}`,
+              state: { utrinkiSync: true },
+            },
+          ],
+        },
+      );
+    }
+
+    const firstRouter = routerOn(alreadySeen.id);
+    const first = renderRouter(<RouterProvider router={firstRouter} />);
+    await waitFor(() => {
+      expect(
+        document
+          .querySelector("[data-feed-index='0']")
+          ?.getAttribute("data-story-id"),
+      ).toBe(String(shown.id));
+    });
+
+    window.history.pushState(null, "", `/zgodba/${shown.id}`);
+    await act(async () => {
+      await firstRouter.navigate(`/zgodba/${shown.id}`);
+    });
+    first.unmount();
+    // A real second F5 evaluates the module again and clears the in-memory flag.
+    resetDocumentNavigationForTests();
+    window.history.pushState(null, "", "/utrinki");
+
+    renderRouter(<RouterProvider router={routerOn(shown.id)} />);
+    await waitFor(() => {
+      expect(
+        document
+          .querySelector("[data-feed-index='0']")
+          ?.getAttribute("data-story-id"),
+      ).toBe(String(later.id));
+    });
   });
 
   it("does not bring back a seen mark another tab removed", async () => {
@@ -714,7 +868,7 @@ describe("utrinki feed", () => {
       },
     );
 
-    render(<RouterProvider router={router} />);
+    renderRouter(<RouterProvider router={router} />);
 
     await waitFor(() => {
       expect(counterText()).toContain(second.title);

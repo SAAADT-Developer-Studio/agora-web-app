@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { ArrowRight, Bookmark, EyeOff, Share } from "lucide-react";
+import { ArrowRight, Bookmark, Share } from "lucide-react";
 import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useState } from "react";
 import { cn } from "~/lib/utils";
@@ -126,7 +126,7 @@ export function StoryCard({
   onToggleSave,
   onShare,
   onOpenStory,
-  onHide,
+  likeButton,
 }: {
   story: UtrinkiStory;
   saved: boolean;
@@ -136,7 +136,7 @@ export function StoryCard({
   onToggleSave: () => void;
   onShare: () => void;
   onOpenStory: () => void;
-  onHide: () => void;
+  likeButton: React.ReactNode;
 }) {
   const now = useClientNow();
   const hook = storyHook(story.bias, story.providerCount);
@@ -200,21 +200,7 @@ export function StoryCard({
           </Link>
         )}
       </div>
-      <div
-        className="relative shrink-0 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]"
-        onPointerDown={(event) => {
-          if (!(event.target instanceof HTMLElement)) return;
-          if (event.target.closest("button, a")) return;
-          const timer = window.setTimeout(onHide, 500);
-          const clear = () => {
-            window.clearTimeout(timer);
-            window.removeEventListener("pointerup", clear);
-            window.removeEventListener("pointercancel", clear);
-          };
-          window.addEventListener("pointerup", clear);
-          window.addEventListener("pointercancel", clear);
-        }}
-      >
+      <div className="relative shrink-0 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
         <p className="flex items-center gap-2" suppressHydrationWarning>
           <span className="rounded-md bg-[#0084e5] px-2 py-0.5 text-[11px] leading-4 font-extrabold tracking-[0.6px] text-white uppercase">
             {story.categoryLabel}
@@ -270,7 +256,6 @@ export function StoryCard({
           <Link
             to={story.storyPath}
             onClick={onOpenStory}
-            data-story-cta
             className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0084e5] text-[16px] font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,132,229,0.7)] transition-colors hover:bg-[#1a92ec] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
           >
             <span className="truncate">Poglej vse vidike</span>
@@ -290,9 +275,7 @@ export function StoryCard({
           <IconButton label="Deli" onClick={onShare}>
             <Share size={20} aria-hidden />
           </IconButton>
-          <IconButton label="Skrij sklop" onClick={onHide}>
-            <EyeOff size={20} aria-hidden />
-          </IconButton>
+          {likeButton}
         </div>
       </div>
     </article>

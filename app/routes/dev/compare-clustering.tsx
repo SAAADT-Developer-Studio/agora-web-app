@@ -177,7 +177,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   if (story && sMembers.length > 0 && cMembers.length > 0) {
     const inStory = new Set(sMembers.map((row) => row.id));
-    const missing = cMembers.filter((row) => !inStory.has(row.id)).map((row) => row.id);
+    const missing = cMembers
+      .filter((row) => !inStory.has(row.id))
+      .map((row) => row.id);
     if (missing.length > 0) {
       const sims = await nearestStorySims(db, story.id, missing);
       cMembers = cMembers.map((row) => {
@@ -227,7 +229,10 @@ function majority(rows: MemberRow[], key: (row: MemberRow) => number | null) {
 }
 
 function parseDbDate(value: string): Date | null {
-  const iso = value.trim().replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00");
+  const iso = value
+    .trim()
+    .replace(" ", "T")
+    .replace(/([+-]\d{2})$/, "$1:00");
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -379,10 +384,7 @@ function LookupResults({
           {article && !story && /^\d+$/.test(q) ? (
             <p className="mt-2 text-xs">
               This is article #{q}, not a story/cluster id.{" "}
-              <Link
-                to={lookupHref(`/zgodba/${q}`)}
-                className="underline"
-              >
+              <Link to={lookupHref(`/zgodba/${q}`)} className="underline">
                 Try story #{q}
               </Link>
             </p>
@@ -502,10 +504,7 @@ function ArticleTable({ rows }: { rows: ArticleRow[] }) {
               <td className="py-1 pr-2 align-top">{row.id}</td>
               <td className="py-1 pr-2">{row.title}</td>
               <td className="py-1 whitespace-nowrap">
-                <Link
-                  to={lookupHref(String(row.id))}
-                  className="underline"
-                >
+                <Link to={lookupHref(String(row.id))} className="underline">
                   compare
                 </Link>
               </td>
@@ -548,10 +547,7 @@ function MemberTable({
                 className={`border-primary/10 border-t ${inBoth ? "" : "bg-amber-500/10"}`}
               >
                 <td className="py-1 pr-2 align-top">
-                  <Link
-                    to={lookupHref(String(row.id))}
-                    className="underline"
-                  >
+                  <Link to={lookupHref(String(row.id))} className="underline">
                     {row.id}
                   </Link>
                 </td>

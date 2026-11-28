@@ -10,7 +10,12 @@ import { data } from "react-router";
 import { getMaxAge } from "~/utils/getMaxAge";
 import { ErrorComponent } from "~/components/error-component";
 import { getAppContext } from "~/lib/appContext";
-import { homeCacheKey } from "~/lib/kvCache/keys";
+import { ELECTION_CACHE_KEY, homeCacheKey } from "~/lib/kvCache/keys";
+import {
+  ELECTION_TTL_SECONDS,
+  fetchElectionCoverage,
+} from "~/lib/services/electionCoverage";
+import { PROMOTE_UNTIL } from "~/lib/elections/lokalne2026";
 
 export function meta({ location }: Route.MetaArgs) {
   return getSeoMetas({
@@ -50,12 +55,27 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   const randomProviders = fetchRandomProviders({ db });
 
+  // Streamed: the election strip renders without counts until this lands.
+  const election =
+    Date.now() < Date.parse(PROMOTE_UNTIL)
+      ? kvCache
+          .cached(() => fetchElectionCoverage(db), {
+            key: ELECTION_CACHE_KEY,
+            expirationTtl: ELECTION_TTL_SECONDS,
+          })
+          .catch((error: unknown) => {
+            console.error("Election coverage failed", error);
+            return null;
+          })
+      : Promise.resolve(null);
+
   const maxAge = await getMaxAge(kvCache);
 
   return data(
     {
       articles,
       randomProviders,
+      election,
       env: getEnv(),
     },
     {
@@ -71,6 +91,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
     <HomeFeed
       articles={loaderData.articles}
       randomProviders={loaderData.randomProviders}
+      election={loaderData.election}
     />
   );
 }

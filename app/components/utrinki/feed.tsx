@@ -19,12 +19,14 @@ import { StoryCard } from "~/components/utrinki/story-card";
 import { SourcesSheet } from "~/components/utrinki/sources-sheet";
 import { SavedSheet } from "~/components/utrinki/saved-sheet";
 import { EndCard } from "~/components/utrinki/end-card";
+import { LikeButton } from "~/components/utrinki/like-button";
 import {
   SWIPE_HINT_CYCLE_MS,
   SWIPE_HINT_CYCLES,
   SwipeHint,
 } from "~/components/utrinki/swipe-hint";
 import { captureReel, dwellBucket } from "~/lib/utrinki/analytics";
+import { readAnonymousUserId } from "~/lib/anonymousUserId";
 import { useUtrinkiStore } from "~/lib/utrinki/use-utrinki-store";
 import {
   isDeprioritized,
@@ -143,6 +145,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   );
   const [sourcesId, setSourcesId] = useState<number | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
+  const [readerId, setReaderId] = useState<string | null>();
   const [hintVisible, setHintVisible] = useState(false);
   const hintChecked = useRef(false);
   const [olderStatus, setOlderStatus] = useState<"idle" | "loading" | "error">(
@@ -182,6 +185,14 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     category: string;
     started: number;
   } | null>(null);
+
+  useEffect(() => {
+    try {
+      setReaderId(readAnonymousUserId(localStorage));
+    } catch {
+      setReaderId(null);
+    }
+  }, []);
 
   useEffect(() => {
     requestGen.current += 1;
@@ -730,28 +741,6 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     void fetchPage(latestPage.current + 1);
   }
 
-  function hideStoryFromFeed(story: UtrinkiStory) {
-    store.hide(story.id);
-    setSourcesId(null);
-    toast("Sklop je skrit.", {
-      action: {
-        label: "Razveljavi",
-        onClick: () => {
-          store.unhide(story.id);
-          window.setTimeout(() => {
-            const card = scrollerRef.current?.querySelector<HTMLElement>(
-              `[data-story-id="${story.id}"]`,
-            );
-            if (!card) return;
-            card.scrollIntoView({ block: "start", behavior: "auto" });
-            const cta = card.querySelector<HTMLElement>("[data-story-cta]");
-            cta?.focus({ preventScroll: true });
-          }, 0);
-        },
-      },
-    });
-  }
-
   function toggleSave(story: UtrinkiStory) {
     const saved = store.toggleSave({
       id: story.id,
@@ -838,27 +827,37 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
             ? `${activeStory.title}. Sklop ${progress.end ? progress.count : progress.index + 1} od ${progress.count}.`
             : "Konec sklopa."}
         </p>
-        {visible.map((story, index) => (
-          <div
-            key={story.id}
-            data-feed-index={index}
-            data-story-id={story.id}
-            className="h-full"
-          >
-            <StoryCard
-              story={story}
-              saved={Boolean(store.saved[String(story.id)])}
-              near={Math.abs(index - activeIndex) <= 1}
-              onOpenSources={() => openSources(story)}
-              onToggleSave={() => toggleSave(story)}
-              onShare={() => void shareStory(story)}
-              onOpenStory={() =>
-                captureReel("reel_open_story", { story_id: story.id })
-              }
-              onHide={() => hideStoryFromFeed(story)}
-            />
-          </div>
-        ))}
+        {visible.map((story, index) => {
+          const near = Math.abs(index - activeIndex) <= 1;
+          return (
+            <div
+              key={story.id}
+              data-feed-index={index}
+              data-story-id={story.id}
+              className="h-full"
+            >
+              <StoryCard
+                story={story}
+                saved={Boolean(store.saved[String(story.id)])}
+                near={near}
+                onOpenSources={() => openSources(story)}
+                onToggleSave={() => toggleSave(story)}
+                onShare={() => void shareStory(story)}
+                onOpenStory={() =>
+                  captureReel("reel_open_story", { story_id: story.id })
+                }
+                likeButton={
+                  <LikeButton
+                    storyId={story.id}
+                    readerId={readerId}
+                    near={near}
+                    draft={page.draft}
+                  />
+                }
+              />
+            </div>
+          );
+        })}
         <div data-feed-index={visible.length} className="h-full">
           <EndCard
             hasMore={hasMore}

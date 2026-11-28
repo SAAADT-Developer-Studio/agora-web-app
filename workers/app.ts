@@ -18,9 +18,14 @@ export default {
     const cache = await caches.open("custom:vidik-page-cache");
 
     const url = new URL(request.url);
-    // Only GET pages are cached; the Cache API cannot store other methods.
+    // Likes include the current reader's state.
+    const privateLikes = url.pathname
+      .toLowerCase()
+      .startsWith("/api/utrinki/vsecki/");
     const skipCache =
-      request.method !== "GET" || url.pathname.startsWith("/dev");
+      request.method !== "GET" ||
+      url.pathname.startsWith("/dev") ||
+      privateLikes;
     const { assets } = await loadServerBuild();
     const cacheKey = pageCacheKey(
       request.url,
@@ -46,7 +51,13 @@ export default {
       if (response.status === 301) {
         measurer.appendServerTimingHeaders(response.headers);
       }
-      if (import.meta.env.DEV || !response.headers.has("Cache-Control")) {
+      const cacheControl = response.headers.get("Cache-Control");
+      if (privateLikes) {
+        response.headers.set("Cache-Control", "private, no-store");
+      } else if (
+        cacheControl === null ||
+        (import.meta.env.DEV && !/\bno-store\b/i.test(cacheControl))
+      ) {
         response.headers.set(
           "Cache-Control",
           "public, max-age=0, must-revalidate",

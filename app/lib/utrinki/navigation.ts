@@ -1,6 +1,9 @@
 const REEL_MOUNTED_KEY = "vidik.utrinki.v1.mounted";
-/** Set once the reader leaves /utrinki for another page in this document. */
-const RELOAD_IGNORED_KEY = "vidik.utrinki.v1.reload-ignored";
+/**
+ * Survives SPA navigations in this document and resets on refresh, because a
+ * new page load evaluates the module again. sessionStorage would not.
+ */
+let reloadIgnored = false;
 
 /**
  * `/utrinki` → `/utrinki` where every query param except `zgodba` is unchanged.
@@ -63,23 +66,26 @@ export function documentNavigationType() {
  */
 export function documentNavigationForReel(type: string | undefined) {
   if (type !== "reload") return type;
-  try {
-    if (sessionStorage.getItem(RELOAD_IGNORED_KEY) === "1") return undefined;
-  } catch {
-    return type;
-  }
-  return "reload";
+  return reloadIgnored ? undefined : "reload";
 }
 
 /** Call when the reel unmounts. Ignores the document reload after a real leave. */
 export function noteReelLeftDocument() {
   try {
-    if (window.location.pathname !== "/utrinki") {
-      sessionStorage.setItem(RELOAD_IGNORED_KEY, "1");
+    if (
+      typeof window !== "undefined" &&
+      window.location.pathname !== "/utrinki"
+    ) {
+      reloadIgnored = true;
     }
   } catch {
-    // Session storage can throw in private mode. Back still works.
+    // Location can throw in a torn-down document. Back still works.
   }
+}
+
+/** A new document starts with the flag clear. Tests use this to simulate F5. */
+export function resetDocumentNavigationForTests() {
+  reloadIgnored = false;
 }
 
 /**
