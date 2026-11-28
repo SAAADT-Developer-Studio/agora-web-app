@@ -6,6 +6,8 @@ import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import {
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   DollarSign,
   MessageCircle,
@@ -786,7 +788,9 @@ function HeroImageCarousel({
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true }, [
-    Autoplay({ delay: 4500, stopOnInteraction: false }),
+    // Hold the current image while a mouse rests on the carousel, so it
+    // doesn't flip away right before the reader clicks an arrow.
+    Autoplay({ delay: 4500, stopOnInteraction: false, stopOnMouseEnter: true }),
   ]);
 
   useEffect(() => {
@@ -832,8 +836,14 @@ function HeroImageCarousel({
     emblaApi?.plugins().autoplay?.reset();
   };
 
+  const step = (direction: -1 | 1) => {
+    if (direction < 0) emblaApi?.scrollPrev();
+    else emblaApi?.scrollNext();
+    emblaApi?.plugins().autoplay?.reset();
+  };
+
   return (
-    <figure className="bg-muted border-primary/10 relative aspect-video overflow-hidden rounded-xl border">
+    <figure className="group/carousel bg-muted border-primary/10 relative aspect-video overflow-hidden rounded-xl border">
       {/* Embla viewport: swipe (touch) or drag (mouse) between images. */}
       <div
         ref={emblaRef}
@@ -854,6 +864,12 @@ function HeroImageCarousel({
           ))}
         </div>
       </div>
+      {carouselItems.length > 1 && (
+        <>
+          <CarouselArrow direction={-1} onClick={() => step(-1)} />
+          <CarouselArrow direction={1} onClick={() => step(1)} />
+        </>
+      )}
       {carouselItems.length > 1 && (
         // On narrow screens the dots sit top right so the caption keeps the
         // full width.
@@ -889,6 +905,36 @@ function HeroImageCarousel({
         )}
       </figcaption>
     </figure>
+  );
+}
+
+// Desktop-only prev/next affordance. Touch readers swipe, so the arrows only
+// exist for fine pointers and stay out of the photo until the mouse is over it
+// (or a keyboard user tabs onto them).
+function CarouselArrow({
+  direction,
+  onClick,
+}: {
+  direction: -1 | 1;
+  onClick: () => void;
+}) {
+  const Chevron = direction < 0 ? ChevronLeft : ChevronRight;
+  return (
+    <button
+      type="button"
+      aria-label={direction < 0 ? "Prejšnja slika" : "Naslednja slika"}
+      onClick={onClick}
+      className={cn(
+        "absolute top-1/2 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-white shadow-[0_2px_8px_rgb(0_0_0/0.25)] ring-1 ring-white/15 backdrop-blur-sm pointer-fine:flex",
+        "opacity-0 transition-[opacity,translate,background-color] duration-300 ease-out",
+        "group-hover/carousel:translate-x-0 group-hover/carousel:opacity-100 hover:bg-black/65 focus-visible:translate-x-0 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none active:scale-95",
+        direction < 0
+          ? "left-3 -translate-x-1 md:left-4"
+          : "right-3 translate-x-1 md:right-4",
+      )}
+    >
+      <Chevron className="size-5" strokeWidth={2.25} aria-hidden />
+    </button>
   );
 }
 
