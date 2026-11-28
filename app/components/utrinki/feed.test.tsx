@@ -8,6 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { Toaster } from "sonner";
 import { UtrinkiFeed } from "~/components/utrinki/feed";
@@ -72,11 +73,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderFeed(page: UtrinkiPage) {
+function renderFeed(
+  page: UtrinkiPage,
+  requestLike = async (_init?: RequestInit) =>
+    Response.json({ count: 0, liked: false }),
+) {
+  const fetchPage = globalThis.fetch;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    typeof input === "string" && input.startsWith("/api/utrinki/vsecki/")
+      ? requestLike(init)
+      : fetchPage(input, init),
+  );
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
     <MemoryRouter>
-      <Toaster />
-      <UtrinkiFeed page={page} />
+      <QueryClientProvider client={queryClient}>
+        <Toaster />
+        <UtrinkiFeed page={page} />
+      </QueryClientProvider>
     </MemoryRouter>,
   );
 }
@@ -100,7 +116,10 @@ describe("utrinki feed", () => {
       UTRINKI_KEYS.hidden,
       JSON.stringify(
         Object.fromEntries(
-          source.stories.map((story) => [String(story.id), { hiddenAt: 1 }]),
+          source.stories.map((story) => [
+            String(story.id),
+            { hiddenAt: Date.now() },
+          ]),
         ),
       ),
     );
@@ -142,22 +161,49 @@ describe("utrinki feed", () => {
     ).toBeNull();
   });
 
-  it("moves focus to the restored card CTA after undo", async () => {
+  it("shows the shared count and toggles a persisted like", async () => {
     const user = userEvent.setup();
     const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
-    const story = source.stories[0];
-    renderFeed(pageOf([story], false));
-
-    await user.click(screen.getByRole("button", { name: "Skrij sklop" }));
-    await user.click(await screen.findByRole("button", { name: "Razveljavi" }));
-
-    await waitFor(() => {
-      const cta = document.querySelector(
-        `[data-story-id="${story.id}"] [data-story-cta]`,
-      );
-      expect(cta).toBeTruthy();
-      expect(document.activeElement).toBe(cta);
+    const page = pageOf([source.stories[0]], false);
+    let liked = false;
+    const requestLike = vi.fn(async (init?: RequestInit) => {
+      if (init?.method === "PUT") liked = true;
+      if (init?.method === "DELETE") liked = false;
+      return Response.json({ count: liked ? 8 : 7, liked });
     });
+    const first = renderFeed(page, requestLike);
+
+    const button = screen.getByRole("button", {
+      name: "Všeč mi je",
+      pressed: false,
+    });
+    expect(await within(button).findByText("7")).toBeTruthy();
+    await user.click(button);
+    await waitFor(() =>
+      expect(button.getAttribute("aria-disabled")).toBe("false"),
+    );
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(within(button).getByText("8")).toBeTruthy();
+
+    first.unmount();
+    renderFeed(page, requestLike);
+    const savedLike = await screen.findByRole("button", {
+      name: "Všeč mi je",
+      pressed: true,
+    });
+    expect(within(savedLike).getByText("8")).toBeTruthy();
+    await user.click(savedLike);
+    await waitFor(() =>
+      expect(savedLike.getAttribute("aria-disabled")).toBe("false"),
+    );
+    expect(savedLike.getAttribute("aria-pressed")).toBe("false");
+    expect(within(savedLike).getByText("7")).toBeTruthy();
+    expect(requestLike.mock.calls.map(([init]) => init?.method)).toEqual([
+      "GET",
+      "PUT",
+      "GET",
+      "DELETE",
+    ]);
   });
 
   it("keeps loading past duplicate pages and restores without a jump", async () => {

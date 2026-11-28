@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   UTRINKI_KEYS,
   UTRINKI_MAX_ENTRIES,
-  hideStory,
   isDeprioritized,
   orderFeed,
   pruneMap,
   readScroll,
   rememberSeen,
+  sanitizeHidden,
   sanitizeHint,
   sanitizeSaved,
   sanitizeSeen,
@@ -82,10 +82,21 @@ describe("utrinki local state", () => {
       ...rememberSeen({}, 2, "2026-10-25T09:00:00.000Z", NOW - HOUR),
       ...rememberSeen({}, 4, seenAt, NOW - HOUR),
     };
-    const hidden = hideStory({}, 3, NOW);
+    const hidden = sanitizeHidden({ "3": { hiddenAt: NOW } }, NOW);
     expect(
       orderFeed(stories, seenMap, hidden).map((story) => story.id),
     ).toEqual([2, 1, 4]);
+  });
+
+  it("honors earlier hides for 30 days", () => {
+    const hidden = sanitizeHidden(
+      {
+        "1": { hiddenAt: NOW - 29 * 24 * HOUR },
+        "2": { hiddenAt: NOW - 31 * 24 * HOUR },
+      },
+      NOW,
+    );
+    expect(Object.keys(hidden)).toEqual(["1"]);
   });
 
   it("toggles a saved snapshot and round-trips the scroll position", () => {
