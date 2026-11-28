@@ -1,7 +1,7 @@
-import { Suspense } from "react";
+import { Suspense, useId } from "react";
 import { Await, Link, href } from "react-router";
-import { ArrowRight } from "lucide-react";
-import { SectionHeading } from "~/components/category-section";
+import { ArrowRight, ChevronDown } from "lucide-react";
+import { useLocalStorage } from "~/hooks/use-local-storage";
 import { SIDE_FILL } from "~/components/mediji/shared";
 import { useClientNow } from "~/components/render-clock";
 import { cn } from "~/lib/utils";
@@ -34,13 +34,11 @@ export function useElectionPromoted() {
   return useClientNow() < Date.parse(PROMOTE_UNTIL);
 }
 
-const DESCRIPTION: Record<ElectionPhase, string> = {
-  before: `Drugi krog za župana v nedeljo, 29. novembra, v ${RUNOFF_MUNICIPALITIES.length} občinah. Trakovi kažejo, kateri mediji pišejo o katerem kandidatu.`,
-  voting: `Danes drugi krog za župana v ${RUNOFF_MUNICIPALITIES.length} občinah, volišča so odprta do 19. ure. Trakovi kažejo, kateri mediji pišejo o katerem kandidatu.`,
-  counting:
-    "Volišča so zaprta, glasovi se štejejo. Trakovi kažejo, kateri mediji so pisali o katerem kandidatu.",
-  official:
-    "Drugi krog je končan. Trakovi kažejo, kateri mediji so pisali o katerem kandidatu.",
+const STATUS: Record<ElectionPhase, string> = {
+  before: `Drugi krog za župana v nedeljo, 29. novembra, v ${RUNOFF_MUNICIPALITIES.length} občinah`,
+  voting: `Danes drugi krog za župana v ${RUNOFF_MUNICIPALITIES.length} občinah, volišča do 19. ure`,
+  counting: "Volišča so zaprta, glasovi se štejejo",
+  official: "Drugi krog županskih volitev je končan",
 };
 
 /** Below this many headlines a race's bars say little; they are dimmed. */
@@ -168,7 +166,7 @@ function Featured({ duel, finding }: { duel: Duel; finding: React.ReactNode }) {
     <Link
       to={`${PAGE}#${duel.slug}`}
       prefetch="intent"
-      className="group bg-surface-light border-primary/10 hover:border-primary/25 flex flex-col rounded-xl border p-4 shadow-xs transition-colors md:p-5"
+      className="group hover:bg-primary/[0.03] flex flex-col p-4 transition-colors md:p-5"
     >
       <span className="group-hover:text-link text-2xl font-bold tracking-tight transition-colors">
         {duel.municipality}
@@ -275,9 +273,9 @@ function Duels({ coverage }: { coverage: ElectionCoverage | null }) {
     ) : null;
 
   return (
-    <div className="col-span-full grid gap-3 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-5">
+    <div className="divide-primary/10 grid divide-y md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:divide-x md:divide-y-0">
       <Featured duel={featured} finding={finding} />
-      <div className="bg-surface-light border-primary/10 flex flex-col rounded-xl border p-2 shadow-xs md:p-3">
+      <div className="flex flex-col p-2 md:p-3">
         <ul className="divide-primary/8 divide-y">
           {rest.map((d) => (
             <Row key={d.slug} duel={d} />
@@ -298,8 +296,9 @@ const SIDE_LOCATIVE = {
 } as const;
 
 /**
- * Home-page section for the 2026 local elections. Renders the six urban
- * runoffs at once and draws the coverage bars when the streamed data lands.
+ * Home-page entry to the 2026 local elections: a one-line bar that expands
+ * in place to the six urban runoffs. The open state is remembered per
+ * browser. Coverage streams in, so the bars fill once it lands.
  */
 export function ElectionBanner({
   coverage,
@@ -307,31 +306,79 @@ export function ElectionBanner({
   coverage: Promise<ElectionCoverage | null>;
 }) {
   const now = useClientNow();
+  const [open, setOpen] = useLocalStorage("vidik:volitve-2026:open", false);
+  const panelId = useId();
   if (now >= Date.parse(PROMOTE_UNTIL)) return null;
   const phase = electionPhase(new Date(now));
 
   return (
-    <section aria-labelledby="lokalne-volitve-2026" className="contents">
-      <SectionHeading
-        id="lokalne-volitve-2026"
-        title="Lokalne volitve 2026"
-        description={DESCRIPTION[phase]}
-        action={
-          <Link
-            to={PAGE}
-            prefetch="intent"
-            className="text-link inline-flex shrink-0 items-center gap-1 text-sm font-semibold whitespace-nowrap hover:underline"
-          >
-            Vse o volitvah
-            <ArrowRight className="size-4" />
-          </Link>
-        }
-      />
-      <Suspense fallback={<Duels coverage={null} />}>
-        <Await resolve={coverage} errorElement={<Duels coverage={null} />}>
-          {(resolved) => <Duels coverage={resolved} />}
-        </Await>
-      </Suspense>
+    <section
+      aria-label="Lokalne volitve 2026"
+      className="bg-surface-light border-primary/10 col-span-full overflow-hidden rounded-xl border shadow-xs"
+    >
+      <div className="flex items-center gap-3 py-2 pr-2 pl-4 md:pl-5">
+        <Link
+          to={PAGE}
+          prefetch="intent"
+          className="group flex min-w-0 flex-1 flex-col py-1 md:flex-row md:items-baseline md:gap-3"
+        >
+          <span className="group-hover:text-link shrink-0 font-bold transition-colors md:text-lg">
+            Lokalne volitve 2026
+          </span>
+          <span className="text-primary/60 line-clamp-2 text-sm leading-snug md:truncate">
+            {STATUS[phase]}
+          </span>
+        </Link>
+        <Link
+          to={PAGE}
+          prefetch="intent"
+          className="text-link hidden shrink-0 items-center gap-1 px-2 text-sm font-semibold whitespace-nowrap hover:underline sm:inline-flex"
+        >
+          Vse o volitvah
+          <ArrowRight className="size-4" />
+        </Link>
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls={panelId}
+          className="hover:bg-primary/[0.06] text-primary/80 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors"
+        >
+          <span className="hidden sm:inline">
+            {open ? "Skrij dvoboje" : "Dvoboji"}
+          </span>
+          <span className="sr-only sm:hidden">
+            {open ? "Skrij dvoboje" : "Pokaži dvoboje"}
+          </span>
+          <ChevronDown
+            className={cn(
+              "size-4 transition-transform duration-300",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+      </div>
+      <div
+        id={panelId}
+        inert={!open}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
+          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="border-primary/10 border-t">
+            <Suspense fallback={<Duels coverage={null} />}>
+              <Await
+                resolve={coverage}
+                errorElement={<Duels coverage={null} />}
+              >
+                {(resolved) => <Duels coverage={resolved} />}
+              </Await>
+            </Suspense>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }
