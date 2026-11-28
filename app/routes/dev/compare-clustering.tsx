@@ -5,7 +5,6 @@ import { getAppContext } from "~/lib/appContext";
 import { ErrorComponent } from "~/components/error-component";
 import type { Route } from "./+types/compare-clustering";
 import {
-  clanekPath,
   clusterForArticle,
   clusterMembers as fetchClusterMembers,
   embeddingDim,
@@ -411,14 +410,7 @@ function LookupResults({
         <EntityCard
           kind="cluster"
           title={cluster?.title ?? "No cluster in this run"}
-          hrefTo={
-            cluster
-              ? clanekPath(
-                  clusterMembers[0]?.categories ?? article?.categories ?? null,
-                  cluster.slug ?? cluster.id,
-                )
-              : null
-          }
+          hrefTo={null}
           subtitle={
             cluster
               ? `#${cluster.id} · run ${cluster.runId} · ${clusterMembers.length} articles`

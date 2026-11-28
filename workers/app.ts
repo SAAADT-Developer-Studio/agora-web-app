@@ -5,6 +5,7 @@ import { getDb } from "~/lib/db";
 import { Measurer } from "~/lib/measurer";
 import { pageCacheKey, shouldStorePageCache } from "~/lib/pageCache";
 import { withUnindexedRobots } from "~/lib/seo/unindexed";
+import { clanekRolloutFromEnv } from "~/lib/clanekRollout";
 
 const loadServerBuild = () => import("virtual:react-router/server-build");
 const requestHandler = createRequestHandler(
@@ -21,7 +22,11 @@ export default {
     const skipCache =
       request.method !== "GET" || url.pathname.startsWith("/dev");
     const { assets } = await loadServerBuild();
-    const cacheKey = pageCacheKey(request.url, assets.version);
+    const cacheKey = pageCacheKey(
+      request.url,
+      assets.version,
+      clanekRolloutFromEnv(env),
+    );
     let response = skipCache ? undefined : await cache.match(cacheKey);
 
     if (!response) {
@@ -37,6 +42,10 @@ export default {
           measurer,
         }),
       );
+      // Document redirects return before entry.server renders the response.
+      if (response.status === 301) {
+        measurer.appendServerTimingHeaders(response.headers);
+      }
       if (import.meta.env.DEV || !response.headers.has("Cache-Control")) {
         response.headers.set(
           "Cache-Control",

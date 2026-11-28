@@ -37,7 +37,7 @@ export type ArticleType = {
   showTags?: boolean;
   numberOfArticles: number;
   providerKeys: string[];
-  /** Story URL (`/zgodba/:id`). Absent only in KV entries from the cluster_v2 listings, which link to clanek. */
+  /** Story URL (`/zgodba/:id`). Older KV entries without it are omitted from story cards. */
   to?: string;
   /** Lead images for the hero carousel, `image.src` first. Absent in older KV entries. */
   images?: string[];

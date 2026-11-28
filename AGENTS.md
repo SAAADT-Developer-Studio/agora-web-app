@@ -39,14 +39,14 @@ Changing article-fetch logic usually means updating both the loader and `fetchHo
 ## Clustering (story vs cluster_v2)
 
 - **Listings** (`/` and `/:category`) rank `story` + `story_article` (14-day `last_article_published_at` window, `app/lib/services/storyRanking.ts`) and link to `/zgodba/:storyId`. KV keys are `data:story:home` and `data:story:category:{category}`. `/utrinki` pages use `data:story:utrinki:v2:{category}:{page}` and the same home query (optional offset for paging). When `STORY_RANK_ORDER` is on, those keys gain a `:observed-rank` suffix.
-- **Clanek pages** `/:category/clanek/:articleId` still render `cluster_v2` clusters as indexable archive pages so existing links keep working. Nothing in the listings links to them any more.
-- **Story pages** `/zgodba/:storyId` load `story` + `story_article`, the newest `story_summary` (LLM headline + `bullets: [{ text, article_ids }]`, append-only; parsed by `parseStoryBullets`) and the members' `social_post` rows (reddit `platform_metadata` is a JSON string inside jsonb; parsed by `parseSocialPost`). Do not 301 clanek into stories.
+- **Clanek pages** `/:category/clanek/:articleId` render `cluster_v2` archives outside the redirect rollout. Inside it, an indexed lookup in the scraper-owned `clanek_story_map` (or a read of that cluster's memberships on a miss) can 301 to the live `/zgodba/` survivor or a category fallback. `CLANEK_REDIRECT_PERCENT` defaults to `0`, and `CLANEK_REDIRECT_SCOPE` controls which mappings are eligible. The rollback and audit commands are in `README.md`.
+- **Story pages** `/zgodba/:storyId` load `story` + `story_article`, the newest `story_summary` (LLM headline + `bullets: [{ text, article_ids }]`, append-only; parsed by `parseStoryBullets`) and the members' `social_post` rows (reddit `platform_metadata` is a JSON string inside jsonb; parsed by `parseSocialPost`).
 - `/zgodba/` is indexable and the sitemap lists stories from the same 14-day window. `/sitemap-news.xml` (Google News) lists stories created in the last 48 hours. A merged story (`merged_into_story_id`, scraper-owned, not in the pulled schema) 301s to the live story that absorbed it (`app/lib/services/storyMerge.ts`), and `/zgodba/007` 301s to `/zgodba/7`. Story SEO helpers (description, primary category, related stories) live in `app/lib/seo/story.ts`; the "Več zgodb" block reads the category and home KV listings only and is dropped when they are cold.
 - Story ids and cluster ids are different namespaces — the same number is not the same entity.
 - Stories are incremental (no `cluster_run`). Closest clocks: `story_article.assigned_at`, `story.created_at`.
 - `story_article.similarity` is cosine vs `nearest_article_id` at assign time (`method` `seed` | `cosine`). `article_cluster` has no scores; live cosine is `article.embedding` (float8[]).
 
-`ArticleType.to` is how listing cards point at `/zgodba/...`; `storyHref` falls back to a clanek URL only when `to` is unset. Changing the story URL shape requires bumping the `data:story:` keys in `app/lib/kvCache/keys.ts`.
+`ArticleType.to` is how listing cards point at `/zgodba/...`. Older cached cards without it are omitted. Changing the story URL shape requires bumping the `data:story:` keys in `app/lib/kvCache/keys.ts`.
 
 ## Dev tools
 

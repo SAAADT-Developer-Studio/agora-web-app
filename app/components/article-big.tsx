@@ -4,7 +4,6 @@ import { cn } from "~/lib/utils";
 import type { ArticleType } from "~/lib/services/ranking";
 import {
   CategoryChip,
-  storyHref,
   tileClassName,
   tileImageClassName,
 } from "./article";
@@ -13,13 +12,14 @@ import { BiasBar, StoryMetaLine } from "./story-meta";
 const CYCLE_MS = 4500;
 
 export default function ArticleBig(article: ArticleType) {
-  const { image, title, tags, biasDistribution, providerKeys } = article;
+  const { image, title, tags, biasDistribution, providerKeys, to } = article;
   const images = article.images?.length ? article.images : [image.src];
   const current = useImageCycle(images.length);
+  if (!to) return null;
 
   return (
     <Link
-      to={storyHref(article)}
+      to={to}
       prefetch="intent"
       className={cn(
         tileClassName,

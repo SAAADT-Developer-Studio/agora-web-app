@@ -9,8 +9,6 @@ import {
   story,
   storyArticle,
 } from "~/drizzle/schema";
-import { isCategoryKey } from "~/config";
-import { href } from "react-router";
 
 export type RunInfo = {
   id: number;
@@ -78,18 +76,6 @@ export type SplitCluster = {
   storyCount: number;
   articleCount: number;
 };
-
-export function clanekPath(
-  categories: string[] | null,
-  slugOrId: string | number,
-) {
-  const cat = categories?.[0]?.toLowerCase();
-  if (!cat || !isCategoryKey(cat)) return null;
-  return href("/:category/clanek/:articleId", {
-    category: cat,
-    articleId: String(slugOrId),
-  });
-}
 
 export async function latestProductionRun(
   db: Database,

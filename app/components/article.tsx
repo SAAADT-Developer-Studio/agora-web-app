@@ -1,17 +1,7 @@
-import { href, Link } from "react-router";
+import { Link } from "react-router";
 import { cn } from "~/lib/utils";
 import type { ArticleType } from "~/lib/services/ranking";
 import { BiasBar, categoryLabel, StoryMetaLine } from "./story-meta";
-
-export function storyHref({ to, tags, slug, id }: ArticleType) {
-  return (
-    to ??
-    href("/:category/clanek/:articleId", {
-      category: tags[0].toLowerCase(),
-      articleId: slug ?? id,
-    })
-  );
-}
 
 /** Shared chrome for photo tiles: rounded frame, focus ring, hover zoom. */
 export const tileClassName = cn(
@@ -31,11 +21,12 @@ export function CategoryChip({ tag }: { tag: string }) {
 }
 
 export function Article(article: ArticleType) {
-  const { image, title, tags, biasDistribution, providerKeys } = article;
+  const { image, title, tags, biasDistribution, providerKeys, to } = article;
+  if (!to) return null;
 
   return (
     <Link
-      to={storyHref(article)}
+      to={to}
       prefetch="intent"
       className={cn(tileClassName, "h-[240px]")}
     >

@@ -7,6 +7,8 @@ export default function HeroArticles({
 }: {
   articles: ArticleType[];
 }) {
+  if (articles.length === 0) return null;
+
   return (
     <>
       <ArticleBig {...articles[0]} />

@@ -72,3 +72,20 @@ pnpm run db:pull
 ### Local development
 
 Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in `.env` to your database URL with `?sslmode=require`. See the [Hyperdrive local development docs](https://developers.cloudflare.com/hyperdrive/configuration/local-development/).
+
+## Legacy article redirects
+
+`CLANEK_REDIRECT_PERCENT` in `wrangler.jsonc` defaults to `0`. Increase it in approved steps to include more legacy keys. Every key stays in the same percentage cohort across requests. `CLANEK_REDIRECT_SCOPE` controls the eligible mappings.
+
+- `one_story` includes clusters whose articles point to a single story.
+- `matched` also includes clusters split across several stories.
+- `all` includes category or homepage redirects for clusters without a live story.
+
+Before enabling a cohort, verify that the Hyperdrive database role can read `clanek_story_map` and spot-check the selected destinations. Missing legacy clusters still return 404. A failed lookup serves the legacy page with a short cache lifetime. Setting the percentage back to `0` rolls back the redirects. The Worker page cache keys legacy responses by rollout settings, and issued redirects have a five-minute HTTP cache lifetime.
+
+Audit the Search Console export (`url,status` in the first two columns) or a file with one URL per line against production or a preview. The audit reports a row for each URL and exits with an error for unexpected statuses, loops, chains, or non-200 redirect targets.
+
+```bash
+node scripts/audit-clanek-urls.mjs path/to/clanek-urls.csv
+node scripts/audit-clanek-urls.mjs path/to/clanek-urls.csv https://your-preview-url
+```
