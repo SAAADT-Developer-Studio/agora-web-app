@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
+import { Link, href } from "react-router";
 import { getSeoMetas } from "~/lib/seo";
-import { Page, PageHeader } from "~/components/page";
 import type { Route } from "./+types/privacy-policy";
-import { LastUpdatedBadge } from "~/components/last-updated-badge";
 import { ErrorComponent } from "~/components/error-component";
+import { formatSlovenianLongDate } from "~/lib/date";
 
-export const LAST_UPDATED = new Date("2025-10-20");
+export const LAST_UPDATED = new Date("2026-11-28");
 
 export function headers() {
   // Prevent caching, for now, since we have some sort of caching issue
@@ -13,151 +14,157 @@ export function headers() {
   };
 }
 
+type Row = { name: string; what: ReactNode };
+
+/** Lives only in localStorage; never sent to us unless noted. */
+const ON_DEVICE: Row[] = [
+  { name: "Barvna tema", what: "Ali uporabljaš svetlo ali temno temo." },
+  {
+    name: "Moje branje",
+    what: "Medije, ki si jih izbral na strani Mediji, da vidiš svojo mešanico virov.",
+  },
+  {
+    name: "Utrinki",
+    what: "Katere zgodbe si že videl, skril ali shranil, in kje si nazadnje ostal.",
+  },
+  {
+    name: "ID za glasovanje",
+    what: "Naključna oznaka, ki nastane, ko prvič glasuješ o mediju. Z njo vemo, da gre za isti glas, če ga kasneje spremeniš.",
+  },
+];
+
+const ON_SERVER: Row[] = [
+  {
+    name: "Analitika obiskov",
+    what: (
+      <>
+        Obiskane strani, tip naprave in brskalnika, čas dostopa in IP naslov
+        (anonimiziran). Merimo jo s storitvijo PostHog, da vemo, katere strani
+        so uporabne. PostHog v brskalniku shrani naključni ID obiskovalca, da
+        obiske iste naprave šteje skupaj.
+      </>
+    ),
+  },
+  {
+    name: "Glasovi o medijih",
+    what: "Tvoj glas in naključni ID za glasovanje. Ime, e-pošta ali drugi podatki o tebi niso del glasu.",
+  },
+  {
+    name: "Povratne informacije",
+    what: (
+      <>
+        Kar nam sam pošlješ prek obrazca na strani{" "}
+        <Link
+          to={href("/kontakt")}
+          className="text-link font-semibold hover:underline"
+        >
+          Kontakt
+        </Link>
+        . Obrazec deluje prek storitve Feedback Fish.
+      </>
+    ),
+  },
+];
+
 export default function PrivacyPolicyPage({}: Route.ComponentProps) {
   return (
-    <Page>
-      <PageHeader
-        title="Politika zasebnosti"
-        before={<LastUpdatedBadge date={LAST_UPDATED} className="mb-3" />}
-      >
-        Vaša zasebnost je za nas pomembna. Spodaj je razloženo, kako zbiramo,
-        uporabljamo in varujemo vaše podatke.
-      </PageHeader>
+    <div className="mx-auto max-w-6xl px-1 pt-2 pb-32 md:pt-8">
+      <header className="max-w-3xl">
+        <h1 className="text-primary text-[2.1rem] leading-[1.05] font-bold tracking-tight text-balance md:text-6xl">
+          Politika zasebnosti
+        </h1>
+        <p className="text-primary/75 mt-5 max-w-2xl text-lg leading-snug md:text-xl">
+          Za branje Vidika ne potrebuješ računa. Tu je vse, kar se ob obisku
+          shrani, kje in zakaj.
+        </p>
+        <p className="text-primary/55 mt-4 text-sm">
+          Nazadnje posodobljeno {formatSlovenianLongDate(LAST_UPDATED)}
+        </p>
+      </header>
 
-      <div className="space-y-4">
-        <div className="border-primary/10 bg-primary/5 rounded-xl border p-4">
-          <h2 className="text-surface-text mb-3 text-2xl font-bold">
-            Katere podatke obdelujemo
-          </h2>
-          <p className="text-surface-text/70 leading-relaxed">
-            Za delovanje naše spletne strani in izboljšanje vaše izkušnje
-            obdelujemo naslednje kategorije podatkov:
-          </p>
-        </div>
-
-        <section className="border-primary/10 bg-card rounded-2xl border p-4 shadow-sm transition-shadow hover:shadow-md">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-xl">
-              <svg
-                className="text-surface-text h-6 w-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"
-                />
-              </svg>
-            </div>
-            <h2 className="text-surface-text text-xl font-bold">
-              Tehnični podatki
-            </h2>
-          </div>
-          <ul className="space-y-3">
-            {[
-              "IP naslov (anonimiziran)",
-              "Tip naprave in brskalnika",
-              "Čas dostopa",
-              "URL-ji",
-            ].map((item, index) => (
-              <li key={index} className="flex items-start gap-3">
-                <div className="bg-primary/20 mt-1 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full">
-                  <span className="bg-primary h-1.5 w-1.5 rounded-full" />
-                </div>
-                <span className="text-surface-text/80 leading-relaxed">
-                  {item}
-                </span>
-              </li>
-            ))}
-          </ul>
+      <div className="mt-12 max-w-3xl space-y-16 md:mt-16 md:space-y-20">
+        <section>
+          <SectionTitle>Samo v tvojem brskalniku</SectionTitle>
+          <Prose>
+            <p>
+              Te nastavitve so shranjene v tvojem brskalniku in jih ne
+              pošiljamo nikamor. Izjema je ID za glasovanje, ki ga pošljemo
+              skupaj z glasom.
+            </p>
+          </Prose>
+          <Rows rows={ON_DEVICE} />
         </section>
 
-        <section className="border-primary/10 bg-card rounded-2xl border p-4 shadow-sm transition-shadow hover:shadow-md">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-xl">
-              <svg
-                className="text-surface-text h-6 w-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
-                />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-              </svg>
-            </div>
-            <h2 className="text-surface-text text-xl font-bold">Nastavitve</h2>
-          </div>
-          <ul className="space-y-3">
-            <li className="flex items-start gap-3">
-              <div className="bg-primary/20 mt-1 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full">
-                <span className="bg-primary h-1.5 w-1.5 rounded-full" />
-              </div>
-              <span className="text-surface-text/80 leading-relaxed">
-                Izbira barvne teme (piškotek "theme" ali podobno)
-              </span>
-            </li>
-          </ul>
+        <section>
+          <SectionTitle>Na naših strežnikih</SectionTitle>
+          <Rows rows={ON_SERVER} />
         </section>
 
-        <section className="border-primary/10 bg-card rounded-2xl border p-4 shadow-sm transition-shadow hover:shadow-md">
-          <div className="mb-4 flex items-center gap-3">
-            <div className="bg-primary/10 flex h-10 w-10 items-center justify-center rounded-xl">
-              <svg
-                className="text-surface-text h-6 w-6"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
+        <section>
+          <SectionTitle>Kako podatke izbrišeš</SectionTitle>
+          <Prose>
+            <p>
+              Vse, kar je shranjeno v brskalniku, izbrišeš tako, da v
+              nastavitvah brskalnika počistiš podatke strani vidik.si. Tvoji
+              glasovi ostanejo, a jih nihče več ne more povezati s tvojo
+              napravo.
+            </p>
+            <p>
+              Imaš pravico do dostopa do svojih podatkov, njihovega popravka
+              in izbrisa. Če želiš, da izbrišemo glasove ali analitiko, nam piši
+              na{" "}
+              <a
+                href="mailto:info@vidik.si"
+                className="text-link font-semibold hover:underline"
               >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                />
-              </svg>
-            </div>
-            <div>
-              <h2 className="text-surface-text text-xl font-bold">
-                Analitika uporabe
-              </h2>
-              <span className="bg-primary/10 text-surface-text mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold">
-                Nujno
-              </span>
-            </div>
-          </div>
-          <ul className="space-y-3">
-            <li className="flex items-start gap-3">
-              <div className="bg-primary/20 mt-1 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full">
-                <span className="bg-primary h-1.5 w-1.5 rounded-full" />
-              </div>
-              <span className="text-surface-text/80 leading-relaxed">
-                Merjenje obiskov preko storitve PostHog
-              </span>
-            </li>
-          </ul>
+                info@vidik.si
+              </a>{" "}
+              in pripiši ID za glasovanje, če ga imaš.
+            </p>
+          </Prose>
         </section>
       </div>
-    </Page>
+    </div>
+  );
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="text-primary mb-5 text-2xl leading-tight font-bold tracking-tight text-balance md:text-[2rem]">
+      {children}
+    </h2>
+  );
+}
+
+function Prose({ children }: { children: ReactNode }) {
+  return (
+    <div className="text-primary/80 max-w-[65ch] space-y-4 text-[17px] leading-relaxed">
+      {children}
+    </div>
+  );
+}
+
+function Rows({ rows }: { rows: Row[] }) {
+  return (
+    <dl className="border-primary/10 mt-6 border-b">
+      {rows.map((r) => (
+        <div
+          key={r.name}
+          className="border-primary/10 grid gap-1 border-t py-4 sm:grid-cols-[11rem_1fr] sm:gap-6"
+        >
+          <dt className="text-primary font-semibold">{r.name}</dt>
+          <dd className="text-primary/75 leading-relaxed">{r.what}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
 export function meta({ location }: Route.MetaArgs) {
   return getSeoMetas({
     title: "Politika zasebnosti | Vidik",
-    description: "Politika zasebnosti za uporabnike platforme Vidik.",
+    description:
+      "Kateri podatki se ob obisku Vidika shranijo, kje in zakaj, ter kako jih izbrišeš.",
     pathname: location.pathname,
   });
 }
