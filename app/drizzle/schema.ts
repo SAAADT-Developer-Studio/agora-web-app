@@ -1,4 +1,4 @@
-import { pgTable, unique, varchar, integer, index, serial, jsonb, boolean, timestamp, foreignKey, doublePrecision, check, uuid, primaryKey } from "drizzle-orm/pg-core"
+import { pgTable, unique, varchar, integer, index, serial, jsonb, boolean, timestamp, foreignKey, doublePrecision, check, uuid, text, primaryKey } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -273,4 +273,17 @@ export const vote = pgTable("vote", {
 			name: "vote_provider_id_fkey"
 		}),
 	primaryKey({ columns: [table.userId, table.providerId], name: "vote_pkey"}),
+]);
+
+export const feedback = pgTable("feedback", {
+	id: serial().primaryKey().notNull(),
+	kind: varchar().notNull(),
+	message: text().notNull(),
+	email: varchar(),
+	pagePath: varchar("page_path"),
+	userId: uuid("user_id"),
+	userAgent: varchar("user_agent"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	check("ck_feedback_kind", sql`(kind)::text = ANY ((ARRAY['idea'::character varying, 'issue'::character varying, 'rating'::character varying, 'other'::character varying])::text[])`),
 ]);
