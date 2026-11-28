@@ -11,7 +11,10 @@ import { ThemeSwitch } from "~/components/theme-switch";
 import { useElectionPromoted } from "~/components/volitve/home-banner";
 
 /** Temporary nav entry for the 2026 local elections, after "Aktualno". */
-const ELECTION_NAV = { name: "Volitve 2026", path: "/volitve" } as const;
+const ELECTION_NAV = {
+  name: "Volitve 2026",
+  path: "/lokalne-volitve-2026",
+} as const;
 
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;

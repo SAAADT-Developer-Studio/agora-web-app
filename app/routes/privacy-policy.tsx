@@ -86,9 +86,9 @@ export default function PrivacyPolicyPage({}: Route.ComponentProps) {
           <SectionTitle>Samo v tvojem brskalniku</SectionTitle>
           <Prose>
             <p>
-              Te nastavitve so shranjene v tvojem brskalniku in jih ne
-              pošiljamo nikamor. Izjema je anonimni ID, ki ga pošljemo z
-              analitiko in glasovi.
+              Te nastavitve so shranjene v tvojem brskalniku in jih ne pošiljamo
+              nikamor. Izjema je anonimni ID, ki ga pošljemo z analitiko in
+              glasovi.
             </p>
           </Prose>
           <Rows rows={ON_DEVICE} />
@@ -138,8 +138,7 @@ function Rows({ rows }: { rows: Row[] }) {
 export function meta({ location }: Route.MetaArgs) {
   return getSeoMetas({
     title: "Politika zasebnosti | Vidik",
-    description:
-      "Kateri podatki se ob obisku Vidika shranijo, kje in zakaj.",
+    description: "Kateri podatki se ob obisku Vidika shranijo, kje in zakaj.",
     pathname: location.pathname,
   });
 }

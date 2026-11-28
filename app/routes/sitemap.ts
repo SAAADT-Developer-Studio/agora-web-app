@@ -35,7 +35,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     );
   }
 
-  sitemap.append(new URL(href("/volitve"), origin), {
+  sitemap.append(new URL(href("/lokalne-volitve-2026"), origin), {
     lastmod,
     priority: 0.8,
   });

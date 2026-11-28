@@ -3,7 +3,7 @@ import {
   useSearchParams,
   type ShouldRevalidateFunctionArgs,
 } from "react-router";
-import type { Route } from "./+types/volitve";
+import type { Route } from "./+types/lokalne-volitve-2026";
 import { ErrorComponent } from "~/components/error-component";
 import { Page } from "~/components/page";
 import { getAppContext } from "~/lib/appContext";

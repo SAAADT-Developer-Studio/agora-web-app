@@ -93,7 +93,7 @@ function MenuBody({ onClose }: { onClose: () => void }) {
   const menuItems = useElectionPromoted()
     ? [
         MENU_CATEGORIES[0],
-        { name: "Volitve 2026", path: "/volitve" },
+        { name: "Volitve 2026", path: "/lokalne-volitve-2026" },
         ...MENU_CATEGORIES.slice(1),
       ]
     : MENU_CATEGORIES;
