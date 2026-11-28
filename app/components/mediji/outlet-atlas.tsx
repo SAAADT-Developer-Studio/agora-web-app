@@ -128,6 +128,12 @@ function glasov(n: number) {
   return "glasov";
 }
 
+/** Index of the last tile in the row holding `index`, for a grid of `cols`; -1 if nothing is picked. */
+function rowEnd(index: number, cols: number, count: number) {
+  if (index < 0) return -1;
+  return Math.min(count - 1, Math.floor(index / cols) * cols + cols - 1);
+}
+
 function byReach(a: AtlasOutlet, b: AtlasOutlet) {
   return (b.reachPercent ?? -1) - (a.reachPercent ?? -1);
 }
@@ -211,20 +217,31 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
                 {s.description}
               </p>
               <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-1">
-                {members.map((o) => (
-                  <li key={o.key} className="contents">
-                    <OutletTile
-                      outlet={o}
-                      selected={o.key === selectedKey}
-                      onSelect={() => setSelectedKey(o.key)}
-                    />
-                    {o.key === selectedKey && (
-                      <div className="col-span-full md:hidden">
-                        <OutletDetail outlet={o} />
-                      </div>
-                    )}
-                  </li>
-                ))}
+                {members.map((o, i) => {
+                  const picked = members.findIndex(
+                    (m) => m.key === selectedKey,
+                  );
+                  return (
+                    <li key={o.key} className="contents">
+                      <OutletTile
+                        outlet={o}
+                        selected={o.key === selectedKey}
+                        onSelect={() => setSelectedKey(o.key)}
+                      />
+                      {/* The card opens below the picked tile's row, so it never splits a row. */}
+                      {selected && i === rowEnd(picked, 2, members.length) && (
+                        <div className="col-span-full sm:hidden">
+                          <OutletDetail outlet={selected} />
+                        </div>
+                      )}
+                      {selected && i === rowEnd(picked, 3, members.length) && (
+                        <div className="col-span-full hidden sm:block md:hidden">
+                          <OutletDetail outlet={selected} />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           );
