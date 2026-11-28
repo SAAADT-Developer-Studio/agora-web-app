@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
 import { Link, href } from "react-router";
 import { Plus } from "lucide-react";
 import { BIAS_FILL, OutletLogo, outletHref } from "~/components/mediji/shared";
 import { formatSlovenianLongDate } from "~/lib/date";
 import { cn } from "~/lib/utils";
+import { PageToc } from "~/components/page-toc";
 import { BLINDSPOT_MIN_PERCENT, BLINDSPOT_MIN_RATED } from "~/utils/blindspots";
 import { LAST_UPDATED, METHODOLOGY_FAQS, SCALE } from "./content";
 import type { MethodologyData } from "./data";
@@ -23,28 +23,8 @@ const STEPS = [
   { id: "vprasanja", label: "Vprašanja" },
 ] as const;
 
-function useActiveStep() {
-  const [active, setActive] = useState<string>(STEPS[0].id);
-  useEffect(() => {
-    const onScroll = () => {
-      const line = window.innerHeight * 0.35;
-      let current: string = STEPS[0].id;
-      for (const s of STEPS) {
-        const el = document.getElementById(s.id);
-        if (el && el.getBoundingClientRect().top <= line) current = s.id;
-      }
-      setActive(current);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  return active;
-}
-
 /** A: one guided read, from the scale to the bar under every story. */
 export function VariantVodnik({ data }: { data: MethodologyData | null }) {
-  const active = useActiveStep();
   const outlets = data?.outlets ?? [];
   const sorted = ratedByPosition(outlets);
   const unrated = sorted.filter((o) => !o.biasRating);
@@ -66,31 +46,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
       </header>
 
       <div className="mt-12 grid gap-10 md:mt-16 lg:grid-cols-[13rem_1fr] lg:gap-16">
-        <nav aria-label="Na tej strani" className="hidden lg:block">
-          <ol className="sticky top-32 space-y-0.5 text-sm">
-            {STEPS.map((s) => (
-              <li key={s.id}>
-                <a
-                  href={`#${s.id}`}
-                  className={cn(
-                    "flex items-center gap-3 rounded-md py-1.5 font-medium transition-colors duration-200",
-                    active === s.id
-                      ? "text-primary"
-                      : "text-primary/50 hover:text-primary/80",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "h-px transition-[width,background-color] duration-300",
-                      active === s.id ? "bg-primary w-6" : "bg-primary/30 w-3",
-                    )}
-                  />
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </nav>
+        <PageToc items={STEPS} />
 
         <div className="min-w-0 space-y-20 md:space-y-28">
           <section id="lestvica" className="scroll-mt-24">
