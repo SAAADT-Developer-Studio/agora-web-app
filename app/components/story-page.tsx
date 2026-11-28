@@ -361,7 +361,7 @@ function BulletSources({
               {article.newsProvider.name}
             </a>
           </TooltipTrigger>
-          <TooltipContent className="max-w-xs">{article.title}</TooltipContent>
+          <TooltipContent className="max-w-xs first-letter:uppercase">{article.title}</TooltipContent>
         </Tooltip>
       ))}
       {hidden > 0 && (
@@ -544,7 +544,7 @@ function StoryArticleCard({
           )}
         </div>
 
-        <h4 className="text-primary group-hover:text-link line-clamp-2 text-base leading-snug font-semibold text-pretty transition-colors md:text-lg">
+        <h4 className="text-primary group-hover:text-link line-clamp-2 text-base leading-snug font-semibold text-pretty transition-colors first-letter:uppercase md:text-lg">
           {article.title}
           <ArrowUpRight className="ml-1 inline size-4 opacity-0 transition-opacity group-hover:opacity-60" />
         </h4>
@@ -893,7 +893,7 @@ function HeroImageCarousel({
             className="size-6 shrink-0 rounded-full border-2 border-white/80 bg-white object-contain"
             provider={current.provider}
           />
-          <span className="line-clamp-2 sm:line-clamp-1">{current.title}</span>
+          <span className="line-clamp-2 first-letter:uppercase sm:line-clamp-1">{current.title}</span>
         </a>
         {carouselItems.length > 1 && (
           <CarouselDots

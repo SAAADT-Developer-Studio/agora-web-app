@@ -7,7 +7,7 @@ import { SITE_URL } from "~/lib/seo";
 import { config } from "~/config";
 import type { CacheMeta } from "~/routes/api/populate-cache";
 import { LAST_UPDATED as PRIVACY_LAST_UPDATED } from "~/routes/privacy-policy";
-import { LAST_UPDATED as METHODOLOGY_LAST_UPDATED } from "~/routes/bias-methodology";
+import { LAST_UPDATED as METHODOLOGY_LAST_UPDATED } from "~/components/metodologija/content";
 import { getAppContext } from "~/lib/appContext";
 import { META_CACHE_KEY } from "~/lib/kvCache/keys";
 import { story, storyArticle } from "~/drizzle/schema";

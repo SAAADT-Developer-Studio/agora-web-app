@@ -221,7 +221,7 @@ export function SourcesSheet({
                             {biasSideLabel(article.side)} ·{" "}
                             {shortAgo(article.publishedAt, now)}
                           </span>
-                          <span className="mt-0.5 line-clamp-2 text-[15px] leading-[19px] font-semibold">
+                          <span className="mt-0.5 line-clamp-2 text-[15px] leading-[19px] font-semibold first-letter:uppercase">
                             {article.title}
                           </span>
                         </span>

@@ -167,7 +167,7 @@ export function UtrinkiRail({ stories: pool }: { stories: RailStory[] }) {
                 </span>
                 <span
                   className={cn(
-                    "line-clamp-2 text-center text-[11px] leading-[13px] font-semibold",
+                    "line-clamp-2 text-center text-[11px] leading-[13px] font-semibold first-letter:uppercase",
                     watched && "text-surface-text/55",
                   )}
                 >
