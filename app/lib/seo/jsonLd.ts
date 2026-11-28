@@ -52,38 +52,56 @@ export function breadcrumbJsonLd(items: Array<{ name: string; path: string }>) {
   };
 }
 
+/** Google truncates `headline` past 110 characters in rich results. */
+const HEADLINE_MAX = 110;
+
 export function newsArticleJsonLd({
   headline,
   description,
   image,
+  images,
   url,
   datePublished,
   dateModified,
   keywords,
   section,
+  articleBody,
   sources,
 }: {
   headline: string;
   description: string;
   image?: string;
+  /** Several photos; Google picks the best fit for each surface. Wins over `image`. */
+  images?: string[];
   url: string;
   datePublished: string;
   dateModified: string;
   keywords?: string[];
   section?: string;
+  /** Plain-text body (e.g. the story summary) for search and AI answers. */
+  articleBody?: string;
   sources: Array<{
     title: string;
     url: string;
     publishedAt: string;
     providerName: string;
+    providerUrl?: string;
   }>;
 }) {
+  const imageList = images?.length ? images : image ? [image] : undefined;
   return {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
-    headline,
+    "@id": `${url}#article`,
+    url,
+    headline:
+      headline.length > HEADLINE_MAX
+        ? `${headline.slice(0, HEADLINE_MAX - 1).trimEnd()}…`
+        : headline,
+    name: headline,
     description,
-    image: image ? [image] : undefined,
+    image: imageList,
+    thumbnailUrl: imageList?.[0],
     mainEntityOfPage: {
       "@type": "WebPage",
       "@id": url,
@@ -91,7 +109,9 @@ export function newsArticleJsonLd({
     datePublished,
     dateModified,
     inLanguage: "sl-SI",
+    isAccessibleForFree: true,
     articleSection: section,
+    articleBody,
     keywords: keywords?.length ? keywords.join(", ") : undefined,
     author: {
       "@type": "Organization",
@@ -115,6 +135,7 @@ export function newsArticleJsonLd({
       author: {
         "@type": "NewsMediaOrganization",
         name: source.providerName,
+        url: source.providerUrl,
       },
     })),
   };
