@@ -132,16 +132,40 @@ export function isDeprioritized(
   return storyTime <= seenVersion;
 }
 
-export function orderFeed<T extends { id: number; updatedAt: string }>(
-  stories: readonly T[],
+/**
+ * The seen mark for this story, or for a story that was merged into it.
+ * The story's own mark wins. Otherwise the most recent absorbed mark is used,
+ * and `isDeprioritized` still decides whether newer coverage brings it back.
+ */
+export function seenEntryFor(
   seen: SeenMap,
-  hidden: HiddenMap,
-): T[] {
+  id: number,
+  mergedFrom?: readonly number[],
+): SeenEntry | undefined {
+  const direct = seen[String(id)];
+  if (direct) return direct;
+  let best: SeenEntry | undefined;
+  for (const alias of mergedFrom ?? []) {
+    const entry = seen[String(alias)];
+    if (!entry) continue;
+    if (!best || entry.seenAt > best.seenAt) best = entry;
+  }
+  return best;
+}
+
+export function orderFeed<
+  T extends { id: number; updatedAt: string; mergedFrom?: readonly number[] },
+>(stories: readonly T[], seen: SeenMap, hidden: HiddenMap): T[] {
   const fresh: T[] = [];
   const stale: T[] = [];
   for (const story of stories) {
     if (hidden[String(story.id)]) continue;
-    if (isDeprioritized(story.updatedAt, seen[String(story.id)])) {
+    if (
+      isDeprioritized(
+        story.updatedAt,
+        seenEntryFor(seen, story.id, story.mergedFrom),
+      )
+    ) {
       stale.push(story);
     } else {
       fresh.push(story);

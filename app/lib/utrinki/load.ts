@@ -1,4 +1,5 @@
 import type { Database } from "~/lib/db";
+import { mergedPredecessorIds } from "~/lib/services/storyMerge";
 import {
   createObservedRankSession,
   getStoryCategoryArticles,
@@ -126,10 +127,48 @@ export async function hydrateUtrinkiStories(
     if (story) byId.set(story.id, story);
   }
 
-  return ids.flatMap((id) => {
+  const stories = ids.flatMap((id) => {
     const story = byId.get(id);
     return story ? [story] : [];
   });
+  return attachMergedFrom(
+    stories,
+    await mergedPredecessorIds(
+      db,
+      stories.map((story) => story.id),
+    ),
+  );
+}
+
+/** Seen state for stories merged into these ones rides along on the card. */
+export function attachMergedFrom<T extends { id: number }>(
+  stories: T[],
+  mergedFrom: ReadonlyMap<number, readonly number[]>,
+): T[] {
+  return stories.map((story) => {
+    const from = mergedFrom.get(story.id);
+    if (!from || from.length === 0) return story;
+    return { ...story, mergedFrom: [...from] };
+  });
+}
+
+/**
+ * The story itself, or the live story it was merged into when the row no
+ * longer has articles. `resolveLive` is `resolveLiveStoryId` from storyMerge.
+ */
+export async function loadUtrinkiStoryOrSurvivor(
+  id: number,
+  deps: {
+    hydrate: (ids: number[]) => Promise<UtrinkiStory[]>;
+    resolveLive: (id: number) => Promise<number | null>;
+  },
+): Promise<UtrinkiStory | null> {
+  const [direct] = await deps.hydrate([id]);
+  if (direct) return direct;
+  const live = await deps.resolveLive(id);
+  if (live == null || live === id) return null;
+  const [survivor] = await deps.hydrate([live]);
+  return survivor ?? null;
 }
 
 export async function loadUtrinkiPage(

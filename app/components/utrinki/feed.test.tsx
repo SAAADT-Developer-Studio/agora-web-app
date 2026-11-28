@@ -1,14 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  RouterProvider,
+  useLocation,
+} from "react-router";
 import { Toaster } from "sonner";
 import { UtrinkiFeed } from "~/components/utrinki/feed";
 import { fixtureUtrinkiPage } from "~/lib/utrinki/fixtures";
@@ -56,6 +55,11 @@ beforeEach(() => {
   vi.stubGlobal(
     "IntersectionObserver",
     class {
+      constructor(callback: IntersectionObserverCallback) {
+        showCard.observe = (entries) => {
+          callback(entries, this as unknown as IntersectionObserver);
+        };
+      }
       observe() {}
       unobserve() {}
       disconnect() {}
@@ -65,6 +69,44 @@ beforeEach(() => {
     },
   );
 });
+
+const showCard = Object.assign(
+  (index: number) => {
+    const target = document.querySelector(`[data-feed-index="${index}"]`);
+    if (!target || !showCard.observe) {
+      throw new Error(`no card at ${index}`);
+    }
+    showCard.observe([
+      {
+        isIntersecting: true,
+        intersectionRatio: 1,
+        target,
+      } as IntersectionObserverEntry,
+    ]);
+  },
+  { observe: null as ((entries: IntersectionObserverEntry[]) => void) | null },
+);
+
+function storedSeen() {
+  return JSON.parse(localStorage.getItem(UTRINKI_KEYS.seen) ?? "{}") as Record<
+    string,
+    { updatedAt?: string }
+  >;
+}
+
+function counterText() {
+  return document.querySelector("[aria-live='polite']")?.textContent ?? "";
+}
+
+function LocationEcho() {
+  const location = useLocation();
+  return (
+    <div data-testid="location">
+      {location.pathname}
+      {location.search}
+    </div>
+  );
+}
 
 afterEach(() => {
   cleanup();
@@ -265,22 +307,180 @@ describe("utrinki feed", () => {
     expect(first?.getAttribute("data-story-id")).toBe(String(focus.id));
   });
 
-  it("puts the story on screen in the address bar", () => {
-    window.history.replaceState(
-      null,
-      "",
-      "/utrinki?kategorija=politika&stran=1",
-    );
+  it("does not pin a seen story when the reel itself wrote the url", async () => {
     const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
-    const replace = vi.spyOn(window.history, "replaceState");
-
-    renderFeed(pageOf(source.stories.slice(0, 2), false));
-
-    expect(replace.mock.calls.at(-1)?.[2]).toBe(
-      `/utrinki?kategorija=politika&zgodba=${source.stories[0].id}`,
+    const [focus, next] = source.stories;
+    localStorage.setItem(
+      UTRINKI_KEYS.seen,
+      JSON.stringify({
+        [String(focus.id)]: { seenAt: Date.now(), updatedAt: focus.updatedAt },
+      }),
     );
-    expect(window.location.search).toBe(
-      `?kategorija=politika&zgodba=${source.stories[0].id}`,
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/utrinki",
+            search: `?zgodba=${focus.id}`,
+            state: { utrinkiSync: true },
+          },
+        ]}
+      >
+        <UtrinkiFeed page={{ ...source, focus: focus.id }} />
+      </MemoryRouter>,
     );
+
+    await waitFor(() => {
+      expect(
+        document
+          .querySelector("[data-feed-index='0']")
+          ?.getAttribute("data-story-id"),
+      ).toBe(String(next.id));
+    });
+  });
+
+  it("pins a seen focus when the reader comes back to that card", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const focus = source.stories[0];
+    localStorage.setItem(
+      UTRINKI_KEYS.seen,
+      JSON.stringify({
+        [String(focus.id)]: { seenAt: Date.now(), updatedAt: focus.updatedAt },
+      }),
+    );
+    sessionStorage.setItem("vidik.utrinki.v1.mounted", "1");
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          {
+            pathname: "/utrinki",
+            search: `?zgodba=${focus.id}`,
+            state: { utrinkiSync: true },
+          },
+        ]}
+      >
+        <UtrinkiFeed page={{ ...source, focus: focus.id }} />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(
+        document
+          .querySelector("[data-feed-index='0']")
+          ?.getAttribute("data-story-id"),
+      ).toBe(String(focus.id));
+    });
+  });
+
+  it("keeps stories from an earlier visit when a new card is marked seen", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const [first, earlier] = source.stories;
+    localStorage.setItem(
+      UTRINKI_KEYS.seen,
+      JSON.stringify({
+        [String(earlier.id)]: {
+          seenAt: Date.now(),
+          updatedAt: earlier.updatedAt,
+        },
+      }),
+    );
+
+    renderFeed(pageOf([first, earlier], false));
+
+    await waitFor(() => {
+      const seen = storedSeen();
+      expect(seen[String(first.id)]?.updatedAt).toBe(first.updatedAt);
+      expect(seen[String(earlier.id)]?.updatedAt).toBe(earlier.updatedAt);
+    });
+  });
+
+  it("remembers a story after a quick swipe or Back, without waiting to dwell", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const [first, second] = source.stories;
+    const started = Date.now();
+    const view = renderFeed(pageOf([first, second], false));
+
+    await waitFor(
+      () => {
+        expect(storedSeen()[String(first.id)]?.updatedAt).toBe(first.updatedAt);
+      },
+      { timeout: 400 },
+    );
+
+    act(() => showCard(1));
+    view.unmount();
+
+    expect(storedSeen()[String(first.id)]?.updatedAt).toBe(first.updatedAt);
+    expect(storedSeen()[String(second.id)]?.updatedAt).toBe(second.updatedAt);
+    expect(Date.now() - started).toBeLessThan(1500);
+  });
+
+  it("counts every loaded card", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const first = source.stories.slice(0, 2);
+    const older = source.stories.slice(2, 6);
+    vi.stubGlobal("fetch", async () =>
+      json({ ...pageOf(older, false), page: 1 }),
+    );
+
+    renderFeed(pageOf(first, true));
+
+    expect(
+      await screen.findByText(
+        new RegExp(`Sklop 1 od ${first.length + older.length}`),
+      ),
+    ).toBeTruthy();
+    expect(counterText()).not.toMatch(/od 2\./);
+  });
+
+  it("keeps Back on the previous card instead of leaving the reel", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const stories = source.stories.slice(0, 3);
+    const router = createMemoryRouter(
+      [
+        { path: "/", element: <div>Domov</div> },
+        {
+          path: "/utrinki",
+          element: (
+            <>
+              <LocationEcho />
+              <UtrinkiFeed page={pageOf(stories, false)} />
+            </>
+          ),
+        },
+      ],
+      { initialEntries: ["/", "/utrinki"], initialIndex: 1 },
+    );
+
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toContain(
+        `zgodba=${stories[0].id}`,
+      );
+    });
+
+    act(() => showCard(1));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toContain(
+        `zgodba=${stories[1].id}`,
+      );
+    });
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("location").textContent).toContain(
+        `zgodba=${stories[0].id}`,
+      );
+    });
+    expect(screen.queryByText("Domov")).toBeNull();
+    expect(counterText()).toContain(stories[0].title);
+    expect(counterText()).toMatch(/Sklop 1 od 3/);
   });
 });

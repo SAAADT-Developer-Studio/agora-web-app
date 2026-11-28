@@ -1,5 +1,9 @@
 import type { Route } from "./+types/utrinki";
-import { data } from "react-router";
+import { data, type ShouldRevalidateFunctionArgs } from "react-router";
+import {
+  reelIsSyncingUrl,
+  shouldRevalidateUtrinki,
+} from "~/lib/utrinki/navigation";
 import type { ReactNode } from "react";
 import { ErrorComponent } from "~/components/error-component";
 import { Header } from "~/components/header";
@@ -44,6 +48,20 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
   return loaderHeaders;
+}
+
+/** Swiping updates `?zgodba=` without reloading the cards already on screen. */
+export function shouldRevalidate({
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return shouldRevalidateUtrinki({
+    currentPath: currentUrl.pathname,
+    nextPath: nextUrl.pathname,
+    syncing: reelIsSyncingUrl(),
+    defaultShouldRevalidate,
+  });
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {

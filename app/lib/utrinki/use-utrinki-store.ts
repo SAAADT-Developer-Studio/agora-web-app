@@ -58,7 +58,13 @@ export function useUtrinkiStore() {
     if (pruned.current) return;
     pruned.current = true;
     const now = Date.now();
-    const nextSeen = pruneMap(seen, (entry) => entry.seenAt, now);
+    // `seen` is the server snapshot until mount. Prune the stored map, or
+    // the first effect replaces every earlier visit with an empty one.
+    const nextSeen = pruneMap(
+      sanitizeSeen(seenRaw),
+      (entry) => entry.seenAt,
+      now,
+    );
     const nextHidden = pruneMap(hidden, (entry) => entry.hiddenAt, now);
     const nextSaved = pruneMap(saved, (entry) => entry.savedAt, now);
     if (JSON.stringify(nextSeen) !== JSON.stringify(seenRaw))
@@ -86,7 +92,23 @@ export function useUtrinkiStore() {
     saved,
     hintDismissed,
     remember(id: number, updatedAt: string) {
-      const next = rememberSeen(seenRef.current, id, updatedAt, Date.now());
+      // The ref can still be the empty pre-mount snapshot. Merge it with
+      // what is already stored so one new card does not erase the rest.
+      let stored: SeenMap = {};
+      try {
+        stored = sanitizeSeen(
+          JSON.parse(localStorage.getItem(UTRINKI_KEYS.seen) ?? "null"),
+        );
+      } catch {
+        stored = {};
+      }
+      const base = { ...stored, ...seenRef.current };
+      const existing = base[String(id)];
+      if (existing?.updatedAt === updatedAt) {
+        seenRef.current = base;
+        return;
+      }
+      const next = rememberSeen(base, id, updatedAt, Date.now());
       seenRef.current = next;
       setSeenRaw(next);
     },

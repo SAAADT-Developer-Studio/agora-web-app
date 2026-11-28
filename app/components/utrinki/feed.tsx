@@ -8,6 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import {
+  NavigationType,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from "react-router";
 import { toast } from "sonner";
 import { StoryCard } from "~/components/utrinki/story-card";
 import { SourcesSheet } from "~/components/utrinki/sources-sheet";
@@ -21,22 +27,36 @@ import {
 import { captureReel, dwellBucket } from "~/lib/utrinki/analytics";
 import { useUtrinkiStore } from "~/lib/utrinki/use-utrinki-store";
 import {
+  isDeprioritized,
   orderFeed,
   readScroll,
   sanitizeHint,
+  sanitizeSeen,
+  seenEntryFor,
   UTRINKI_KEYS,
   writeScroll,
   type SavedMap,
+  type SeenMap,
 } from "~/lib/utrinki/store";
 import {
   appendUniqueStories,
   isUtrinkiPage,
+  parseUtrinkiFocus,
   reelStoryUrl,
   utrinkiDataHref,
   type UtrinkiCategory,
   type UtrinkiPage,
   type UtrinkiStory,
 } from "~/lib/utrinki/model";
+import {
+  documentNavigationType,
+  isReelSyncedLocation,
+  isReturningToReel,
+  markReelMounted,
+  markUtrinkiUrlSync,
+  reelMountedBefore,
+  shouldPinFocusedStory,
+} from "~/lib/utrinki/navigation";
 
 async function shareStory(story: UtrinkiStory) {
   captureReel("reel_share", { story_id: story.id });
@@ -67,21 +87,29 @@ function hintAlreadyShown() {
   }
 }
 
-/**
- * Keep the address bar on the story being read, so every card has its own
- * link (copy, share, reload). Replaces the entry instead of adding one, so
- * Back still leaves the reel, and skips the router so nothing reloads.
- */
-function syncStoryUrl(storyId: number) {
+function readStoredSeen(): SeenMap {
   try {
-    if (window.location.pathname !== "/utrinki") return;
-    const next = reelStoryUrl(window.location.href, storyId);
-    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (next === current) return;
-    window.history.replaceState(window.history.state, "", next);
+    const raw = localStorage.getItem(UTRINKI_KEYS.seen);
+    return sanitizeSeen(raw ? JSON.parse(raw) : null);
   } catch {
-    // Some embedded browsers refuse history writes; the reel still works.
+    return {};
   }
+}
+
+/** Which loaded page an on-screen card belongs to, for the scroll restore. */
+function chunkPageFor(
+  index: number,
+  start: number,
+  chunks: readonly { length: number }[],
+) {
+  let cursor = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    const len = chunks[i]?.length ?? 0;
+    if (len === 0) continue;
+    if (index < cursor + len) return start + i;
+    cursor += len;
+  }
+  return start + Math.max(chunks.length - 1, 0);
 }
 
 /** Start loading the next page this many cards before the end. */
@@ -101,6 +129,9 @@ function usePrefersReducedMotion() {
 
 export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   const store = useUtrinkiStore();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const historyAction = useNavigationType();
   const reduced = usePrefersReducedMotion();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<UtrinkiStory[][]>([page.stories]);
@@ -117,8 +148,16 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     "idle",
   );
   const [orderSeen, setOrderSeen] = useState(store.seen);
+  const [clientReady, setClientReady] = useState(false);
   const seenRef = useRef(store.seen);
   seenRef.current = store.seen;
+  const openedSeen = useRef<SeenMap>({});
+  const mountedBefore = useRef(false);
+  const rememberRef = useRef(store.remember);
+  rememberRef.current = store.remember;
+  /** History key whose `?zgodba=` already matches the card the reel wrote. */
+  const syncedKey = useRef<string | null>(null);
+  const pendingUrl = useRef<string | null>(null);
   const loadedPages = useRef(new Set<number>([page.page]));
   const latestPage = useRef(page.page);
   const requestGen = useRef(0);
@@ -140,10 +179,28 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     setActiveIndex(0);
     setOlderStatus("idle");
     setSeenThisVisit(new Set());
-    setOrderSeen(seenRef.current);
+    const stored = readStoredSeen();
+    openedSeen.current = stored;
+    setOrderSeen(stored);
     // A new page (or a new ?zgodba= link) starts at its first card.
     scrollerRef.current?.scrollTo?.({ top: 0 });
   }, [page.category, page.page, page.stories, page.hasMore]);
+
+  useLayoutEffect(() => {
+    try {
+      history.scrollRestoration = "manual";
+    } catch {
+      // Some embedded browsers refuse the flag. The reel still works.
+    }
+    mountedBefore.current = reelMountedBefore();
+    markReelMounted();
+    const stored = readStoredSeen();
+    openedSeen.current = stored;
+    setOrderSeen(stored);
+    setClientReady(true);
+  }, []);
+
+  const rewoundReload = useRef(false);
 
   useLayoutEffect(() => {
     setOrderSeen((current) => {
@@ -201,40 +258,69 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   const hidden = store.hidden;
   const seenForOrder = useMemo(() => {
     const copy = { ...orderSeen };
-    for (const id of seenThisVisit) delete copy[String(id)];
+    for (const id of seenThisVisit) {
+      // Stories already seen before this visit stay at the back. A card
+      // watched just now stays put until the next visit.
+      if (openedSeen.current[String(id)]) continue;
+      delete copy[String(id)];
+    }
     return copy;
   }, [orderSeen, seenThisVisit]);
+  const focusStory =
+    page.focus !== undefined
+      ? pages[0]?.find((story) => story.id === page.focus)
+      : undefined;
+  const reelSync = clientReady && isReelSyncedLocation(location.state);
+  const returning = isReturningToReel({
+    navigationType: historyAction,
+    documentNavigation: documentNavigationType(),
+    mountedBefore: mountedBefore.current,
+  });
+  const pinFocus =
+    focusStory !== undefined &&
+    shouldPinFocusedStory({
+      reelSync,
+      seen: isDeprioritized(
+        focusStory.updatedAt,
+        seenEntryFor(orderSeen, focusStory.id, focusStory.mergedFrom),
+      ),
+      returning,
+    });
+  useLayoutEffect(() => {
+    if (rewoundReload.current || !clientReady) return;
+    if (documentNavigationType() !== "reload") return;
+    // A reload should open on the next unseen card, not the scroll offset
+    // or the ?zgodba= the reel wrote last time.
+    rewoundReload.current = true;
+    if (pinFocus) return;
+    setActiveIndex(0);
+    scrollerRef.current?.scrollTo?.({ top: 0 });
+  }, [clientReady, pinFocus]);
   const orderedPages = useMemo(
     () =>
       pages.map((chunk, index) => {
         const ordered = orderFeed(chunk, seenForOrder, hidden);
-        // A story opened from a link stays first even if seen or hidden.
-        const focused =
-          index === 0 && page.focus !== undefined
-            ? chunk.find((story) => story.id === page.focus)
-            : undefined;
-        if (!focused) return ordered;
-        return [focused, ...ordered.filter((story) => story !== focused)];
+        // A real deep link stays first. A story the reel wrote into the
+        // url does not, once it has been seen, unless Back is returning to it.
+        if (index !== 0 || !focusStory || !pinFocus) return ordered;
+        if (!chunk.some((story) => story.id === focusStory.id)) return ordered;
+        return [
+          focusStory,
+          ...ordered.filter((story) => story.id !== focusStory.id),
+        ];
       }),
-    [pages, seenForOrder, hidden, page.focus],
+    [pages, seenForOrder, hidden, focusStory, pinFocus],
   );
   const visible = useMemo(() => orderedPages.flat(), [orderedPages]);
 
   const progress = useMemo(() => {
-    let cursor = 0;
-    for (const chunk of orderedPages) {
-      if (chunk.length === 0) continue;
-      if (activeIndex < cursor + chunk.length) {
-        return { index: activeIndex - cursor, count: chunk.length, end: false };
-      }
-      cursor += chunk.length;
+    const count = visible.length;
+    if (count === 0) return { index: 0, count: 1, end: true };
+    if (activeIndex >= count) {
+      return { index: count - 1, count, end: true };
     }
-    const last = orderedPages
-      .slice()
-      .reverse()
-      .find((chunk) => chunk.length > 0);
-    return { index: 0, count: last?.length || 1, end: true };
-  }, [activeIndex, orderedPages]);
+    return { index: activeIndex, count, end: false };
+  }, [activeIndex, visible.length]);
 
   const scrollToIndex = useCallback(
     (index: number, behavior?: ScrollBehavior) => {
@@ -319,6 +405,22 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     dwell.current = null;
   };
 
+  const visibleRef = useRef(visible);
+  const activeIndexRef = useRef(activeIndex);
+  visibleRef.current = visible;
+  activeIndexRef.current = activeIndex;
+  const activeStoryId = visible[activeIndex]?.id;
+
+  const markSeen = (story: UtrinkiStory) => {
+    setSeenThisVisit((current) => {
+      if (current.has(story.id)) return current;
+      const next = new Set(current);
+      next.add(story.id);
+      return next;
+    });
+    rememberRef.current(story.id, story.updatedAt);
+  };
+
   useEffect(() => {
     const story = visible[activeIndex];
     if (!story) {
@@ -335,38 +437,113 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
         started: Date.now(),
       };
     }
-    const seenTimer = window.setTimeout(() => {
-      setSeenThisVisit((current) => {
-        if (current.has(story.id)) return current;
-        const next = new Set(current);
-        next.add(story.id);
-        return next;
-      });
-      store.remember(story.id, story.updatedAt);
-    }, 1500);
-    const chunkPage = Math.min(
-      page.page + Math.floor(activeIndex / Math.max(progress.count, 1)),
-      page.page + pages.length - 1,
-    );
+    // Seen is separate from the dwell analytics: the card counts as soon as
+    // it is shown, and again on the way out (swipe, Back, click-through).
+    markSeen(story);
     writeScroll(sessionStorage, {
       category: page.category,
       storyId: story.id,
-      page: chunkPage,
+      page: chunkPageFor(activeIndex, page.page, orderedPages),
     });
-    syncStoryUrl(story.id);
-    return () => window.clearTimeout(seenTimer);
-    // remember/dismiss identity changes every render; the index is the trigger.
+    return () => {
+      markSeen(story);
+    };
+    // remember identity changes every render; the card on screen is the trigger.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex, visible, page.category]);
+  }, [activeIndex, activeStoryId, page.category, page.page]);
 
   useEffect(() => {
+    if (location.pathname !== "/utrinki") return;
+    const story = visible[activeIndex];
+    if (!story) return;
+    const current = `${location.pathname}${location.search}${location.hash}`;
+    let storyInUrl: number | null = null;
+    try {
+      storyInUrl = parseUtrinkiFocus(new URLSearchParams(location.search));
+    } catch {
+      storyInUrl = null;
+    }
+    if (storyInUrl === story.id) {
+      syncedKey.current = location.key;
+      pendingUrl.current = null;
+      return;
+    }
+    // Back/forward moved the url. Follow that card instead of writing over it.
+    if (
+      historyAction === NavigationType.Pop &&
+      syncedKey.current !== null &&
+      location.key !== syncedKey.current &&
+      storyInUrl != null
+    ) {
+      return;
+    }
+    let next: string;
+    try {
+      next = reelStoryUrl(new URL(current, "https://vidik.si").href, story.id);
+    } catch {
+      return;
+    }
+    if (next === current || pendingUrl.current === next) return;
+    pendingUrl.current = next;
+    const replace = storyInUrl == null || syncedKey.current === null;
+    markUtrinkiUrlSync();
+    void navigate(next, {
+      replace,
+      preventScrollReset: true,
+      state: { utrinkiSync: true },
+    });
+    // location.key is read inside; the story id and the search are the triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeIndex,
+    activeStoryId,
+    historyAction,
+    location.key,
+    location.search,
+  ]);
+
+  useEffect(() => {
+    if (historyAction !== NavigationType.Pop) return;
+    if (syncedKey.current === null || location.key === syncedKey.current) {
+      return;
+    }
+    const storyInUrl = parseUtrinkiFocus(new URLSearchParams(location.search));
+    if (storyInUrl == null) return;
+    const index = visible.findIndex((story) => story.id === storyInUrl);
+    if (index < 0 || index === activeIndex) return;
+    setActiveIndex(index);
+    scrollToIndex(index, "auto");
+  }, [
+    activeIndex,
+    historyAction,
+    location.key,
+    location.search,
+    scrollToIndex,
+    visible,
+  ]);
+
+  useEffect(() => {
+    const markCurrent = () => {
+      const story = visibleRef.current[activeIndexRef.current];
+      if (story) rememberRef.current(story.id, story.updatedAt);
+    };
     const onHide = () => {
-      if (document.visibilityState === "hidden") flushDwell();
+      if (document.visibilityState === "hidden") {
+        flushDwell();
+        markCurrent();
+      }
+    };
+    const onPageHide = () => {
+      flushDwell();
+      markCurrent();
     };
     document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onPageHide);
       flushDwell();
+      markCurrent();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

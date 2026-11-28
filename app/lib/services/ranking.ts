@@ -41,7 +41,11 @@ export type ArticleType = {
   to?: string;
   /** Lead images for the hero carousel, `image.src` first. Absent in older KV entries. */
   images?: string[];
-  /** ISO time of the newest member article. Absent in KV entries cached before it existed. */
+  /**
+   * ISO time of the story row (`last_article_published_at`). Same clock the
+   * reel stores when a card is seen. Absent in KV entries cached before it
+   * existed.
+   */
   lastPublishedAt?: string;
 };
 
