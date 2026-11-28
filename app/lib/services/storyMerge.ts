@@ -45,3 +45,52 @@ export function mergeTarget(value: unknown, storyId: number): number | null {
   const target = Number(value);
   return Number.isSafeInteger(target) && target !== storyId ? target : null;
 }
+
+/** Absorbed story ids keyed by the survivor they end on. */
+export function groupMergedFrom(
+  rows: readonly { id: number; survivor: number }[],
+): Map<number, number[]> {
+  const grouped = new Map<number, number[]>();
+  for (const row of rows) {
+    if (!Number.isSafeInteger(row.id) || !Number.isSafeInteger(row.survivor)) {
+      continue;
+    }
+    if (row.id === row.survivor) continue;
+    const list = grouped.get(row.survivor) ?? [];
+    if (!list.includes(row.id)) list.push(row.id);
+    grouped.set(row.survivor, list);
+  }
+  return grouped;
+}
+
+/**
+ * Story ids that merge into `survivorIds`, following the chain the story
+ * page uses. The survivor itself is not included.
+ */
+export async function mergedPredecessorIds(
+  db: Database,
+  survivorIds: readonly number[],
+): Promise<Map<number, number[]>> {
+  const ids = survivorIds.filter((id) => Number.isSafeInteger(id));
+  if (ids.length === 0) return new Map();
+  const result = await db.execute<{ id: number; survivor: number }>(sql`
+    WITH RECURSIVE inbound AS (
+      SELECT ${story.id} AS id,
+             ${story}."merged_into_story_id" AS survivor,
+             1 AS hops
+      FROM ${story}
+      WHERE ${story}."merged_into_story_id" IN (${sql.join(
+        ids.map((id) => sql`${id}`),
+        sql`, `,
+      )})
+      UNION ALL
+      SELECT ${story.id}, inbound.survivor, inbound.hops + 1
+      FROM ${story}
+      JOIN inbound ON ${story}."merged_into_story_id" = inbound.id
+      WHERE inbound.hops < ${MAX_MERGE_HOPS}
+    )
+    SELECT inbound.id AS id, inbound.survivor AS survivor
+    FROM inbound
+  `);
+  return groupMergedFrom(result.rows);
+}

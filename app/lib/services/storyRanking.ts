@@ -23,9 +23,9 @@ import {
   biasCountColumns,
   blindspotFilter,
   emptyArticlesByCategory,
-  newestPublishedAt,
   type ArticleType,
 } from "~/lib/services/ranking";
+import { storyRowUpdatedAt } from "~/lib/storyUpdatedAt";
 import { BLINDSPOTS_PER_SIDE, type BlindspotSide } from "~/utils/blindspots";
 
 const CATEGORY_PRIORITY = defineCategoryMap({
@@ -708,7 +708,7 @@ async function hydrateStories(
       providerKeys: Array.from(providerKeys),
       to: `/zgodba/${s.id}`,
       images: extractCarouselImages(storyArticles),
-      lastPublishedAt: newestPublishedAt(storyArticles),
+      lastPublishedAt: storyRowUpdatedAt(s.lastArticlePublishedAt),
     };
   });
 }

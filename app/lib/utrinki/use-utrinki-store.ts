@@ -48,13 +48,56 @@ export function useUtrinkiStore() {
   const savedRef = useRef(saved);
   seenRef.current = seen;
   savedRef.current = saved;
+  // Parsed once, then updated in place. remember() used to re-read storage
+  // on every card.
+  const seenMemory = useRef<SeenMap | null>(null);
+
+  function storedSeen() {
+    if (seenMemory.current) return seenMemory.current;
+    try {
+      seenMemory.current = sanitizeSeen(
+        JSON.parse(localStorage.getItem(UTRINKI_KEYS.seen) ?? "null"),
+      );
+    } catch {
+      seenMemory.current = {};
+    }
+    return seenMemory.current;
+  }
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== UTRINKI_KEYS.seen) return;
+      let next: SeenMap = {};
+      try {
+        const raw =
+          event.key === UTRINKI_KEYS.seen
+            ? event.newValue
+            : localStorage.getItem(UTRINKI_KEYS.seen);
+        next = sanitizeSeen(JSON.parse(raw ?? "null"));
+      } catch {
+        next = {};
+      }
+      // Another tab may have pruned keys. Drop the cache or those keys
+      // come back the next time this tab marks a card.
+      seenMemory.current = next;
+      seenRef.current = next;
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const pruned = useRef(false);
   useEffect(() => {
     if (pruned.current) return;
     pruned.current = true;
     const now = Date.now();
-    const nextSeen = pruneMap(seen, (entry) => entry.seenAt, now);
+    // `seen` is the server snapshot until mount. Prune the stored map, or
+    // the first effect replaces every earlier visit with an empty one.
+    const nextSeen = pruneMap(
+      sanitizeSeen(seenRaw),
+      (entry) => entry.seenAt,
+      now,
+    );
     const nextSaved = pruneMap(saved, (entry) => entry.savedAt, now);
     if (JSON.stringify(nextSeen) !== JSON.stringify(seenRaw))
       setSeenRaw(nextSeen);
@@ -68,8 +111,26 @@ export function useUtrinkiStore() {
     saved,
     hintDismissed,
     remember(id: number, updatedAt: string) {
-      const next = rememberSeen(seenRef.current, id, updatedAt, Date.now());
+      // The ref can still be the empty pre-mount snapshot. Merge it with
+      // what is already stored so one new card does not erase the rest.
+      const stored = storedSeen();
+      // Keys missing from storage were removed (this tab or another). Do not
+      // copy them back out of the ref.
+      const base: SeenMap = { ...stored };
+      for (const [key, entry] of Object.entries(seenRef.current)) {
+        const kept = stored[key];
+        if (!kept) continue;
+        if (entry.seenAt >= kept.seenAt) base[key] = entry;
+      }
+      const existing = base[String(id)];
+      if (existing?.updatedAt === updatedAt) {
+        seenRef.current = base;
+        seenMemory.current = base;
+        return;
+      }
+      const next = rememberSeen(base, id, updatedAt, Date.now());
       seenRef.current = next;
+      seenMemory.current = next;
       setSeenRaw(next);
     },
     toggleSave(story: {
