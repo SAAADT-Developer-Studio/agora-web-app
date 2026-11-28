@@ -213,7 +213,7 @@ export default function ArticlePage({ loaderData }: Route.ComponentProps) {
         <NewerCopyNotice newerTo={newerClusterPath} />
       ) : null}
 
-      <h1 className="text-primary mb-8 line-clamp-3 text-xl leading-normal font-bold tracking-tight text-balance md:text-3xl md:leading-tight lg:text-4xl">
+      <h1 className="text-primary mb-8 line-clamp-3 text-xl leading-normal font-bold tracking-tight text-balance md:text-3xl md:leading-tight lg:text-4xl first-letter:uppercase">
         {cluster.title}
       </h1>
 
@@ -554,7 +554,7 @@ function HeroImageCarousel({
                       name: item.newsProviderName,
                     }}
                   />
-                  {item.title}
+                  <span className="first-letter:uppercase">{item.title}</span>
                 </a>
               ))}
             </div>

@@ -57,6 +57,7 @@ Changing article-fetch logic usually means updating both the loader and `fetchHo
 - **Tailwind CSS 4** + **shadcn/ui** components in `app/components/ui/`. Add components: `pnpm dlx shadcn@latest add [name]`.
 - Generic icons: `lucide-react`. Custom SVGs: use `app/components/icon.tsx` — the source SVG must have `id="icon"`. Optimize SVGs with [svgomg](https://jakearchibald.github.io/svgomg/).
 - Bias ratings use `BiasRatingKey` enum (`left`, `center-left`, `center`, `center-right`, `right`). Color/label helpers: `app/utils/biasKeyToColor.ts`, `biasKeyToLabel.ts`.
+- Article and story titles arrive in whatever case the source used. Wherever one is shown, capitalize it with CSS (`first-letter:uppercase`), never in JS. `::first-letter` does not apply to inline or flex containers, so wrap the text in its own block or flex-item `<span>` there.
 - SEO: use `getSeoMetas()` from `app/lib/seo`. Default locale `sl-SI`, canonical base `https://vidik.si`.
 
 ## Commands

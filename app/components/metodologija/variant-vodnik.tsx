@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, href } from "react-router";
-import { ArrowRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { BIAS_FILL, OutletLogo, outletHref } from "~/components/mediji/shared";
-import { MIN_VOTES_FOR_VERDICT } from "~/lib/services/mediaLandscape";
 import { formatSlovenianLongDate } from "~/lib/date";
 import { cn } from "~/lib/utils";
 import { BLINDSPOT_MIN_PERCENT, BLINDSPOT_MIN_RATED } from "~/utils/blindspots";
@@ -12,11 +11,8 @@ import {
   CoverageExplorer,
   FoldDiagram,
   Prose,
-  ReadersVsVidik,
   StudyList,
-  contested,
   ratedByPosition,
-  totalVotes,
 } from "./shared";
 
 const STEPS = [
@@ -24,7 +20,6 @@ const STEPS = [
   { id: "viri", label: "Od kod ocene" },
   { id: "trak", label: "Iz ocen v trak" },
   { id: "spregledano", label: "Spregledane zgodbe" },
-  { id: "bralci", label: "Glas bralcev" },
   { id: "vprasanja", label: "Vprašanja" },
 ] as const;
 
@@ -53,8 +48,6 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
   const outlets = data?.outlets ?? [];
   const sorted = ratedByPosition(outlets);
   const unrated = sorted.filter((o) => !o.biasRating);
-  const votes = totalVotes(outlets);
-  const comparable = contested(outlets).length;
 
   return (
     <div className="mx-auto max-w-6xl px-1 pt-2 pb-32 md:pt-8">
@@ -235,42 +228,6 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
                 <CoverageExplorer story={data.blindspot} outlets={outlets} />
               </div>
             )}
-          </section>
-
-          <section id="bralci" className="scroll-mt-24">
-            <SectionTitle>Glas bralcev</SectionTitle>
-            <Prose>
-              <p>
-                Na profilu vsakega medija lahko glasuješ, kam ga uvrščaš ti.
-                Glasovi ocene ne spremenijo samodejno, so pa javni: vsak vidi,
-                ali se bralci z nami strinjajo.
-                {votes > 0 && (
-                  <>
-                    {" "}
-                    Doslej je bilo oddanih{" "}
-                    <strong>{votes.toLocaleString("sl-SI")} glasov</strong>.
-                  </>
-                )}
-              </p>
-            </Prose>
-            {data && (
-              <div className="mt-8">
-                <ReadersVsVidik outlets={outlets} limit={8} />
-                {comparable > 8 && (
-                  <p className="text-primary/60 mt-2 text-xs">
-                    Prikazanih 8 medijev z največjim razkorakom od {comparable}{" "}
-                    z vsaj {MIN_VOTES_FOR_VERDICT} glasovi.
-                  </p>
-                )}
-              </div>
-            )}
-            <Link
-              to={href("/mediji")}
-              className="bg-primary text-primary-text mt-8 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-opacity duration-200 hover:opacity-85"
-            >
-              Izberi medij in glasuj
-              <ArrowRight className="size-4" />
-            </Link>
           </section>
 
           <section id="vprasanja" className="scroll-mt-24">

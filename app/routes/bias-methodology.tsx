@@ -9,10 +9,7 @@ import {
 } from "~/lib/services/mediaLandscape";
 import { METHODOLOGY_FAQS } from "~/components/metodologija/content";
 import { toMethodologyData } from "~/components/metodologija/data";
-import { VariantSwitcher, useVariant } from "~/components/metodologija/shared";
 import { VariantVodnik } from "~/components/metodologija/variant-vodnik";
-import { VariantAtlas } from "~/components/metodologija/variant-atlas";
-import { VariantVprasanja } from "~/components/metodologija/variant-vprasanja";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { db, kvCache, measurer } = getAppContext(context);
@@ -42,15 +39,7 @@ export function headers() {
 export default function BiasMethodologyPage({
   loaderData,
 }: Route.ComponentProps) {
-  const variant = useVariant();
-  return (
-    <>
-      {variant === "a" && <VariantVodnik data={loaderData} />}
-      {variant === "b" && <VariantAtlas data={loaderData} />}
-      {variant === "c" && <VariantVprasanja data={loaderData} />}
-      <VariantSwitcher />
-    </>
-  );
+  return <VariantVodnik data={loaderData} />;
 }
 
 export function meta({ location }: Route.MetaArgs) {

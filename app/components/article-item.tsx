@@ -94,7 +94,7 @@ function ArticleItemDesktop({
           </div>
 
           <h3
-            className="text-primary group-hover:text-accent text-md mb-2 line-clamp-1 leading-snug font-semibold text-pretty transition-colors md:text-lg"
+            className="text-primary group-hover:text-accent text-md mb-2 line-clamp-1 leading-snug font-semibold text-pretty transition-colors first-letter:uppercase md:text-lg"
             title={article.title}
           >
             {article.title}
@@ -179,7 +179,7 @@ function ArticleItemMobile({
             className="border-primary/10 h-[70px] w-[70px] rounded-lg border"
           />
           <h3
-            className="text-primary text-md line-clamp-3 leading-snug font-semibold text-pretty transition-colors md:text-lg"
+            className="text-primary text-md line-clamp-3 leading-snug font-semibold text-pretty transition-colors first-letter:uppercase md:text-lg"
             title={article.title}
           >
             {article.title}

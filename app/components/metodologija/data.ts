@@ -34,16 +34,6 @@ export const RATING_POSITION: Record<BiasRating, number> = {
   right: 2,
 };
 
-/** Mean reader vote on the -2..+2 scale; null without votes. */
-export function readerPosition(votes: MediaOutlet["votes"]): number | null {
-  if (votes.total === 0) return null;
-  let sum = 0;
-  for (const [k, n] of Object.entries(votes.byRating)) {
-    sum += RATING_POSITION[k as BiasRating] * n;
-  }
-  return sum / votes.total;
-}
-
 /** Each outlet counted once, the same way the story bar counts articles. */
 export function distributionOf(
   outletKeys: string[],

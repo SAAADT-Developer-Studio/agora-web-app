@@ -1,6 +1,6 @@
 import type { BiasRating } from "~/enums/biasRatingKey";
 
-export const LAST_UPDATED = new Date("2025-10-21");
+export const LAST_UPDATED = new Date("2026-11-28");
 
 export const SCALE: {
   key: BiasRating;

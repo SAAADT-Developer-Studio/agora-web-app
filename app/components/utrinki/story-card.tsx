@@ -203,7 +203,7 @@ export function StoryCard({
         </p>
         <h2
           id={`utrinki-title-${story.id}`}
-          className="mt-1.5 line-clamp-3 text-[26px] leading-[30px] font-bold text-balance"
+          className="mt-1.5 line-clamp-3 text-[26px] leading-[30px] font-bold text-balance first-letter:uppercase"
         >
           <Link to={story.storyPath} onClick={onOpenStory}>
             {story.title}
