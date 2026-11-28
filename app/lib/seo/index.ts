@@ -75,7 +75,14 @@ export function getSeoMetas({
   robots,
 }: SeoInput): MetaDescriptor[] {
   const url = new URL(pathname || "/", SITE_URL).href;
-  const ogImage = image || DEFAULT_OG_IMAGE;
+  // Crawlers need absolute URLs: resolve site paths, drop data URIs.
+  const ogImage = !image
+    ? DEFAULT_OG_IMAGE
+    : /^https?:\/\//.test(image)
+      ? image
+      : image.startsWith("/")
+        ? new URL(image, SITE_URL).href
+        : DEFAULT_OG_IMAGE;
 
   const metas: MetaDescriptor[] = [
     { title },
@@ -100,8 +107,13 @@ export function getSeoMetas({
     { property: "og:type", content: ogType },
     { property: "og:image", content: ogImage },
     { property: "og:image:secure_url", content: ogImage },
-    { property: "og:image:width", content: "1200" },
-    { property: "og:image:height", content: "630" },
+    // Only our own card is known to be 1200×630; outlet photos vary.
+    ...(ogImage === DEFAULT_OG_IMAGE
+      ? [
+          { property: "og:image:width", content: "1200" },
+          { property: "og:image:height", content: "630" },
+        ]
+      : []),
     { property: "og:image:alt", content: title },
     { property: "og:locale", content: locale },
     { property: "og:site_name", content: siteName },

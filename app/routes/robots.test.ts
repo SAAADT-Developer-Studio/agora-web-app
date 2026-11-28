@@ -73,6 +73,7 @@ describe("indexable utrinki", () => {
     expect(text).toContain("Disallow: /api/");
     expect(text).toContain("Disallow: /dev/");
     expect(text).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`);
+    expect(text).toContain(`Sitemap: ${SITE_URL}/sitemap-news.xml`);
     expect(text).not.toContain("Disallow: /novo");
     expect(text).not.toContain("Disallow: /zgodba");
   });

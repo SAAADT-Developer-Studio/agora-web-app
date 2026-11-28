@@ -42,6 +42,8 @@ import { resolvePlural } from "~/utils/resolvePlural";
 import { biasSide, type BiasSide } from "~/utils/biasSide";
 import type { StoryMention } from "~/utils/socialPost";
 import type { StoryBullet } from "~/utils/storySummary";
+import { config, isCategoryKey, type CategoryKeyValue } from "~/config";
+import type { RelatedStory } from "~/lib/seo/story";
 import { timeDiffInSlovenian } from "~/utils/timeDiffInSlovenian";
 
 export type StoryArticle = {
@@ -64,12 +66,21 @@ export type StoryPageData = {
     bullets: StoryBullet[];
     /** Newest article landed recently enough to call the story developing. */
     isDeveloping: boolean;
+    /** ISO. When Vidik first published the story. */
+    publishedAt: string;
+    /** ISO. Latest of publication, coverage, or a summary rewrite. */
+    modifiedAt: string;
   };
   /** Newest first. */
   articles: StoryArticle[];
   mentions: StoryMention[];
   uniqueCategories: string[];
-  heroImageUrl: string;
+  /** The category most members list first; the breadcrumb and "more stories" link to it. */
+  primaryCategory: { key: CategoryKeyValue; name: string; path: string } | null;
+  /** Absolute photo URLs for structured data and social cards, best first. */
+  images: string[];
+  /** Other live stories, linked under the coverage. */
+  related: RelatedStory[];
 };
 
 type SideFilter = "all" | BiasSide;
@@ -83,7 +94,16 @@ const biasSides: { key: SideFilter; label: string; dot: string | null }[] = [
 ];
 
 export default function StoryPage({ data }: { data: StoryPageData }) {
-  const { story, articles, mentions, uniqueCategories } = data;
+  const { story, articles, mentions, uniqueCategories, primaryCategory } = data;
+  // Primary first, then the other real categories the members list.
+  const crumbCategories = [
+    ...new Set([
+      ...(primaryCategory ? [primaryCategory.key] : []),
+      ...uniqueCategories.filter(isCategoryKey),
+    ]),
+  ]
+    .slice(0, 3)
+    .flatMap((key) => config.categories.filter((c) => c.key === key));
   const [side, setSide] = useState<SideFilter>("all");
   // Render the unfiltered timeline before the browser follows an #article-
   // anchor, so a linked article hidden by the bias filter exists to scroll to.
@@ -104,20 +124,26 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
 
   return (
     <article className="mx-auto max-w-6xl px-1 py-1 md:py-6">
-      <nav className="text-primary/60 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
-        <Link to="/" className="text-primary hover:text-link">
-          Vidik
-        </Link>
-        <div className="flex max-h-5 flex-wrap gap-3 overflow-clip">
-          {uniqueCategories.slice(0, 3).map((category) => (
-            <span className="flex gap-3" key={category}>
-              <span aria-hidden>/</span>
-              <span>{category}</span>
-            </span>
-          ))}
-        </div>
+      <div className="text-primary/60 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
+        <nav aria-label="Drobtine" className="min-w-0">
+          <ol className="flex max-h-5 flex-wrap gap-3 overflow-clip">
+            <li>
+              <Link to="/" className="text-primary hover:text-link">
+                Vidik
+              </Link>
+            </li>
+            {crumbCategories.map((category) => (
+              <li className="flex gap-3" key={category.key}>
+                <span aria-hidden>/</span>
+                <Link to={category.path} className="hover:text-link">
+                  {category.name}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </nav>
         <ShareButtons />
-      </nav>
+      </div>
 
       {/* lg: main column (header, hero, coverage) + sidebar. The sidebar spans
           both rows; on narrow screens it falls between hero and coverage. */}
@@ -131,7 +157,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             <CoverageMeta
               providers={providers}
               articleCount={articles.length}
-              newestDate={newestDate}
+              modifiedAt={story.modifiedAt}
               isDeveloping={story.isDeveloping}
             />
           </header>
@@ -176,6 +202,10 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         </div>
       </div>
 
+      {data.related.length > 0 && (
+        <RelatedStories stories={data.related} category={primaryCategory} />
+      )}
+
       <p className="text-primary/50 mx-auto mt-16 max-w-xl text-center text-xs leading-relaxed text-pretty">
         Vidik je to zgodbo samodejno sestavil iz {articles.length}{" "}
         {resolvePlural({
@@ -195,6 +225,76 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
       </p>
     </article>
   );
+}
+
+/** Live stories from the same category (then the home feed): readers get a
+ * next click, crawlers a path from every story to the fresh ones. */
+function RelatedStories({
+  stories,
+  category,
+}: {
+  stories: RelatedStory[];
+  category: StoryPageData["primaryCategory"];
+}) {
+  return (
+    <section aria-labelledby="related-stories" className="mt-16">
+      <div className="border-primary/10 mb-5 flex items-baseline justify-between gap-4 border-t pt-6">
+        <h2
+          id="related-stories"
+          className="text-primary text-xl font-bold tracking-tight md:text-2xl"
+        >
+          Več zgodb
+        </h2>
+        <Link
+          to={category?.path ?? "/"}
+          className="text-link shrink-0 text-sm font-semibold hover:underline"
+        >
+          {category ? `Vse iz rubrike ${category.name}` : "Vse zgodbe"}
+        </Link>
+      </div>
+      <ul className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        {stories.map((related) => (
+          <li key={related.to}>
+            <Link to={related.to} className="group flex gap-3">
+              {related.image ? (
+                <img
+                  src={related.image}
+                  alt=""
+                  loading="lazy"
+                  className="bg-primary/5 aspect-[4/3] w-24 shrink-0 self-start rounded-lg object-cover"
+                />
+              ) : null}
+              <span className="min-w-0 flex-1">
+                <span className="text-primary group-hover:text-link line-clamp-3 block text-[0.95rem] leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
+                  {related.title}
+                </span>
+                <span className="text-primary/50 mt-1 block text-xs">
+                  {related.providerCount} {sourcesNoun(related.providerCount)}
+                  {related.lastPublishedAt && (
+                    <>
+                      {" · "}
+                      <time dateTime={related.lastPublishedAt}>
+                        <RelativeTime date={related.lastPublishedAt} />
+                      </time>
+                    </>
+                  )}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 1 vir, 2 vira, 3–4 viri, 5+ virov (by the last two digits). */
+function sourcesNoun(count: number) {
+  const mod = count % 100;
+  if (mod === 1) return "vir";
+  if (mod === 2) return "vira";
+  if (mod === 3 || mod === 4) return "viri";
+  return "virov";
 }
 
 function uniqueProviders(articles: StoryArticle[]) {
@@ -219,12 +319,12 @@ function uniqueProviders(articles: StoryArticle[]) {
 function CoverageMeta({
   providers,
   articleCount,
-  newestDate,
+  modifiedAt,
   isDeveloping,
 }: {
   providers: ReturnType<typeof uniqueProviders>;
   articleCount: number;
-  newestDate: Date;
+  modifiedAt: string;
   isDeveloping: boolean;
 }) {
   const shown = providers.slice(0, 5);
@@ -277,7 +377,10 @@ function CoverageMeta({
           </span>
         )}
         <span>
-          posodobljeno <RelativeTime date={newestDate} />
+          posodobljeno{" "}
+          <time dateTime={modifiedAt}>
+            <RelativeTime date={modifiedAt} />
+          </time>
         </span>
       </span>
     </div>

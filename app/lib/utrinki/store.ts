@@ -57,7 +57,7 @@ export function sanitizeSeen(value: unknown): SeenMap {
   return out;
 }
 
-export function sanitizeHidden(value: unknown): HiddenMap {
+export function sanitizeHidden(value: unknown, now = Date.now()): HiddenMap {
   if (!isRecord(value)) return {};
   const out: HiddenMap = {};
   for (const [key, entry] of Object.entries(value)) {
@@ -70,7 +70,7 @@ export function sanitizeHidden(value: unknown): HiddenMap {
     }
     out[key] = { hiddenAt: entry.hiddenAt };
   }
-  return out;
+  return pruneMap(out, (entry) => entry.hiddenAt, now);
 }
 
 export function sanitizeSaved(value: unknown): SavedMap {
@@ -161,21 +161,6 @@ export function rememberSeen(
     [String(id)]: { seenAt: now, updatedAt },
   };
   return pruneMap(next, (entry) => entry.seenAt, now);
-}
-
-export function hideStory(map: HiddenMap, id: number, now: number): HiddenMap {
-  return pruneMap(
-    { ...map, [String(id)]: { hiddenAt: now } },
-    (entry) => entry.hiddenAt,
-    now,
-  );
-}
-
-export function unhideStory(map: HiddenMap, id: number): HiddenMap {
-  if (!map[String(id)]) return map;
-  const next = { ...map };
-  delete next[String(id)];
-  return next;
 }
 
 export function toggleSaved(

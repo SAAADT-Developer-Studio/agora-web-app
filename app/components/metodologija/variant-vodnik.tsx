@@ -251,7 +251,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
             <p className="text-primary/70 mt-6 text-sm">
               Misliš, da smo kakšen medij ocenili napačno?{" "}
               <Link
-                to={href("/kontakt")}
+                to={`${href("/kontakt")}?tema=ocena`}
                 className="text-link font-semibold hover:underline"
               >
                 Piši nam

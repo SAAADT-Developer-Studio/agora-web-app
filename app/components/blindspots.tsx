@@ -4,7 +4,6 @@ import { cn } from "~/lib/utils";
 import type { ArticleType } from "~/lib/services/ranking";
 import { biasKeyToColor } from "~/utils/biasKeyToColor";
 import type { Blindspots as BlindspotsData } from "~/utils/blindspots";
-import { storyHref } from "./article";
 import { SectionHeading } from "./category-section";
 import { articlesLabel, sourcesLabel } from "./story-meta";
 
@@ -23,9 +22,18 @@ const columns = [
   },
 ] as const;
 
+type LinkedStory = ArticleType & { to: string };
+
+function hasStoryLink(story: ArticleType): story is LinkedStory {
+  return !!story.to;
+}
+
 export function Blindspots({ blindspots }: { blindspots: BlindspotsData }) {
-  if (blindspots.left.length === 0 && blindspots.right.length === 0)
-    return null;
+  const linked = {
+    left: blindspots.left.filter(hasStoryLink),
+    right: blindspots.right.filter(hasStoryLink),
+  };
+  if (linked.left.length === 0 && linked.right.length === 0) return null;
 
   return (
     <section aria-labelledby="blindspots" className="contents">
@@ -57,13 +65,13 @@ export function Blindspots({ blindspots }: { blindspots: BlindspotsData }) {
               {column.description}
             </p>
 
-            {blindspots[column.side].length === 0 ? (
+            {linked[column.side].length === 0 ? (
               <p className="text-primary/50 py-6 text-center text-sm">
                 {column.empty}
               </p>
             ) : (
               <ul className="divide-primary/10 -mx-2 divide-y">
-                {blindspots[column.side].map((story) => (
+                {linked[column.side].map((story) => (
                   <li key={story.id}>
                     <BlindspotRow story={story} side={column.side} />
                   </li>
@@ -81,7 +89,7 @@ function BlindspotRow({
   story,
   side,
 }: {
-  story: ArticleType;
+  story: LinkedStory;
   side: "left" | "right";
 }) {
   const { biasDistribution: d } = story;
@@ -89,7 +97,7 @@ function BlindspotRow({
 
   return (
     <Link
-      to={storyHref(story)}
+      to={story.to}
       prefetch="intent"
       className="group focus-visible:ring-electricblue hover:bg-primary/[0.04] flex gap-3 rounded-lg p-2 transition-colors focus-visible:ring-2 focus-visible:outline-none"
     >

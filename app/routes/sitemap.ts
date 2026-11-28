@@ -70,8 +70,8 @@ export async function loader({ context }: Route.LoaderArgs) {
     );
   }
 
-  // Same window the home and category listings rank from. Merged
-  // stories are left empty, so the EXISTS drops them.
+  // Same window the home and category listings rank from. Merged stories
+  // 301 to the story that absorbed them, so they stay out.
   const stories = await db.execute<{
     id: number;
     last_article_published_at: string;
@@ -79,6 +79,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     SELECT ${story.id} AS id, ${story.lastArticlePublishedAt} AS last_article_published_at
     FROM ${story}
     WHERE ${recentStoriesFilter}
+      AND ${story}."merged_into_story_id" IS NULL
       AND EXISTS (
         SELECT 1 FROM ${storyArticle} WHERE ${storyArticle.storyId} = ${story.id}
       )

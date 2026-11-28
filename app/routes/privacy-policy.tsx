@@ -49,17 +49,23 @@ const ON_SERVER: Row[] = [
     what: "Tvoj glas in anonimni ID. Ime, e-pošta ali drugi podatki o tebi niso del glasu.",
   },
   {
+    name: "Všečki v Utrinkih",
+    what: "Zgodba in anonimni ID. Tako lahko všeček pozneje odstraniš. Ob zgodbi je prikazano skupno število všečkov.",
+  },
+  {
     name: "Povratne informacije",
     what: (
       <>
-        Kar nam sam pošlješ prek obrazca na strani{" "}
+        Sporočilo, ki ga pošlješ prek obrazca na strani{" "}
         <Link
           to={href("/kontakt")}
           className="text-link font-semibold hover:underline"
         >
           Kontakt
         </Link>
-        . Obrazec deluje prek storitve Feedback Fish.
+        , e-pošta, če jo vpišeš, stran, s katere si prišel, anonimni ID in vrsta
+        brskalnika. Shranimo jih v naši bazi, da ti lahko odgovorimo in
+        popravimo, kar je narobe.
       </>
     ),
   },
@@ -87,8 +93,8 @@ export default function PrivacyPolicyPage({}: Route.ComponentProps) {
           <Prose>
             <p>
               Te nastavitve so shranjene v tvojem brskalniku in jih ne pošiljamo
-              nikamor. Izjema je anonimni ID, ki ga pošljemo z analitiko in
-              glasovi.
+              nikamor. Izjema je anonimni ID, ki ga pošljemo z analitiko,
+              glasovi in povratnimi informacijami.
             </p>
           </Prose>
           <Rows rows={ON_DEVICE} />

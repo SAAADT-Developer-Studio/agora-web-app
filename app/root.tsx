@@ -75,12 +75,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     posthog.init('phc_iJYlDXqJPqKDriu5OGgnHigHIm9I9XNOnxEA1DAGWFb',{api_host:'https://ingest.vidik.si', defaults:'2025-05-24'})`}
           </script>
         )}
-        <script
-          suppressHydrationWarning
-          defer
-          src="https://feedback.fish/ff.js?pid=2229bcd6f37be1"
-        ></script>
-
         <Scripts />
       </body>
     </html>

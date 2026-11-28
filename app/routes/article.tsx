@@ -27,7 +27,7 @@ import {
   isSameLjubljanaDay,
 } from "~/lib/date";
 import { isSameHour } from "~/utils/isSameHour";
-import { Link, data } from "react-router";
+import { Link, data, redirect } from "react-router";
 import { InfoCard } from "~/components/ui/info-card";
 import { ArticleItem } from "~/components/article-item";
 import { Tooltip, TooltipContent } from "~/components/ui/tooltip";
@@ -48,6 +48,8 @@ import {
   resolveClanekArchive,
 } from "~/lib/articleClusterLookup";
 import { extractHeroImage } from "~/utils/extractHeroImage";
+import { resolveClanekRedirect } from "~/lib/clanekRedirect";
+import { clanekRolloutFromEnv, inClanekRollout } from "~/lib/clanekRollout";
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
   if (loaderHeaders.has("Cache-Control")) return loaderHeaders;
@@ -86,9 +88,32 @@ export type ArticlePageData = {
   canonicalCategory: string | null;
 };
 
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ params, context, url }: Route.LoaderArgs) {
   const articleId = params.articleId;
-  const { db, measurer } = getAppContext(context);
+  const { db, measurer, cloudflare } = getAppContext(context);
+
+  const rollout = clanekRolloutFromEnv(cloudflare.env);
+  let redirectLookupFailed = false;
+  if (inClanekRollout(articleId, rollout.percent)) {
+    const destination = await measurer
+      .time("clanekRedirect", () =>
+        resolveClanekRedirect(db, articleId, params.category, rollout.scope),
+      )
+      .catch((error: unknown) => {
+        redirectLookupFailed = true;
+        console.warn(
+          "Clanek redirect lookup failed",
+          error instanceof Error ? error.name : "unknown error",
+        );
+        return null;
+      });
+    if (destination) {
+      throw redirect(destination + url.search, {
+        status: 301,
+        headers: { "Cache-Control": "public, max-age=300, s-maxage=300" },
+      });
+    }
+  }
 
   // One pg Client cannot run two queries at once. Resolve the cluster first
   // so a missing row never starts the selection lookup.
@@ -146,7 +171,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       headers: {
         "Cache-Control": clanekCacheControl(
           archive.archived,
-          archive.newerClusterDegraded,
+          archive.newerClusterDegraded || redirectLookupFailed,
         ),
       },
     },
