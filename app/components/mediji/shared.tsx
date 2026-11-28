@@ -191,7 +191,7 @@ export function VoteBar({
 }
 
 /** One sentence on whether readers agree with Vidik's rating. */
-export function votesVerdict(outlet: MediaOutlet): {
+export function votesVerdict(outlet: Pick<MediaOutlet, "votes" | "side">): {
   tone: "agree" | "split" | "disagree" | "few";
   text: string;
 } {
