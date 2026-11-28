@@ -75,7 +75,7 @@ Set `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` in `.env` to your
 
 ## Legacy article redirects
 
-`CLANEK_REDIRECT_PERCENT` in `wrangler.jsonc` defaults to `0`. Increase it in approved steps to include more legacy keys. Every key stays in the same percentage cohort across requests. `CLANEK_REDIRECT_SCOPE` controls the eligible mappings.
+`CLANEK_REDIRECT_PERCENT` in `wrangler.jsonc` selects the percentage of legacy keys in the rollout. The app uses `0` when the setting is absent. Increase it in approved steps to include more keys. Every key stays in the same percentage cohort across requests. `CLANEK_REDIRECT_SCOPE` controls the eligible mappings.
 
 - `one_story` includes clusters whose articles point to a single story.
 - `matched` also includes clusters split across several stories.
