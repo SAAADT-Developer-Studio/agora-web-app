@@ -81,42 +81,22 @@ export default function PrivacyPolicyPage({}: Route.ComponentProps) {
         </p>
       </header>
 
-      <div className="mt-12 space-y-16 md:mt-16 md:space-y-20">
-        <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-          <Panel
-            title="Samo v tvojem brskalniku"
-            note="Ostane na tvoji napravi. Izjema je anonimni ID, ki ga pošljemo z analitiko in glasovi."
-            rows={ON_DEVICE}
-          />
-          <Panel
-            title="Na naših strežnikih"
-            note="To, kar pride do nas ali do storitev, ki jih uporabljamo."
-            rows={ON_SERVER}
-          />
-        </div>
-
-        <section className="max-w-3xl">
-          <SectionTitle>Kako podatke izbrišeš</SectionTitle>
+      <div className="mt-12 max-w-3xl space-y-16 md:mt-16 md:space-y-20">
+        <section>
+          <SectionTitle>Samo v tvojem brskalniku</SectionTitle>
           <Prose>
             <p>
-              Vse, kar je shranjeno v brskalniku, izbrišeš tako, da v
-              nastavitvah brskalnika počistiš podatke strani vidik.si. Tvoji
-              glasovi ostanejo, a jih nihče več ne more povezati s tvojo
-              napravo.
-            </p>
-            <p>
-              Imaš pravico do dostopa do svojih podatkov, njihovega popravka
-              in izbrisa. Če želiš, da izbrišemo glasove ali analitiko, nam piši
-              na{" "}
-              <a
-                href="mailto:info@vidik.si"
-                className="text-link font-semibold hover:underline"
-              >
-                info@vidik.si
-              </a>
-              .
+              Te nastavitve so shranjene v tvojem brskalniku in jih ne
+              pošiljamo nikamor. Izjema je anonimni ID, ki ga pošljemo z
+              analitiko in glasovi.
             </p>
           </Prose>
+          <Rows rows={ON_DEVICE} />
+        </section>
+
+        <section>
+          <SectionTitle>Na naših strežnikih</SectionTitle>
+          <Rows rows={ON_SERVER} />
         </section>
       </div>
     </div>
@@ -139,30 +119,19 @@ function Prose({ children }: { children: ReactNode }) {
   );
 }
 
-function Panel({
-  title,
-  note,
-  rows,
-}: {
-  title: string;
-  note: string;
-  rows: Row[];
-}) {
+function Rows({ rows }: { rows: Row[] }) {
   return (
-    <section className="bg-surface-light shadow-vidik rounded-2xl p-5 md:p-7">
-      <h2 className="text-primary text-xl font-bold tracking-tight md:text-2xl">
-        {title}
-      </h2>
-      <p className="text-primary/60 mt-1.5 text-[15px] leading-snug">{note}</p>
-      <dl className="divide-primary/10 mt-5 divide-y">
-        {rows.map((r) => (
-          <div key={r.name} className="py-3.5 first:pt-0 last:pb-0">
-            <dt className="text-primary font-semibold">{r.name}</dt>
-            <dd className="text-primary/75 mt-0.5 leading-relaxed">{r.what}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <dl className="border-primary/10 mt-6 border-b">
+      {rows.map((r) => (
+        <div
+          key={r.name}
+          className="border-primary/10 grid gap-1 border-t py-4 sm:grid-cols-[11rem_1fr] sm:gap-6"
+        >
+          <dt className="text-primary font-semibold">{r.name}</dt>
+          <dd className="text-primary/75 leading-relaxed">{r.what}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -170,7 +139,7 @@ export function meta({ location }: Route.MetaArgs) {
   return getSeoMetas({
     title: "Politika zasebnosti | Vidik",
     description:
-      "Kateri podatki se ob obisku Vidika shranijo, kje in zakaj, ter kako jih izbrišeš.",
+      "Kateri podatki se ob obisku Vidika shranijo, kje in zakaj.",
     pathname: location.pathname,
   });
 }
