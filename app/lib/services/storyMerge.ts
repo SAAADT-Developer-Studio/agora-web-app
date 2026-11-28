@@ -5,14 +5,8 @@ import type { Database } from "~/lib/db";
 /** Merge chains longer than this are treated as broken rather than followed. */
 export const MAX_MERGE_HOPS = 10;
 
-/**
- * The live story a merged story now lives in, following chains (A → B → C
- * gives C), or null when there is none to send a reader to: `storyId` was not
- * merged, the chain loops or runs past `MAX_MERGE_HOPS`, or the final story has
- * no members. `merged_into_story_id` is owned by the scraper and not in the
- * pulled schema, hence raw SQL.
- */
-export async function resolveMergedStoryId(
+/** The original story or its final survivor, provided it still has articles. */
+export async function resolveLiveStoryId(
   db: Database,
   storyId: number,
 ): Promise<number | null> {
@@ -28,14 +22,21 @@ export async function resolveMergedStoryId(
       WHERE chain.hops < ${MAX_MERGE_HOPS}
     )
     SELECT chain.id FROM chain
-    WHERE chain.hops > 0
-      AND chain.next_id IS NULL
+    WHERE chain.next_id IS NULL
       AND EXISTS (
         SELECT 1 FROM ${storyArticle} WHERE ${storyArticle.storyId} = chain.id
       )
     LIMIT 1
   `);
-  return mergeTarget(result.rows[0]?.id, storyId);
+  return result.rows[0]?.id ?? null;
+}
+
+/** The final survivor of a merge chain. An unmerged story has no redirect. */
+export async function resolveMergedStoryId(
+  db: Database,
+  storyId: number,
+): Promise<number | null> {
+  return mergeTarget(await resolveLiveStoryId(db, storyId), storyId);
 }
 
 /** Row value → redirect target. Never redirects a story to itself. */

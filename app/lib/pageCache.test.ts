@@ -40,4 +40,28 @@ describe("pageCacheKey", () => {
     expect(key.searchParams.get("page")).toBe("2");
     expect(key.searchParams.get("__build")).toBe("abc");
   });
+
+  it("varies legacy documents and navigation data by rollout settings", () => {
+    const off = { percent: 0, scope: "one_story" } as const;
+    const on = { percent: 100, scope: "one_story" } as const;
+    for (const path of [
+      "/politika/clanek/stara",
+      "/politika/clanek/stara.data",
+      "/politika/clanek/stara/_.data",
+      "/politika/CLANEK/stara",
+      "/politika/%63lanek/stara//",
+    ]) {
+      const legacy = `https://vidik.si${path}`;
+      expect(pageCacheKey(legacy, "abc", off)).not.toBe(
+        pageCacheKey(legacy, "abc", on),
+      );
+      expect(pageCacheKey(legacy, "abc", on)).not.toBe(
+        pageCacheKey(legacy, "abc", { ...on, scope: "all" }),
+      );
+    }
+    const story = "https://vidik.si/zgodba/7";
+    expect(pageCacheKey(story, "abc", off)).toBe(
+      pageCacheKey(story, "abc", on),
+    );
+  });
 });
