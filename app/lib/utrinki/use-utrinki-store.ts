@@ -2,10 +2,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useLocalStorage } from "~/hooks/use-local-storage";
 import {
   UTRINKI_KEYS,
-  hideStory,
   pruneMap,
   rememberSeen,
-  unhideStory,
   sanitizeHidden,
   sanitizeHint,
   sanitizeSaved,
@@ -25,7 +23,7 @@ export function useUtrinkiStore() {
     UTRINKI_KEYS.seen,
     EMPTY_SEEN,
   );
-  const [hiddenRaw, setHiddenRaw] = useLocalStorage<unknown>(
+  const [hiddenRaw] = useLocalStorage<unknown>(
     UTRINKI_KEYS.hidden,
     EMPTY_HIDDEN,
   );
@@ -47,10 +45,8 @@ export function useUtrinkiStore() {
   );
 
   const seenRef = useRef(seen);
-  const hiddenRef = useRef(hidden);
   const savedRef = useRef(saved);
   seenRef.current = seen;
-  hiddenRef.current = hidden;
   savedRef.current = saved;
 
   const pruned = useRef(false);
@@ -59,26 +55,12 @@ export function useUtrinkiStore() {
     pruned.current = true;
     const now = Date.now();
     const nextSeen = pruneMap(seen, (entry) => entry.seenAt, now);
-    const nextHidden = pruneMap(hidden, (entry) => entry.hiddenAt, now);
     const nextSaved = pruneMap(saved, (entry) => entry.savedAt, now);
     if (JSON.stringify(nextSeen) !== JSON.stringify(seenRaw))
       setSeenRaw(nextSeen);
-    if (JSON.stringify(nextHidden) !== JSON.stringify(hiddenRaw)) {
-      setHiddenRaw(nextHidden);
-    }
     if (JSON.stringify(nextSaved) !== JSON.stringify(savedRaw))
       setSavedRaw(nextSaved);
-  }, [
-    hidden,
-    hiddenRaw,
-    saved,
-    savedRaw,
-    seen,
-    seenRaw,
-    setHiddenRaw,
-    setSavedRaw,
-    setSeenRaw,
-  ]);
+  }, [saved, savedRaw, seen, seenRaw, setSavedRaw, setSeenRaw]);
 
   return {
     seen,
@@ -89,16 +71,6 @@ export function useUtrinkiStore() {
       const next = rememberSeen(seenRef.current, id, updatedAt, Date.now());
       seenRef.current = next;
       setSeenRaw(next);
-    },
-    hide(id: number) {
-      const next = hideStory(hiddenRef.current, id, Date.now());
-      hiddenRef.current = next;
-      setHiddenRaw(next);
-    },
-    unhide(id: number) {
-      const next = unhideStory(hiddenRef.current, id);
-      hiddenRef.current = next;
-      setHiddenRaw(next);
     },
     toggleSave(story: {
       id: number;

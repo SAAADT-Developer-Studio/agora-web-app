@@ -22,7 +22,7 @@ function renderCard(story: UtrinkiStory) {
         onToggleSave={() => undefined}
         onShare={() => undefined}
         onOpenStory={() => undefined}
-        onHide={() => undefined}
+        likeButton={null}
       />
     </MemoryRouter>,
   );
