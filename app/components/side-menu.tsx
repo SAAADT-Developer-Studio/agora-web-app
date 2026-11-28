@@ -8,6 +8,7 @@ import { ThemeSwitch } from "~/components/theme-switch";
 import { categories } from "~/config";
 import { formatSlovenianWeekdayDate } from "~/lib/date";
 import { cn } from "~/lib/utils";
+import { useElectionPromoted } from "~/components/volitve/home-banner";
 
 /** "TEHNOLOGIJA & ZNANOST" -> "Tehnologija & znanost" */
 export function sentenceCase(name: string) {
@@ -89,6 +90,13 @@ function ActiveMark() {
 
 function MenuBody({ onClose }: { onClose: () => void }) {
   const date = useMenuDate();
+  const menuItems = useElectionPromoted()
+    ? [
+        MENU_CATEGORIES[0],
+        { name: "Volitve 2026", path: "/volitve" },
+        ...MENU_CATEGORIES.slice(1),
+      ]
+    : MENU_CATEGORIES;
   return (
     <>
       <div className="flex-1 overflow-y-auto px-5 pb-6">
@@ -100,7 +108,7 @@ function MenuBody({ onClose }: { onClose: () => void }) {
         </p>
 
         <nav aria-label="Rubrike v meniju" className="mt-3 flex flex-col">
-          {MENU_CATEGORIES.map(({ name, path }) => (
+          {menuItems.map(({ name, path }) => (
             <NavLink
               to={path}
               key={path}

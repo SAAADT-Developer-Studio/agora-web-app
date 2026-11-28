@@ -13,19 +13,21 @@ export function SwipeHint({ reduced }: { reduced: boolean }) {
   const play = `${SWIPE_HINT_CYCLE_MS}ms cubic-bezier(0.45,0,0.2,1) ${SWIPE_HINT_CYCLES} both`;
   return (
     <div
-      className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-start bg-[linear-gradient(to_bottom,rgba(0,0,0,0.55),rgba(0,0,0,0.35)_60%,rgba(0,0,0,0.15))] pt-[16dvh] motion-safe:animate-in motion-safe:fade-in"
+      className="motion-safe:animate-in motion-safe:fade-in pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-start bg-[linear-gradient(to_bottom,rgba(0,0,0,0.55),rgba(0,0,0,0.35)_60%,rgba(0,0,0,0.15))] pt-[16dvh]"
       role="status"
     >
       <div className="relative h-56 w-28" aria-hidden>
         {!reduced && (
           <span
-            className="absolute top-8 bottom-14 left-1/2 w-2 -translate-x-1/2 origin-bottom rounded-full bg-gradient-to-t from-white/0 via-white/70 to-white/0"
+            className="absolute top-8 bottom-14 left-1/2 w-2 origin-bottom -translate-x-1/2 rounded-full bg-gradient-to-t from-white/0 via-white/70 to-white/0"
             style={{ animation: `reel-swipe-trail ${play}` }}
           />
         )}
         <span
           className="absolute top-1/2 left-1/2 -mt-6 -ml-7 drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
-          style={reduced ? undefined : { animation: `reel-swipe-finger ${play}` }}
+          style={
+            reduced ? undefined : { animation: `reel-swipe-finger ${play}` }
+          }
         >
           <Pointer
             size={72}

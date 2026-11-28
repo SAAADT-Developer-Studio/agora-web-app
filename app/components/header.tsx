@@ -8,6 +8,10 @@ import { cn } from "~/lib/utils";
 import { LoadingBar } from "~/components/loading-bar";
 import { SideMenu, Wordmark, sentenceCase } from "~/components/side-menu";
 import { ThemeSwitch } from "~/components/theme-switch";
+import { useElectionPromoted } from "~/components/volitve/home-banner";
+
+/** Temporary nav entry for the 2026 local elections, after "Aktualno". */
+const ELECTION_NAV = { name: "Volitve 2026", path: "/volitve" } as const;
 
 const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -32,6 +36,10 @@ function HeaderDate() {
  * the left/center/right bar.
  */
 function CategoryNav() {
+  const promoted = useElectionPromoted();
+  const navItems = promoted
+    ? [config.navigation[0], ELECTION_NAV, ...config.navigation.slice(1)]
+    : config.navigation;
   const ref = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
 
@@ -52,7 +60,7 @@ function CategoryNav() {
         ref={ref}
         className="flex h-full overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-24px),transparent)] px-2 [scrollbar-width:none] md:justify-center md:[mask-image:none] [&::-webkit-scrollbar]:hidden"
       >
-        {config.navigation.map((item) => (
+        {navItems.map((item) => (
           <NavLink
             to={item.path}
             key={item.path}

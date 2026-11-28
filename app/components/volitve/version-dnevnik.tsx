@@ -158,7 +158,7 @@ function DuelLine({ race }: { race: RaceCoverage }) {
   const total = A.headlines + B.headlines;
   const share = total ? A.headlines / total : 0.5;
   return (
-    <div className="py-3">
+    <div id={race.slug} className="scroll-mt-24 py-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-bold">{race.municipality}</span>
         <span className="text-primary/50 text-xs tabular-nums">

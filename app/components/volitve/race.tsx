@@ -58,7 +58,7 @@ export function RaceCompact({
   const [open, setOpen] = useState(false);
   const names = surnames(race);
   return (
-    <article className={cn("py-6", className)}>
+    <article id={race.slug} className={cn("py-6", className)}>
       <h3 className="text-xl font-bold tracking-tight">{race.municipality}</h3>
       <div className="mt-4 grid gap-4">
         {race.candidates.map((c) => (

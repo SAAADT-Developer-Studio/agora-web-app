@@ -49,7 +49,9 @@ describe("utrinki sources sheet", () => {
 
     await user.click(screen.getByRole("button", { name: "Center 5" }));
     expect(
-      screen.getByRole("button", { name: "Center 5" }).getAttribute("aria-pressed"),
+      screen
+        .getByRole("button", { name: "Center 5" })
+        .getAttribute("aria-pressed"),
     ).toBe("true");
 
     const handle = dialog.querySelector("[data-sheet-handle]");
@@ -64,10 +66,14 @@ describe("utrinki sources sheet", () => {
 
     expect(onClose).toHaveBeenCalled();
     expect(
-      screen.getByRole("button", { name: "Vsi 24" }).getAttribute("aria-pressed"),
+      screen
+        .getByRole("button", { name: "Vsi 24" })
+        .getAttribute("aria-pressed"),
     ).toBe("true");
     expect(
-      screen.getByRole("button", { name: "Center 5" }).getAttribute("aria-pressed"),
+      screen
+        .getByRole("button", { name: "Center 5" })
+        .getAttribute("aria-pressed"),
     ).toBe("false");
 
     screen.getByRole("button", { name: "Zapri" }).focus();

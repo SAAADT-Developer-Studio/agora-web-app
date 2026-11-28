@@ -206,7 +206,12 @@ export function VersionVodnik({
         </div>
         <div className="divide-primary/10 [&>*]:border-primary/10 mt-4 grid md:grid-cols-2 md:gap-x-12 [&>*]:border-t">
           {coverage.races.map((race) => (
-            <RaceCompact key={race.slug} race={race} max={max} />
+            <RaceCompact
+              key={race.slug}
+              race={race}
+              max={max}
+              className="scroll-mt-24"
+            />
           ))}
         </div>
         <p className="text-primary/60 mt-4 text-sm">

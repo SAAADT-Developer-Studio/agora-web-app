@@ -361,7 +361,9 @@ function BulletSources({
               {article.newsProvider.name}
             </a>
           </TooltipTrigger>
-          <TooltipContent className="max-w-xs first-letter:uppercase">{article.title}</TooltipContent>
+          <TooltipContent className="max-w-xs first-letter:uppercase">
+            {article.title}
+          </TooltipContent>
         </Tooltip>
       ))}
       {hidden > 0 && (
@@ -893,7 +895,9 @@ function HeroImageCarousel({
             className="size-6 shrink-0 rounded-full border-2 border-white/80 bg-white object-contain"
             provider={current.provider}
           />
-          <span className="line-clamp-2 first-letter:uppercase sm:line-clamp-1">{current.title}</span>
+          <span className="line-clamp-2 first-letter:uppercase sm:line-clamp-1">
+            {current.title}
+          </span>
         </a>
         {carouselItems.length > 1 && (
           <CarouselDots
