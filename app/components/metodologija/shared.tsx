@@ -2,10 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, href } from "react-router";
 import { ArrowUpRight, RotateCcw } from "lucide-react";
 import { BiasBar } from "~/components/story-meta";
-import {
-  BIAS_FILL,
-  OutletLogo,
-} from "~/components/mediji/shared";
+import { BIAS_FILL, OutletLogo } from "~/components/mediji/shared";
 import type { BiasRating } from "~/enums/biasRatingKey";
 import { cn } from "~/lib/utils";
 import { BLINDSPOT_MIN_PERCENT, BLINDSPOT_MIN_RATED } from "~/utils/blindspots";

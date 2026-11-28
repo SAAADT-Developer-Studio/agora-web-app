@@ -4,6 +4,8 @@ import CategorySection from "~/components/category-section";
 import HeroArticles from "~/components/hero-articles";
 import { UtrinkiRail, railStories } from "~/components/utrinki-rail";
 import { VotingCard } from "~/components/voting-card";
+import { ElectionBanner } from "~/components/volitve/home-banner";
+import type { ElectionCoverage } from "~/lib/services/electionCoverage";
 import { config, defineCategoryMap } from "~/config";
 import type { ArticlesByCategory, ArticleType } from "~/lib/services/ranking";
 import type { RandomProvider } from "~/lib/services/randomProviders";
@@ -22,9 +24,12 @@ export type HomeFeedArticles = ArticlesByCategory & {
 export function HomeFeed({
   articles,
   randomProviders,
+  election,
 }: {
   articles: HomeFeedArticles;
   randomProviders: Promise<RandomProvider[]>;
+  /** Temporary: 2026 local elections strip. */
+  election: Promise<ElectionCoverage | null>;
 }) {
   // Explicit null for categories without a side card — adding a CategoryKey
   // forces a decision here via defineCategoryMap.
@@ -45,6 +50,7 @@ export function HomeFeed({
   return (
     <div className="grid grid-cols-1 gap-3 pb-8 sm:grid-cols-2 md:gap-5 lg:grid-cols-3">
       <UtrinkiRail stories={rail} />
+      <ElectionBanner coverage={election} />
       <HeroArticles articles={articles.home} />
 
       <Blindspots blindspots={articles.blindspots ?? EMPTY_BLINDSPOTS} />
