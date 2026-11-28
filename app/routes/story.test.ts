@@ -123,6 +123,40 @@ describe("story loader", () => {
     expect(result.data.primaryCategory?.key).toBe("lokalno");
   });
 
+  it("dates a story from its publication on Vidik and tracks summary updates", async () => {
+    const sourcePublishedAt = "2026-11-25T12:00:00.000Z";
+    const createdAt = "2026-11-26T12:00:00.000Z";
+    const summaryCreatedAt = "2026-11-27T12:00:00.000Z";
+    const story = {
+      ...liveStory,
+      createdAt,
+      lastArticlePublishedAt: sourcePublishedAt,
+      storyArticles: [
+        {
+          article_articleId: {
+            ...liveStory.storyArticles[0].article_articleId,
+            publishedAt: sourcePublishedAt,
+          },
+        },
+      ],
+    };
+    findFirst.mockResolvedValueOnce(story).mockResolvedValueOnce({
+      ...story,
+      storySummaries: [
+        { title: story.title, bullets: [], createdAt: summaryCreatedAt },
+      ],
+    });
+
+    expect((await load("7")).data.story).toMatchObject({
+      publishedAt: createdAt,
+      modifiedAt: createdAt,
+    });
+    expect((await load("7")).data.story).toMatchObject({
+      publishedAt: createdAt,
+      modifiedAt: summaryCreatedAt,
+    });
+  });
+
   it("301s leading zeros to the plain id before touching the database", async () => {
     const response = await thrownResponse("007");
     expect(response.status).toBe(301);

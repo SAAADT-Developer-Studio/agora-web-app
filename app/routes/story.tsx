@@ -224,7 +224,7 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
   );
   const summary = story.storySummaries.at(0);
   const newest = Date.parse(members[0].publishedAt);
-  const oldest = Date.parse(members[members.length - 1].publishedAt);
+  const published = Date.parse(story.createdAt);
   const primaryCategory = primaryStoryCategory(members);
 
   // Out of the listing window: the story takes no new articles and is
@@ -257,6 +257,7 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
 
   // A rewritten summary changes the page even without a new article.
   const modifiedAt = Math.max(
+    published,
     newest,
     summary ? Date.parse(summary.createdAt) : 0,
   );
@@ -271,9 +272,7 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
           new Set(members.map((a) => a.id)),
         ),
         isDeveloping: Date.now() - newest < DEVELOPING_WINDOW_MS,
-        publishedAt: new Date(
-          Math.min(oldest, Date.parse(story.createdAt)),
-        ).toISOString(),
+        publishedAt: new Date(published).toISOString(),
         modifiedAt: new Date(modifiedAt).toISOString(),
       },
       articles,

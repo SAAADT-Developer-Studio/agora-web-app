@@ -66,9 +66,9 @@ export type StoryPageData = {
     bullets: StoryBullet[];
     /** Newest article landed recently enough to call the story developing. */
     isDeveloping: boolean;
-    /** ISO. The first coverage of the event. */
+    /** ISO. When Vidik first published the story. */
     publishedAt: string;
-    /** ISO. Newest article or summary rewrite, whichever is later. */
+    /** ISO. Latest of publication, coverage, or a summary rewrite. */
     modifiedAt: string;
   };
   /** Newest first. */
@@ -157,7 +157,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             <CoverageMeta
               providers={providers}
               articleCount={articles.length}
-              newestDate={newestDate}
+              modifiedAt={story.modifiedAt}
               isDeveloping={story.isDeveloping}
             />
           </header>
@@ -319,12 +319,12 @@ function uniqueProviders(articles: StoryArticle[]) {
 function CoverageMeta({
   providers,
   articleCount,
-  newestDate,
+  modifiedAt,
   isDeveloping,
 }: {
   providers: ReturnType<typeof uniqueProviders>;
   articleCount: number;
-  newestDate: Date;
+  modifiedAt: string;
   isDeveloping: boolean;
 }) {
   const shown = providers.slice(0, 5);
@@ -378,8 +378,8 @@ function CoverageMeta({
         )}
         <span>
           posodobljeno{" "}
-          <time dateTime={newestDate.toISOString()}>
-            <RelativeTime date={newestDate} />
+          <time dateTime={modifiedAt}>
+            <RelativeTime date={modifiedAt} />
           </time>
         </span>
       </span>
