@@ -56,6 +56,7 @@ export function railStories(
       id,
       title: article.title,
       imageUrl: article.image.src || null,
+      // Story row clock, the same value the reel stores in seen state.
       updatedAt: article.lastPublishedAt ?? null,
       bias: article.biasDistribution,
     });

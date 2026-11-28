@@ -1,4 +1,5 @@
 import { getCategory, isCategoryKey, type CategoryKeyValue } from "~/config";
+import { storyRowUpdatedAt } from "~/lib/storyUpdatedAt";
 import { biasSide } from "~/utils/biasSide";
 import { getCarouselArticleIds } from "~/utils/getCarouselArticleIds";
 import { resolvePlural } from "~/utils/resolvePlural";
@@ -52,6 +53,12 @@ export type UtrinkiStory = {
   coverageLabel: string;
   spanLabel: string;
   storyPath: `/zgodba/${number}`;
+  /**
+   * Story ids merged into this one. A seen mark on any of them counts,
+   * using the same "newer coverage comes back" rule as a direct mark.
+   * Absent on pages cached before the field existed.
+   */
+  mergedFrom?: number[];
 };
 
 export type UtrinkiPage = {
@@ -240,11 +247,13 @@ export async function withFocusedStory(
   focus: number,
   load: (id: number) => Promise<UtrinkiStory | null>,
 ): Promise<UtrinkiPage> {
-  const rest = page.stories.filter((story) => story.id !== focus);
   const found =
     page.stories.find((story) => story.id === focus) ?? (await load(focus));
   if (!found) return page;
-  return { ...page, stories: [found, ...rest], focus };
+  const rest = page.stories.filter(
+    (story) => story.id !== found.id && story.id !== focus,
+  );
+  return { ...page, stories: [found, ...rest], focus: found.id };
 }
 
 export function utrinkiWindow(page: number) {
@@ -442,7 +451,7 @@ export function toUtrinkiStory(input: {
     summary: bullets[0]?.text ?? "",
     category,
     categoryLabel: category ? getCategory(category).name : "AKTUALNO",
-    updatedAt: new Date(input.lastArticlePublishedAt).toISOString(),
+    updatedAt: storyRowUpdatedAt(input.lastArticlePublishedAt),
     imageUrl: images[0] ?? null,
     imageCandidates: images,
     articleCount: articles.length,

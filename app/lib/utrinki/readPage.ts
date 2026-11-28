@@ -2,7 +2,12 @@ import { getAppContext } from "~/lib/appContext";
 import { utrinkiCacheKey } from "~/lib/kvCache/keys";
 import { storyRankOrderFromEnv } from "~/lib/storyRankOrder";
 import { getMaxAge } from "~/utils/getMaxAge";
-import { hydrateUtrinkiStories, loadUtrinkiPage } from "~/lib/utrinki/load";
+import {
+  hydrateUtrinkiStories,
+  loadUtrinkiPage,
+  loadUtrinkiStoryOrSurvivor,
+} from "~/lib/utrinki/load";
+import { resolveLiveStoryId } from "~/lib/services/storyMerge";
 import {
   parseSavedIds,
   parseUtrinkiFocus,
@@ -64,10 +69,12 @@ export async function readUtrinkiPage(
   );
   // The cached page is shared; the focused story is added per request.
   const page = focus
-    ? await withFocusedStory(cachedPage, focus, async (id) => {
-        const [story] = await hydrateUtrinkiStories(db, [id]);
-        return story ?? null;
-      })
+    ? await withFocusedStory(cachedPage, focus, (id) =>
+        loadUtrinkiStoryOrSurvivor(id, {
+          hydrate: (ids) => hydrateUtrinkiStories(db, ids),
+          resolveLive: (storyId) => resolveLiveStoryId(db, storyId),
+        }),
+      )
     : cachedPage;
   const maxAge = await getMaxAge(kvCache);
   return {

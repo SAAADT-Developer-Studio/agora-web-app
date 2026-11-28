@@ -88,6 +88,27 @@ describe("utrinki local state", () => {
     ).toEqual([2, 1, 4]);
   });
 
+  it("treats a merged survivor as seen when any absorbed story was seen", () => {
+    const seenAt = "2026-10-25T08:00:00.000Z";
+    const seen = rememberSeen({}, 100, seenAt, NOW);
+    const stories = [
+      { id: 200, updatedAt: seenAt, mergedFrom: [100] },
+      { id: 201, updatedAt: seenAt },
+    ];
+
+    expect(orderFeed(stories, seen, {}).map((story) => story.id)).toEqual([
+      201, 200,
+    ]);
+    // Newer coverage still brings the survivor back. That clock is unchanged.
+    expect(
+      orderFeed(
+        [{ id: 200, updatedAt: "2026-10-25T10:00:00.000Z", mergedFrom: [100] }],
+        seen,
+        {},
+      ).map((story) => story.id),
+    ).toEqual([200]);
+  });
+
   it("honors earlier hides for 30 days", () => {
     const hidden = sanitizeHidden(
       {

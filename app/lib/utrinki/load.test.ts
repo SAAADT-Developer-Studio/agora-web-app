@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Database } from "~/lib/db";
-import { loadUtrinkiPage } from "~/lib/utrinki/load";
+import {
+  loadUtrinkiPage,
+  loadUtrinkiStoryOrSurvivor,
+} from "~/lib/utrinki/load";
 import {
   assembleUtrinkiPage,
   formatCoverageSpan,
@@ -261,6 +264,35 @@ describe("utrinki loader", () => {
 
     const missing = await withFocusedStory(page, 888, async () => null);
     expect(missing).toBe(page);
+
+    const survivor = { ...first, id: 42 };
+    const redirected = await withFocusedStory(page, 7, async () => survivor);
+    expect(redirected.focus).toBe(42);
+    expect(redirected.stories[0]?.id).toBe(42);
+  });
+
+  it("loads the merged survivor when the focused story has no articles", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const survivor = source.stories[0];
+    const hydrated: number[][] = [];
+    const found = await loadUtrinkiStoryOrSurvivor(7, {
+      hydrate: async (ids) => {
+        hydrated.push(ids);
+        return ids[0] === survivor.id ? [survivor] : [];
+      },
+      resolveLive: async (id) => (id === 7 ? survivor.id : null),
+    });
+
+    expect(found?.id).toBe(survivor.id);
+    expect(hydrated).toEqual([[7], [survivor.id]]);
+
+    const direct = await loadUtrinkiStoryOrSurvivor(survivor.id, {
+      hydrate: async () => [survivor],
+      resolveLive: async () => {
+        throw new Error("an unmerged story should not follow a merge");
+      },
+    });
+    expect(direct?.id).toBe(survivor.id);
   });
 
   it("builds the address for the story on screen", () => {

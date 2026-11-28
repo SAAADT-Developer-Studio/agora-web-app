@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeTarget } from "./storyMerge";
+import { groupMergedFrom, mergeTarget } from "./storyMerge";
 
 describe("mergeTarget", () => {
   it("returns the survivor id", () => {
@@ -12,5 +12,19 @@ describe("mergeTarget", () => {
     expect(mergeTarget(null, 5)).toBeNull();
     expect(mergeTarget(undefined, 5)).toBeNull();
     expect(mergeTarget("x", 5)).toBeNull();
+  });
+});
+
+describe("groupMergedFrom", () => {
+  it("groups absorbed story ids under the survivor", () => {
+    const grouped = groupMergedFrom([
+      { id: 100, survivor: 200 },
+      { id: 150, survivor: 200 },
+      { id: 100, survivor: 200 },
+      { id: 300, survivor: 300 },
+    ]);
+
+    expect(grouped.get(200)).toEqual([100, 150]);
+    expect(grouped.get(300)).toBeUndefined();
   });
 });
