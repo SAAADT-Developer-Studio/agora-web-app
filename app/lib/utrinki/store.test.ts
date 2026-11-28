@@ -99,6 +99,28 @@ describe("utrinki local state", () => {
     expect(Object.keys(hidden)).toEqual(["1"]);
   });
 
+  it("keeps old saved stories when saving a new one", () => {
+    const old = {
+      savedAt: NOW - 90 * 24 * HOUR,
+      title: "Staro",
+      imageUrl: null,
+      categoryLabel: "POLITIKA",
+      updatedAt: "2026-07-01T08:00:00.000Z",
+    };
+    const saved = toggleSaved(
+      { "1": old },
+      {
+        id: 2,
+        title: "Novo",
+        imageUrl: null,
+        categoryLabel: "POLITIKA",
+        updatedAt: "2026-10-25T08:00:00.000Z",
+      },
+      NOW,
+    );
+    expect(Object.keys(saved).sort()).toEqual(["1", "2"]);
+  });
+
   it("toggles a saved snapshot and round-trips the scroll position", () => {
     const saved = toggleSaved(
       {},

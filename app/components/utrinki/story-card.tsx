@@ -261,6 +261,9 @@ export function StoryCard({
             <span className="truncate">Poglej vse vidike</span>
             <ArrowRight size={18} aria-hidden className="shrink-0" />
           </Link>
+          <IconButton label="Deli" onClick={onShare}>
+            <Share size={20} aria-hidden />
+          </IconButton>
           <IconButton
             label={saved ? "Odstrani iz shranjenih" : "Shrani"}
             pressed={saved}
@@ -271,9 +274,6 @@ export function StoryCard({
               fill={saved ? "currentColor" : "none"}
               aria-hidden
             />
-          </IconButton>
-          <IconButton label="Deli" onClick={onShare}>
-            <Share size={20} aria-hidden />
           </IconButton>
           {likeButton}
         </div>
@@ -286,14 +286,18 @@ export function BiasBar({
   bias,
   className = "",
   adaptive = false,
+  compact = false,
 }: {
   bias: UtrinkiStory["bias"];
   className?: string;
   /** Follow the site theme instead of assuming a dark backdrop. */
   adaptive?: boolean;
+  /** Just the bar, labelled for screen readers only. */
+  compact?: boolean;
 }) {
   const rated = bias.left + bias.center + bias.right;
   if (rated === 0) {
+    if (compact) return null;
     return (
       <p
         className={cn(
@@ -329,6 +333,29 @@ export function BiasBar({
       text: adaptive ? "text-[#0074cc] dark:text-[#4aa8ff]" : "text-[#0084e5]",
     },
   ] as const;
+  if (compact) {
+    return (
+      <div className={className}>
+        <span className="sr-only">
+          {parts.map((part) => `${part.label} ${part.percent} %`).join(", ")}
+        </span>
+        <div
+          aria-hidden
+          className="flex h-1 gap-0.5 overflow-hidden rounded-full"
+        >
+          {parts.map((part) =>
+            part.percent > 0 ? (
+              <span
+                key={part.key}
+                className={`${part.color} h-1`}
+                style={{ width: `${part.percent}%` }}
+              />
+            ) : null,
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={className}>
       <div className="flex items-baseline justify-between gap-2 text-[11px] leading-[14px] font-semibold">

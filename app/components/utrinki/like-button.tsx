@@ -77,12 +77,12 @@ export function LikeButton({
         else if (state) mutation.mutate(!state.liked);
       }}
       className={cn(
-        "text-surface-text bg-surface-text/[0.07] hover:bg-surface-text/[0.12] focus-visible:ring-surface-text flex size-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "text-surface-text bg-surface-text/[0.07] hover:bg-surface-text/[0.12] focus-visible:ring-surface-text flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 transition-colors focus-visible:ring-2 focus-visible:outline-none",
         liked && "text-[#0084e5]",
       )}
     >
-      <Heart size={18} fill={liked ? "currentColor" : "none"} aria-hidden />
-      <span aria-hidden className="text-xs leading-none tabular-nums">
+      <Heart size={20} fill={liked ? "currentColor" : "none"} aria-hidden />
+      <span aria-hidden className="text-sm leading-none font-semibold tabular-nums">
         {count === undefined ? "–" : formatCount.format(count)}
       </span>
     </button>

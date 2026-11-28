@@ -17,6 +17,7 @@ export default [
     route("lokalne-volitve-2026", "./routes/lokalne-volitve-2026.tsx"),
     route("novo", "./routes/novo.tsx"),
     route("zgodba/:storyId", "./routes/story.tsx"),
+    route("shranjeno", "./routes/saved.tsx"),
     ...prefix(":category", [
       index("./routes/category.tsx"),
       route("clanek/:articleId", "./routes/article.tsx"),
@@ -30,6 +31,7 @@ export default [
     route("category/:category", "./routes/api/category.ts"),
     route("utrinki", "./routes/api/utrinki.ts"),
     route("utrinki/vsecki/:storyId", "./routes/api/utrinki-likes.ts"),
+    route("shranjeno", "./routes/api/saved-stories.ts"),
     route("populate-cache", "./routes/api/populate-cache.ts"),
     route("votes", "./routes/api/post-vote.ts"),
     route("votes/:providerKey/:userId", "./routes/api/get-vote.ts"),

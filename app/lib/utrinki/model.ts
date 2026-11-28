@@ -64,6 +64,8 @@ export type UtrinkiPage = {
   draft?: boolean;
   /** Story the reel opens on (`?zgodba=`); it is first in `stories`. */
   focus?: number;
+  /** The reader's saved stories (`?shranjeni=`), in saved order. One page. */
+  saved?: true;
 };
 
 export type UtrinkiMember = {
@@ -179,6 +181,40 @@ export function parseUtrinkiQuery(searchParams: URLSearchParams): {
 export function parseUtrinkiFocus(searchParams: URLSearchParams) {
   const id = Number(searchParams.get("zgodba"));
   return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+/** Most ids one saved-stories request accepts (the device keeps 100). */
+export const SAVED_IDS_CAP = 100;
+
+/**
+ * `1,2,3` → unique positive story ids, in order, at most `SAVED_IDS_CAP`.
+ * Anything else is dropped.
+ */
+export function parseSavedIds(raw: string | null): number[] {
+  if (!raw) return [];
+  const ids: number[] = [];
+  const seen = new Set<number>();
+  for (const part of raw.split(",")) {
+    if (!/^\d+$/.test(part)) continue;
+    const id = Number(part);
+    if (!Number.isSafeInteger(id) || id <= 0 || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+    if (ids.length >= SAVED_IDS_CAP) break;
+  }
+  return ids;
+}
+
+/** The reel, playing only these stories (newest save first). */
+export function savedReelHref(ids: readonly number[], focus?: number) {
+  const params = new URLSearchParams({ shranjeni: ids.join(",") });
+  if (focus !== undefined) params.set("zgodba", String(focus));
+  return `/utrinki?${params.toString().replaceAll("%2C", ",")}`;
+}
+
+/** Fresh story data for saved ids. */
+export function savedStoriesHref(ids: readonly number[]) {
+  return `/api/shranjeno?ids=${ids.join(",")}`;
 }
 
 /** Reel link that opens on one story, e.g. from the home page row. */

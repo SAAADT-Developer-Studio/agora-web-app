@@ -4,8 +4,10 @@ import { storyRankOrderFromEnv } from "~/lib/storyRankOrder";
 import { getMaxAge } from "~/utils/getMaxAge";
 import { hydrateUtrinkiStories, loadUtrinkiPage } from "~/lib/utrinki/load";
 import {
+  parseSavedIds,
   parseUtrinkiFocus,
   parseUtrinkiQuery,
+  UTRINKI_PAGE_SIZE,
   withFocusedStory,
   type UtrinkiPage,
 } from "~/lib/utrinki/model";
@@ -31,6 +33,28 @@ export async function readUtrinkiPage(
   }
 
   const { db, kvCache, measurer, cloudflare } = getAppContext(context);
+
+  // `?shranjeni=`: the reader's saved stories, as one uncached page.
+  const savedIds = parseSavedIds(url.searchParams.get("shranjeni"));
+  if (savedIds.length > 0) {
+    const stories = await measurer.time("fetchSavedUtrinki", () =>
+      hydrateUtrinkiStories(db, savedIds),
+    );
+    const savedPage: UtrinkiPage = {
+      stories,
+      page: 0,
+      pageSize: Math.max(stories.length, UTRINKI_PAGE_SIZE),
+      hasMore: false,
+      category: "aktualno",
+      saved: true,
+    };
+    return {
+      page: focus
+        ? await withFocusedStory(savedPage, focus, async () => null)
+        : savedPage,
+      cacheControl: "max-age=60, s-maxage=60",
+    };
+  }
   const storyRankOrder = storyRankOrderFromEnv(cloudflare.env);
   const cachedPage = await measurer.time("fetchUtrinki", () =>
     kvCache.cached(() => loadUtrinkiPage({ db, ...query, storyRankOrder }), {

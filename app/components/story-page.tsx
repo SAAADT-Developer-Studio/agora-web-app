@@ -3,9 +3,11 @@ import Autoplay from "embla-carousel-autoplay";
 import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { toast } from "sonner";
 import {
   ArrowUpRight,
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -20,6 +22,10 @@ import { BiasDistribution } from "~/components/bias-distribution";
 import { BiasInfoTooltip } from "~/components/bias-info-tooltip";
 import { Icon } from "~/components/icon";
 import { ProviderImage } from "~/components/provider-image";
+import {
+  useSavedStories,
+  type SaveableStory,
+} from "~/hooks/use-saved-stories";
 import { RelativeTime, useClientNow } from "~/components/render-clock";
 import {
   Tooltip,
@@ -142,7 +148,15 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             ))}
           </ol>
         </nav>
-        <ShareButtons />
+        <ShareButtons
+          save={{
+            id: story.id,
+            title: story.title,
+            imageUrl: data.images[0] ?? null,
+            categoryLabel: primaryCategory?.name ?? "",
+            updatedAt: story.modifiedAt,
+          }}
+        />
       </div>
 
       {/* lg: main column (header, hero, coverage) + sidebar. The sidebar spans
@@ -826,8 +840,30 @@ function BiasStrip({ articles }: { articles: StoryArticle[] }) {
   );
 }
 
-function ShareButtons() {
+function ShareButtons({ save }: { save: SaveableStory }) {
   const [hasCopied, setHasCopied] = useState(false);
+  const savedStories = useSavedStories();
+  const saved = savedStories.isSaved(save.id);
+  const navigate = useNavigate();
+
+  const handleSave = () => {
+    const nowSaved = savedStories.toggle(save);
+    window.posthog?.capture("story_save", {
+      story_id: save.id,
+      saved: nowSaved,
+    });
+    toast(
+      nowSaved ? "Shranjeno." : "Odstranjeno iz shranjenih.",
+      nowSaved
+        ? {
+            action: {
+              label: "Shranjeno",
+              onClick: () => void navigate("/shranjeno"),
+            },
+          }
+        : undefined,
+    );
+  };
 
   const handleCopy = () => {
     navigator.clipboard
@@ -875,6 +911,22 @@ function ShareButtons() {
           <Share className="size-3" />
         </TooltipTrigger>
         <TooltipContent>Deli</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger
+          onClick={handleSave}
+          aria-pressed={saved}
+          aria-label={saved ? "Odstrani iz shranjenih" : "Shrani zgodbo"}
+          className={cn(buttonClassName, saved && "text-link")}
+        >
+          <Bookmark
+            className="size-3"
+            fill={saved ? "currentColor" : "none"}
+          />
+        </TooltipTrigger>
+        <TooltipContent>
+          {saved ? "Odstrani iz shranjenih" : "Shrani zgodbo"}
+        </TooltipContent>
       </Tooltip>
     </div>
   );

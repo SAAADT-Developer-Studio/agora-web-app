@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useLocalStorage } from "~/hooks/use-local-storage";
 import {
   UTRINKI_KEYS,
+  UTRINKI_SAVED_LIMITS,
   pruneMap,
   rememberSeen,
   sanitizeHidden,
@@ -55,7 +56,12 @@ export function useUtrinkiStore() {
     pruned.current = true;
     const now = Date.now();
     const nextSeen = pruneMap(seen, (entry) => entry.seenAt, now);
-    const nextSaved = pruneMap(saved, (entry) => entry.savedAt, now);
+    const nextSaved = pruneMap(
+      saved,
+      (entry) => entry.savedAt,
+      now,
+      UTRINKI_SAVED_LIMITS,
+    );
     if (JSON.stringify(nextSeen) !== JSON.stringify(seenRaw))
       setSeenRaw(nextSeen);
     if (JSON.stringify(nextSaved) !== JSON.stringify(savedRaw))
