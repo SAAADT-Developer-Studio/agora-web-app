@@ -52,14 +52,16 @@ const ON_SERVER: Row[] = [
     name: "Povratne informacije",
     what: (
       <>
-        Kar nam sam pošlješ prek obrazca na strani{" "}
+        Sporočilo, ki ga pošlješ prek obrazca na strani{" "}
         <Link
           to={href("/kontakt")}
           className="text-link font-semibold hover:underline"
         >
           Kontakt
         </Link>
-        . Obrazec deluje prek storitve Feedback Fish.
+        , e-pošta, če jo vpišeš, stran, s katere si prišel, anonimni ID in vrsta
+        brskalnika. Shranimo jih v naši bazi, da ti lahko odgovorimo in
+        popravimo, kar je narobe.
       </>
     ),
   },
@@ -86,9 +88,9 @@ export default function PrivacyPolicyPage({}: Route.ComponentProps) {
           <SectionTitle>Samo v tvojem brskalniku</SectionTitle>
           <Prose>
             <p>
-              Te nastavitve so shranjene v tvojem brskalniku in jih ne
-              pošiljamo nikamor. Izjema je anonimni ID, ki ga pošljemo z
-              analitiko in glasovi.
+              Te nastavitve so shranjene v tvojem brskalniku in jih ne pošiljamo
+              nikamor. Izjema je anonimni ID, ki ga pošljemo z analitiko,
+              glasovi in povratnimi informacijami.
             </p>
           </Prose>
           <Rows rows={ON_DEVICE} />
@@ -138,8 +140,7 @@ function Rows({ rows }: { rows: Row[] }) {
 export function meta({ location }: Route.MetaArgs) {
   return getSeoMetas({
     title: "Politika zasebnosti | Vidik",
-    description:
-      "Kateri podatki se ob obisku Vidika shranijo, kje in zakaj.",
+    description: "Kateri podatki se ob obisku Vidika shranijo, kje in zakaj.",
     pathname: location.pathname,
   });
 }
