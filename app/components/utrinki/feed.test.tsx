@@ -546,6 +546,132 @@ describe("utrinki feed", () => {
     expect(storedSeen()[String(unseen.id)]?.updatedAt).toBe(unseen.updatedAt);
   });
 
+  it("after a refresh, Back from a story returns to that card", async () => {
+    vi.spyOn(performance, "getEntriesByType").mockImplementation((type) => {
+      if (type !== "navigation") return [];
+      return [{ type: "reload" } as PerformanceNavigationTiming];
+    });
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const [alreadySeen, shown, later] = source.stories;
+    localStorage.setItem(
+      UTRINKI_KEYS.seen,
+      JSON.stringify({
+        [String(alreadySeen.id)]: {
+          seenAt: Date.now(),
+          updatedAt: alreadySeen.updatedAt,
+        },
+      }),
+    );
+    function ReelRoute() {
+      const loaded = useLoaderData() as ReturnType<typeof pageOf>;
+      return <UtrinkiFeed page={loaded} />;
+    }
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/utrinki",
+          loader({ request }) {
+            const focus = Number(
+              new URL(request.url).searchParams.get("zgodba"),
+            );
+            return {
+              ...pageOf([alreadySeen, shown, later], false),
+              stories: [alreadySeen, shown, later].map((story) => ({
+                ...story,
+              })),
+              focus:
+                Number.isSafeInteger(focus) && focus > 0 ? focus : undefined,
+            };
+          },
+          shouldRevalidate: reelShouldRevalidate,
+          Component: ReelRoute,
+        },
+        { path: "/zgodba/:storyId", element: <div>Zgodba</div> },
+      ],
+      {
+        initialEntries: [
+          {
+            pathname: "/utrinki",
+            search: `?zgodba=${alreadySeen.id}`,
+            state: { utrinkiSync: true },
+          },
+        ],
+      },
+    );
+
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(
+        document
+          .querySelector("[data-feed-index='0']")
+          ?.getAttribute("data-story-id"),
+      ).toBe(String(shown.id));
+    });
+
+    window.history.pushState(null, "", `/zgodba/${shown.id}`);
+    await act(async () => {
+      await router.navigate(`/zgodba/${shown.id}`);
+    });
+    expect(screen.getByText("Zgodba")).toBeTruthy();
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+
+    await waitFor(() => {
+      expect(
+        document
+          .querySelector("[data-feed-index='0']")
+          ?.getAttribute("data-story-id"),
+      ).toBe(String(shown.id));
+    });
+    expect(
+      document
+        .querySelector("[data-feed-index='0']")
+        ?.getAttribute("data-story-id"),
+    ).not.toBe(String(later.id));
+  });
+
+  it("does not bring back a seen mark another tab removed", async () => {
+    const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
+    const [first, pruned, third] = source.stories;
+    localStorage.setItem(
+      UTRINKI_KEYS.seen,
+      JSON.stringify({
+        [String(pruned.id)]: {
+          seenAt: Date.now(),
+          updatedAt: pruned.updatedAt,
+        },
+      }),
+    );
+    renderFeed(pageOf([first, pruned, third], false));
+    await waitFor(() => {
+      expect(storedSeen()[String(first.id)]).toBeTruthy();
+    });
+
+    const kept = {
+      [String(first.id)]: storedSeen()[String(first.id)],
+    };
+    act(() => {
+      localStorage.setItem(UTRINKI_KEYS.seen, JSON.stringify(kept));
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: UTRINKI_KEYS.seen,
+          newValue: JSON.stringify(kept),
+        }),
+      );
+    });
+    act(() => showCard(1));
+
+    await waitFor(() => {
+      expect(
+        storedSeen()[String(third.id)] ?? storedSeen()[String(first.id)],
+      ).toBeTruthy();
+    });
+    expect(storedSeen()[String(pruned.id)]).toBeUndefined();
+  });
+
   it("does not reload the reel when back only changes the story query", async () => {
     const source = fixtureUtrinkiPage({ category: "aktualno", page: 0 });
     const stories = source.stories.slice(0, 3);

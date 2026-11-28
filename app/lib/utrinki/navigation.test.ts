@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isReturningToReel,
-  isUtrinkiSearchChange,
+  isUtrinkiZgodbaOnlyChange,
   shouldPinFocusedStory,
   shouldRevalidateUtrinki,
 } from "~/lib/utrinki/navigation";
@@ -53,10 +53,10 @@ describe("utrinki focus and history", () => {
     ).toBe(false);
   });
 
-  it("does not revalidate a same-path search change, including back/forward", () => {
+  it("does not revalidate a zgodba change, and does revalidate category or page", () => {
     const current = new URL("https://vidik.si/utrinki");
     const next = new URL("https://vidik.si/utrinki?zgodba=7");
-    expect(isUtrinkiSearchChange(current, next)).toBe(true);
+    expect(isUtrinkiZgodbaOnlyChange(current, next)).toBe(true);
     expect(
       shouldRevalidateUtrinki({
         current,
@@ -71,6 +71,20 @@ describe("utrinki focus and history", () => {
         defaultShouldRevalidate: true,
       }),
     ).toBe(false);
+    expect(
+      shouldRevalidateUtrinki({
+        current: new URL("https://vidik.si/utrinki?kategorija=politika"),
+        next: new URL("https://vidik.si/utrinki?kategorija=sport"),
+        defaultShouldRevalidate: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldRevalidateUtrinki({
+        current: new URL("https://vidik.si/utrinki?stran=1&zgodba=7"),
+        next: new URL("https://vidik.si/utrinki?stran=2&zgodba=7"),
+        defaultShouldRevalidate: true,
+      }),
+    ).toBe(true);
     expect(
       shouldRevalidateUtrinki({
         current: next,

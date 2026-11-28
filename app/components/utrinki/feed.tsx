@@ -49,10 +49,12 @@ import {
   type UtrinkiStory,
 } from "~/lib/utrinki/model";
 import {
+  documentNavigationForReel,
   documentNavigationType,
   isReelSyncedLocation,
   isReturningToReel,
   markReelMounted,
+  noteReelLeftDocument,
   reelMountedBefore,
   shouldPinFocusedStory,
 } from "~/lib/utrinki/navigation";
@@ -160,6 +162,11 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   seenRef.current = store.seen;
   const openedSeen = useRef<SeenMap>({});
   const mountedBefore = useRef(false);
+  // Captured once per mount. A reload stops counting after the reader leaves
+  // /utrinki, so Back from a story still returns to that card.
+  const documentNav = useRef(
+    documentNavigationForReel(documentNavigationType()),
+  );
   const rememberRef = useRef(store.remember);
   rememberRef.current = store.remember;
   /** History key whose `?zgodba=` already matches the card the reel wrote. */
@@ -212,6 +219,10 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     openedSeen.current = stored;
     setOrderSeen(stored);
     setClientReady(true);
+  }, []);
+
+  useEffect(() => {
+    return () => noteReelLeftDocument();
   }, []);
 
   const rewoundReload = useRef(false);
@@ -287,7 +298,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   const reelSync = clientReady && isReelSyncedLocation(location.state);
   const returning = isReturningToReel({
     navigationType: historyAction,
-    documentNavigation: documentNavigationType(),
+    documentNavigation: documentNav.current ?? undefined,
     mountedBefore: mountedBefore.current,
   });
   const pinFocus =
@@ -302,7 +313,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     });
   useLayoutEffect(() => {
     if (rewoundReload.current || !clientReady) return;
-    if (documentNavigationType() !== "reload") return;
+    if (documentNav.current !== "reload") return;
     // A reload should open on the next unseen card, not the scroll offset
     // or the ?zgodba= the reel wrote last time.
     rewoundReload.current = true;
@@ -420,7 +431,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     const index = visible.findIndex((story) => story.id === saved.storyId);
     const savedStory = index >= 0 ? visible[index] : undefined;
     if (
-      !savedStory ||
+      savedStory &&
       isDeprioritized(
         savedStory.updatedAt,
         seenEntryFor(orderSeen, savedStory.id, savedStory.mergedFrom),
@@ -432,6 +443,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
       scrollToIndex(index, "auto");
       return;
     }
+    // The saved card is on a later page. Keep asking until it arrives.
     if (
       saved.page > page.page &&
       saved.page < page.page + 4 &&

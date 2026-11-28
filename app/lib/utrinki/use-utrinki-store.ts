@@ -68,6 +68,28 @@ export function useUtrinkiStore() {
     return seenMemory.current;
   }
 
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== UTRINKI_KEYS.seen) return;
+      let next: SeenMap = {};
+      try {
+        const raw =
+          event.key === UTRINKI_KEYS.seen
+            ? event.newValue
+            : localStorage.getItem(UTRINKI_KEYS.seen);
+        next = sanitizeSeen(JSON.parse(raw ?? "null"));
+      } catch {
+        next = {};
+      }
+      // Another tab may have pruned keys. Drop the cache or those keys
+      // come back the next time this tab marks a card.
+      seenMemory.current = next;
+      seenRef.current = next;
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const pruned = useRef(false);
   useEffect(() => {
     if (pruned.current) return;
@@ -109,7 +131,15 @@ export function useUtrinkiStore() {
     remember(id: number, updatedAt: string) {
       // The ref can still be the empty pre-mount snapshot. Merge it with
       // what is already stored so one new card does not erase the rest.
-      const base = { ...storedSeen(), ...seenRef.current };
+      const stored = storedSeen();
+      // Keys missing from storage were removed (this tab or another). Do not
+      // copy them back out of the ref.
+      const base: SeenMap = { ...stored };
+      for (const [key, entry] of Object.entries(seenRef.current)) {
+        const kept = stored[key];
+        if (!kept) continue;
+        if (entry.seenAt >= kept.seenAt) base[key] = entry;
+      }
       const existing = base[String(id)];
       if (existing?.updatedAt === updatedAt) {
         seenRef.current = base;
