@@ -25,6 +25,7 @@ export async function loader({}: Route.LoaderArgs) {
       ...aiCrawler("PerplexityBot"),
       ...aiCrawler("Applebot-Extended"),
       { type: "sitemap", value: `${SITE_URL}/sitemap.xml` },
+      { type: "sitemap", value: `${SITE_URL}/sitemap-news.xml` },
     ],
     {
       headers: {

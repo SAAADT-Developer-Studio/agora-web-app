@@ -2,24 +2,38 @@ import type { Route } from "./+types/story";
 import { ErrorComponent } from "~/components/error-component";
 import {
   breadcrumbJsonLd,
+  CATEGORY_SEO,
   getSeoMetas,
   newsArticleJsonLd,
   SITE_URL,
 } from "~/lib/seo";
+import {
+  absoluteImages,
+  pickRelatedStories,
+  primaryStoryCategory,
+  storyDescription,
+} from "~/lib/seo/story";
 import { getAppContext } from "~/lib/appContext";
-import { extractHeroImage } from "~/utils/extractHeroImage";
+import { extractCarouselImages } from "~/utils/extractHeroImage";
 import { collectSocialMentions } from "~/utils/socialPost";
 import { parseStoryBullets } from "~/utils/storySummary";
 import StoryPage, { type StoryPageData } from "~/components/story-page";
 import { clanekCacheControl, INT4_MAX } from "~/lib/articleClusterLookup";
 import { STORY_WINDOW_DAYS } from "~/lib/services/storyRanking";
 import { resolveMergedStoryId } from "~/lib/services/storyMerge";
+import type { ArticleType } from "~/lib/services/ranking";
+import { getCategoryCacheKey, homeCacheKey } from "~/lib/kvCache/keys";
+import { storyRankOrderFromEnv } from "~/lib/storyRankOrder";
+import { config } from "~/config";
 import { data, redirect } from "react-router";
 
 /** A story whose newest article is younger than this reads as developing. */
 const DEVELOPING_WINDOW_MS = 3 * 60 * 60 * 1000;
 
 const STORY_WINDOW_MS = STORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+
+/** Links in the "more stories" block under every story. */
+const RELATED_STORIES = 6;
 
 /**
  * 301 to a story's own URL, keeping the query string (campaign tags on shared
@@ -50,52 +64,65 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
     });
   }
 
-  const { story, articles, uniqueCategories, heroImageUrl } = loaderData;
+  const { story, articles, uniqueCategories, primaryCategory, images } =
+    loaderData;
   const title = story.title;
+  // Canonical is the bare story path: query strings and trailing slashes
+  // collapse onto one URL.
+  const pathname = `/zgodba/${story.id}`;
+  const pageUrl = new URL(pathname, SITE_URL).href;
   const providers = Array.from(
     new Map(
       articles.map((a) => [a.newsProviderKey, a.newsProvider.name]),
     ).values(),
   );
-  const publishedTimes = articles.map((a) => new Date(a.publishedAt).getTime());
-  const publishedTime = new Date(Math.min(...publishedTimes)).toISOString();
-  const modifiedTime = new Date(Math.max(...publishedTimes)).toISOString();
-  const description =
-    story.bullets[0]?.text ??
-    `Primerjava poročanja ${providers.length} slovenskih medijev o temi »${title}«. Viri: ${providers.slice(0, 5).join(", ")}${providers.length > 5 ? " in drugi" : ""}.`;
-  const pageUrl = new URL(location.pathname, SITE_URL).href;
+  const description = storyDescription({
+    title,
+    bullets: story.bullets.map((b) => b.text),
+    providers,
+  });
+  const sectionName = primaryCategory?.name;
 
   return getSeoMetas({
     title: `${title} | Vidik`,
     description,
-    image: heroImageUrl || undefined,
-    pathname: location.pathname,
+    image: images[0],
+    pathname,
     keywords: [...uniqueCategories, ...providers.slice(0, 5), "vidik"].join(
       ", ",
     ),
     ogType: "article",
-    publishedTime,
-    modifiedTime,
+    publishedTime: story.publishedAt,
+    modifiedTime: story.modifiedAt,
+    section: sectionName,
     authors: providers,
     jsonLd: [
       newsArticleJsonLd({
         headline: title,
         description,
-        image: heroImageUrl || undefined,
+        images,
         url: pageUrl,
-        datePublished: publishedTime,
-        dateModified: modifiedTime,
+        datePublished: story.publishedAt,
+        dateModified: story.modifiedAt,
         keywords: uniqueCategories,
+        section: sectionName,
+        articleBody: story.bullets.length
+          ? story.bullets.map((b) => b.text).join("\n")
+          : undefined,
         sources: articles.map((a) => ({
           title: a.title,
           url: a.url,
           publishedAt: new Date(a.publishedAt).toISOString(),
           providerName: a.newsProvider.name,
+          providerUrl: a.newsProvider.url,
         })),
       }),
       breadcrumbJsonLd([
         { name: "Domov", path: "/" },
-        { name: title, path: location.pathname },
+        ...(primaryCategory
+          ? [{ name: primaryCategory.name, path: primaryCategory.path }]
+          : []),
+        { name: title, path: pathname },
       ]),
     ],
   });
@@ -117,15 +144,20 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
     throw storyRedirect(storyId, search);
   }
 
-  const { db, measurer } = getAppContext(context);
+  const { db, kvCache, measurer, cloudflare } = getAppContext(context);
 
   const story = await measurer.time("fetchStoryData", () =>
     db.query.story.findFirst({
       where: (s, { eq }) => eq(s.id, storyId),
-      columns: { id: true, title: true, lastArticlePublishedAt: true },
+      columns: {
+        id: true,
+        title: true,
+        lastArticlePublishedAt: true,
+        createdAt: true,
+      },
       with: {
         storySummaries: {
-          columns: { title: true, bullets: true },
+          columns: { title: true, bullets: true, createdAt: true },
           orderBy: (s, { desc }) => [desc(s.id)],
           limit: 1,
         },
@@ -192,11 +224,42 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
   );
   const summary = story.storySummaries.at(0);
   const newest = Date.parse(members[0].publishedAt);
+  const oldest = Date.parse(members[members.length - 1].publishedAt);
+  const primaryCategory = primaryStoryCategory(members);
 
   // Out of the listing window: the story takes no new articles and is
   // cached like an archived clanek.
   const archived =
     Date.now() - Date.parse(story.lastArticlePublishedAt) > STORY_WINDOW_MS;
+
+  // Internal links to other live stories. Read from the listing caches only:
+  // a cold cache drops the block rather than slowing the story down.
+  const storyRankOrder = storyRankOrderFromEnv(cloudflare.env);
+  const [categoryList, homeData] = await measurer.time("relatedStories", () =>
+    Promise.all([
+      primaryCategory
+        ? kvCache
+            .get<
+              ArticleType[]
+            >(getCategoryCacheKey(primaryCategory, storyRankOrder))
+            .catch(() => null)
+        : Promise.resolve(null),
+      kvCache
+        .get<{ home?: ArticleType[] }>(homeCacheKey(storyRankOrder))
+        .catch(() => null),
+    ]),
+  );
+  const related = pickRelatedStories(
+    [categoryList ?? [], homeData?.home ?? []],
+    story.id,
+    RELATED_STORIES,
+  );
+
+  // A rewritten summary changes the page even without a new article.
+  const modifiedAt = Math.max(
+    newest,
+    summary ? Date.parse(summary.createdAt) : 0,
+  );
 
   return data(
     {
@@ -208,13 +271,26 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
           new Set(members.map((a) => a.id)),
         ),
         isDeveloping: Date.now() - newest < DEVELOPING_WINDOW_MS,
+        publishedAt: new Date(
+          Math.min(oldest, Date.parse(story.createdAt)),
+        ).toISOString(),
+        modifiedAt: new Date(modifiedAt).toISOString(),
       },
       articles,
       mentions: collectSocialMentions(members),
       uniqueCategories: Array.from(
         new Set(members.flatMap((a) => a.categories || [])),
       ),
-      heroImageUrl: extractHeroImage(articles),
+      primaryCategory: primaryCategory
+        ? {
+            key: primaryCategory,
+            name: CATEGORY_SEO[primaryCategory].title.replace(" | Vidik", ""),
+            path: config.categories.find((c) => c.key === primaryCategory)!
+              .path,
+          }
+        : null,
+      images: absoluteImages(extractCarouselImages(articles, 3)),
+      related,
     } satisfies StoryPageData,
     { headers: { "Cache-Control": clanekCacheControl(archived) } },
   );

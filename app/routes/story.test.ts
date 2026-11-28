@@ -120,6 +120,7 @@ describe("story loader", () => {
     const result = await load("7");
     expect(resolveMergedStoryId).not.toHaveBeenCalled();
     expect(result.data.story.id).toBe(7);
+    expect(result.data.primaryCategory?.key).toBe("lokalno");
   });
 
   it("301s leading zeros to the plain id before touching the database", async () => {
