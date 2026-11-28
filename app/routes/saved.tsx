@@ -114,7 +114,7 @@ export default function SavedRoute() {
               Predvajaj kot Utrinke
             </Link>
           )}
-          <div className="text-surface-text space-y-6">
+          <div className="space-y-8">
             {[...groups].map(([group, items]) => (
               <section key={group} aria-labelledby={`saved-${group}`}>
                 <h2
@@ -123,7 +123,7 @@ export default function SavedRoute() {
                 >
                   {group}
                 </h2>
-                <ul className="mt-1">
+                <ul className="mt-2.5 space-y-2.5">
                   {items.map((item) => {
                     const story = byId.get(item.id);
                     return (
@@ -137,6 +137,7 @@ export default function SavedRoute() {
                         }
                         savedAt={item.savedAt}
                         bias={story?.bias}
+                        variant="card"
                         onOpen={() =>
                           window.posthog?.capture("saved_open_story", {
                             story_id: item.id,

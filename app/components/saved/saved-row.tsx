@@ -19,6 +19,7 @@ export function SavedRow({
   bias,
   onOpen,
   onUnsave,
+  variant = "list",
   className,
 }: {
   id: number;
@@ -30,17 +31,28 @@ export function SavedRow({
   bias?: UtrinkiBias;
   onOpen?: () => void;
   onUnsave: () => void;
+  /** `list`: divided rows (the reel sheet). `card`: one card per story (`/shranjeno`). */
+  variant?: "list" | "card";
   className?: string;
 }) {
   const now = useClientNow();
   return (
     <li
       className={cn(
-        "border-surface-text/[0.08] relative flex items-center gap-3 border-t py-3 first:border-t-0",
+        "relative flex items-center gap-3",
+        variant === "list" &&
+          "border-surface-text/[0.08] border-t py-3 first:border-t-0",
+        variant === "card" &&
+          "group bg-surface-light text-surface-light-text border-primary/10 hover:border-primary/25 hover:shadow-vidik rounded-xl border p-3 shadow-xs transition-all sm:gap-4 sm:p-3.5",
         className,
       )}
     >
-      <span className="bg-surface-text/[0.06] grid size-16 shrink-0 place-items-center overflow-hidden rounded-xl">
+      <span
+        className={cn(
+          "bg-surface-text/[0.06] grid shrink-0 place-items-center overflow-hidden rounded-xl",
+          variant === "card" ? "size-20 sm:size-24" : "size-16",
+        )}
+      >
         {imageUrl ? (
           <img
             src={imageUrl}
@@ -57,12 +69,17 @@ export function SavedRow({
         <Link
           to={`/zgodba/${id}`}
           onClick={onOpen}
-          className="line-clamp-2 block text-[15px] leading-5 font-semibold first-letter:uppercase after:absolute after:inset-0 after:content-['']"
+          className={cn(
+            "line-clamp-2 block font-semibold first-letter:uppercase after:absolute after:inset-0 after:rounded-xl after:content-['']",
+            variant === "card"
+              ? "group-hover:text-link text-[16px] leading-[1.3] transition-colors sm:text-[17px]"
+              : "text-[15px] leading-5",
+          )}
         >
           {title}
         </Link>
         <span
-          className="text-surface-text/60 mt-1 block text-[12px] font-semibold"
+          className="mt-1 block text-[12px] font-semibold"
           suppressHydrationWarning
         >
           {categoryLabel && (
@@ -70,8 +87,10 @@ export function SavedRow({
               {categoryLabel}
             </span>
           )}
-          {categoryLabel && " · "}
-          shranjeno {shortAgo(new Date(savedAt).toISOString(), now)}
+          <span className="opacity-60">
+            {categoryLabel && " · "}
+            shranjeno {shortAgo(new Date(savedAt).toISOString(), now)}
+          </span>
         </span>
         {bias && <BiasBar bias={bias} adaptive compact className="mt-2" />}
       </span>
