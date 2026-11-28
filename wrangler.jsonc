@@ -12,7 +12,7 @@
     "ENVIRONMENT": "prod",
     // "true" orders listings by story_rank. Anything else keeps the in-app formula.
     "STORY_RANK_ORDER": "true",
-    "CLANEK_REDIRECT_PERCENT": "0",
+    "CLANEK_REDIRECT_PERCENT": "10",
     "CLANEK_REDIRECT_SCOPE": "one_story",
   },
   "observability": {
@@ -75,7 +75,7 @@
       "vars": {
         "ENVIRONMENT": "preview",
         "STORY_RANK_ORDER": "true",
-        "CLANEK_REDIRECT_PERCENT": "0",
+        "CLANEK_REDIRECT_PERCENT": "10",
         "CLANEK_REDIRECT_SCOPE": "one_story",
       },
       "hyperdrive": [
