@@ -45,4 +45,4 @@ export function utrinkiCacheKey(
 export const MEDIA_LANDSCAPE_CACHE_KEY = "data:media-landscape:v2" as CacheKey;
 
 /** `/lokalne-volitve-2026` coverage. Bump the version when `ElectionCoverage` changes shape. */
-export const ELECTION_CACHE_KEY = "data:volitve:lokalne-2026:v2" as CacheKey;
+export const ELECTION_CACHE_KEY = "data:volitve:lokalne-2026:v3" as CacheKey;

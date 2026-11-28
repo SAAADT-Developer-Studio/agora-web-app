@@ -6,21 +6,17 @@ import type {
   RaceCoverage,
 } from "~/lib/services/electionCoverage";
 import { SIDE_FILL } from "~/components/mediji/shared";
-import type { ElectionPhase } from "~/lib/elections/lokalne2026";
 import { FIRST_ROUND } from "~/lib/elections/lokalne2026";
 import {
   HeadlineRow,
-  MethodNote,
-  ResultsLink,
   SIDES,
   SIDE_LABEL,
   SIDE_TEXT,
   SideLegend,
   StoryRow,
+  clankov,
   formatDay,
-  naslovov,
   num,
-  phaseLine,
   sum,
 } from "./shared";
 import { surnames } from "./race";
@@ -72,7 +68,7 @@ function CampaignChart({
       <div
         className="flex h-56 items-end gap-[2px] md:h-72 md:gap-[3px]"
         role="group"
-        aria-label="Volilni naslovi po dnevih"
+        aria-label="Članki o volitvah po dnevih"
       >
         {days.map((d) => {
           const total = sum(d);
@@ -87,7 +83,7 @@ function CampaignChart({
               onMouseEnter={() => onSelect(d.day)}
               disabled={future}
               aria-pressed={isSelected}
-              aria-label={`${dayLabel(d.day)}: ${total} ${naslovov(total)}`}
+              aria-label={`${dayLabel(d.day)}: ${total} ${clankov(total)}`}
               className="group relative flex h-full min-w-0 flex-1 flex-col justify-end disabled:cursor-default"
             >
               {marker && (
@@ -153,51 +149,56 @@ function CampaignChart({
   );
 }
 
-function DuelLine({ race }: { race: RaceCoverage }) {
+function DuelLine({
+  race,
+  onSelect,
+}: {
+  race: RaceCoverage;
+  onSelect: (slug: string) => void;
+}) {
   const [A, B] = race.candidates;
   const total = A.headlines + B.headlines;
   const share = total ? A.headlines / total : 0.5;
   return (
-    <div id={race.slug} className="scroll-mt-24 py-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-bold">{race.municipality}</span>
+    <button
+      type="button"
+      onClick={() => onSelect(race.slug)}
+      className="group block w-full py-3 text-left"
+    >
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="group-hover:text-link font-bold">
+          {race.municipality}
+        </span>
         <span className="text-primary/50 text-xs tabular-nums">
-          {num(total)} {naslovov(total)}
+          {num(A.headlines)} : {num(B.headlines)}
         </span>
-      </div>
-      <div className="mt-1.5 flex justify-between gap-2 text-sm">
-        <span>
-          {A.short}{" "}
-          <span className="text-primary/55 tabular-nums">
-            {num(A.headlines)}
-          </span>
-        </span>
-        <span className="text-right">
-          <span className="text-primary/55 tabular-nums">
-            {num(B.headlines)}
-          </span>{" "}
-          {B.short}
-        </span>
-      </div>
-      <div className="bg-primary/12 mt-1.5 flex h-1.5 overflow-hidden rounded-full">
+      </span>
+      <span className="mt-1.5 flex justify-between gap-2 text-sm">
+        <span>{A.short}</span>
+        <span className="text-right">{B.short}</span>
+      </span>
+      <span className="bg-primary/12 mt-1.5 flex h-1.5 overflow-hidden rounded-full">
         <span
           className="bg-primary h-full"
           style={{ width: `${share * 100}%` }}
         />
-      </div>
-    </div>
+      </span>
+    </button>
   );
 }
-
-export function VersionDnevnik({
+/**
+ * Election articles per day, split by outlet side. Pick a day for its
+ * stories; the aside lists the six urban duels and jumps to one.
+ */
+export function Campaign({
   coverage,
-  phase,
   today,
+  onSelectRace,
 }: {
   coverage: ElectionCoverage;
-  phase: ElectionPhase;
   /** YYYY-MM-DD in Ljubljana, from the server so markup matches on hydration. */
   today: string;
+  onSelectRace: (slug: string) => void;
 }) {
   const days = useMemo(() => {
     const byDay = new Map(coverage.daily.map((d) => [d.day, d]));
@@ -227,47 +228,42 @@ export function VersionDnevnik({
 
   return (
     <div>
-      <header className="max-w-3xl">
-        <h1 className="text-[2.1rem] leading-[1.02] font-bold tracking-tight text-balance md:text-6xl">
-          Kampanja v naslovih
-        </h1>
-        <p className="text-primary/75 mt-4 text-lg leading-snug">
-          Vsak stolpec je en dan lokalnih volitev: koliko volilnih naslovov so
-          objavili levi, sredinski in desni mediji. {phaseLine(phase)}
-        </p>
-        {phase !== "before" && <ResultsLink className="mt-3" />}
-      </header>
-
-      <section className="mt-10 md:mt-14">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <SideLegend />
-          <p className="text-primary/60 text-sm tabular-nums">
-            Skupaj {num(total)} {naslovov(total)}:{" "}
-            {SIDES.map((s, i) => (
-              <span key={s}>
-                {i > 0 && ", "}
-                <span className={cn("font-semibold", SIDE_TEXT[s])}>
-                  {SIDE_LABEL[s].toLowerCase()} {num(coverage.totals[s])}
-                </span>
+      <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
+        Kampanja dan za dnem
+      </h2>
+      <p className="text-primary/70 mt-2 max-w-2xl leading-snug">
+        Vsak stolpec je en dan: koliko člankov o lokalnih volitvah so objavili
+        levi, sredinski in desni mediji. Izberite dan, da vidite, o čem so
+        pisali.
+      </p>
+      <div className="mt-6 mb-4 flex flex-wrap items-end justify-between gap-3">
+        <SideLegend />
+        <p className="text-primary/60 text-sm tabular-nums">
+          Skupaj {num(total)} {clankov(total)}:{" "}
+          {SIDES.map((s, i) => (
+            <span key={s}>
+              {i > 0 && ", "}
+              <span className={cn("font-semibold", SIDE_TEXT[s])}>
+                {SIDE_LABEL[s].toLowerCase()} {num(coverage.totals[s])}
               </span>
-            ))}
-          </p>
-        </div>
-        <CampaignChart
-          days={days}
-          selected={selected}
-          onSelect={setSelected}
-          today={today}
-        />
-      </section>
+            </span>
+          ))}
+        </p>
+      </div>
+      <CampaignChart
+        days={days}
+        selected={selected}
+        onSelect={setSelected}
+        today={today}
+      />
 
       <div className="mt-10 grid gap-12 lg:grid-cols-[1fr_18rem] lg:gap-16">
         <section aria-live="polite">
-          <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
+          <h3 className="text-2xl font-bold tracking-tight">
             {formatDay(`${selected}T12:00:00Z`)}
-          </h2>
+          </h3>
           <p className="text-primary/60 mt-1 text-sm tabular-nums">
-            {num(sum(sel))} {naslovov(sum(sel))} ·{" "}
+            {num(sum(sel))} {clankov(sum(sel))} ·{" "}
             {SIDES.map((s) => `${SIDE_LABEL[s].toLowerCase()} ${sel[s]}`).join(
               ", ",
             )}
@@ -280,16 +276,16 @@ export function VersionDnevnik({
             <>
               {dayStories.length > 0 && (
                 <div className="divide-primary/8 mt-4 divide-y">
-                  {dayStories.slice(0, 8).map((s) => (
+                  {dayStories.slice(0, 6).map((s) => (
                     <StoryRow key={s.id} story={s} showDate={false} />
                   ))}
                 </div>
               )}
               {dayHeadlines.length > 0 && (
                 <div className="mt-6">
-                  <h3 className="text-primary/60 text-sm font-semibold">
-                    Naslovi o kandidatih v drugem krogu
-                  </h3>
+                  <h4 className="text-primary/60 text-sm font-semibold">
+                    Naslovi o kandidatih v mestnih občinah
+                  </h4>
                   <div className="divide-primary/8 mt-1 divide-y">
                     {dayHeadlines.map(({ h, names }) => (
                       <HeadlineRow key={h.id} item={h} names={names} />
@@ -302,22 +298,19 @@ export function VersionDnevnik({
         </section>
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
-          <h2 className="text-xl font-bold tracking-tight">
-            Dvoboji v drugem krogu
-          </h2>
+          <h3 className="text-xl font-bold tracking-tight">
+            Dvoboji v mestnih občinah
+          </h3>
           <p className="text-primary/60 mt-1 text-sm leading-snug">
-            Kolikokrat so kandidata omenili v naslovih od začetka kampanje.
+            V koliko člankih je bil kandidat omenjen v naslovu. Izberite dvoboj
+            za podrobnosti.
           </p>
           <div className="divide-primary/8 mt-2 divide-y">
             {coverage.races.map((r) => (
-              <DuelLine key={r.slug} race={r} />
+              <DuelLine key={r.slug} race={r} onSelect={onSelectRace} />
             ))}
           </div>
         </aside>
-      </div>
-
-      <div className="mt-16">
-        <MethodNote since={coverage.since} />
       </div>
     </div>
   );

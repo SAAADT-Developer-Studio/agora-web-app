@@ -42,13 +42,13 @@ export function pct(share: number) {
   return `${Math.round(share * 100)} %`;
 }
 
-/** 1 naslov, 2 naslova, 3–4 naslovi, 5+ naslovov */
-export function naslovov(n: number) {
+/** 1 članek, 2 članka, 3–4 članki, 5+ člankov */
+export function clankov(n: number) {
   const mod = n % 100;
-  if (mod === 1) return "naslov";
-  if (mod === 2) return "naslova";
-  if (mod === 3 || mod === 4) return "naslovi";
-  return "naslovov";
+  if (mod === 1) return "članek";
+  if (mod === 2) return "članka";
+  if (mod === 3 || mod === 4) return "članki";
+  return "člankov";
 }
 
 /** 1 medij, 2 medija, 3–4 mediji, 5+ medijev */
@@ -275,7 +275,7 @@ export function HeadlineRow({
 }: {
   item: RaceHeadline;
   /** Candidate surnames, to tag who the headline names. */
-  names: [string, string];
+  names?: [string, string];
 }) {
   const content = (
     <>
@@ -285,8 +285,9 @@ export function HeadlineRow({
           {item.title}
         </span>
         <span className="text-primary/55 mt-1 block text-xs">
-          {item.outlet.name} · {formatDay(item.publishedAt)} ·{" "}
-          {item.names.map((i) => names[i]).join(" in ")}
+          {item.outlet.name} · {formatDay(item.publishedAt)}
+          {item.names.length > 0 &&
+            ` · ${item.names.map((i) => names?.[i]).join(" in ")}`}
         </span>
       </span>
       {item.storyId === null && (
@@ -347,11 +348,12 @@ export function ResultsLink({ className }: { className?: string }) {
 export function MethodNote({ since }: { since: string }) {
   return (
     <p className="text-primary/55 max-w-2xl text-sm leading-relaxed">
-      Štejemo naslove in podnaslove člankov, objavljenih od{" "}
+      Štejemo članke, objavljene od{" "}
       {formatDayGenitive(`${since}T12:00:00+01:00`)} naprej, ki kandidata
-      omenijo po imenu. Naslov, ki omeni oba, šteje pri obeh. Ali je članek
-      kandidatu naklonjen, iz tega ne vemo, vidimo le, kdo o kom piše. Usmeritev
-      medija je{" "}
+      omenijo po imenu v naslovu ali podnaslovu. Članek, ki omeni oba, šteje pri
+      obeh. Vsebine člankov ne štejemo, ker se imena tam pogosto pojavijo le
+      mimogrede. Ali je članek kandidatu naklonjen, iz tega ne vemo, vidimo le,
+      kdo o kom piše. Usmeritev medija je{" "}
       <Link to={href("/mediji")} className="text-link hover:underline">
         naša ocena
       </Link>

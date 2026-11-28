@@ -3,7 +3,11 @@ import type { Database } from "~/lib/db";
 import { BiasRatingKey, type BiasRating } from "~/enums/biasRatingKey";
 import { biasSide, type BiasSide } from "~/utils/biasSide";
 import { BLINDSPOT_MIN_PERCENT, BLINDSPOT_MIN_RATED } from "~/utils/blindspots";
-import { COVERAGE_SINCE, RACES } from "~/lib/elections/lokalne2026";
+import {
+  COVERAGE_SINCE,
+  LOCAL_MATCH,
+  RACES,
+} from "~/lib/elections/lokalne2026";
 
 /** KV lifetime; campaign coverage moves by the hour, not the minute. */
 export const ELECTION_TTL_SECONDS = 20 * 60;
@@ -21,6 +25,8 @@ const MIN_ELECTION_SHARE = 0.5;
 const MAX_STORY_ARTICLES = 150;
 const MAX_STORIES = 40;
 const LATEST_PER_RACE = 6;
+const STORIES_PER_RACE = 6;
+const LATEST_PER_MUNICIPALITY = 5;
 
 export type SideCounts = Record<BiasSide, number>;
 
@@ -59,6 +65,16 @@ export type RaceCoverage = {
   municipality: string;
   candidates: [CandidateCoverage, CandidateCoverage];
   latest: RaceHeadline[];
+  /** Stories with the most articles naming either candidate. */
+  stories: ElectionStory[];
+};
+
+/** Election headlines that name one of the smaller runoff municipalities. */
+export type LocalCoverage = {
+  municipality: string;
+  headlines: number;
+  /** One per story, newest first; `names` is empty. */
+  latest: RaceHeadline[];
 };
 
 export type ElectionStory = {
@@ -79,12 +95,21 @@ export type ElectionCoverage = {
   generatedAt: string;
   races: RaceCoverage[];
   stories: ElectionStory[];
+  local: LocalCoverage[];
   daily: DailyCoverage[];
   /** Election headlines per side over the whole window. */
   totals: SideCounts;
 };
 
 type Rows<T> = { rows: T[] };
+
+type StoryRow = {
+  id: number;
+  title: string;
+  last_at: unknown;
+  articles: number;
+  keys: string[];
+};
 
 const BIAS_KEYS = Object.values(BiasRatingKey) as string[];
 
@@ -111,6 +136,31 @@ function toIso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
+type MentionRow = {
+  id: number;
+  title: string;
+  url: string;
+  published_at: unknown;
+  k: string;
+  story_id: number | null;
+  idx?: number;
+};
+
+/** Story ids with the most matching articles, best first. */
+function topStoryIds(rows: MentionRow[], limit: number) {
+  const perStory = new Map<number, Set<number>>();
+  for (const row of rows) {
+    if (row.story_id === null) continue;
+    const set = perStory.get(row.story_id) ?? new Set<number>();
+    set.add(row.id);
+    perStory.set(row.story_id, set);
+  }
+  return [...perStory.entries()]
+    .sort((a, b) => b[1].size - a[1].size || b[0] - a[0])
+    .slice(0, limit * 2)
+    .map(([id]) => id);
+}
+
 export async function fetchElectionCoverage(
   db: Database,
 ): Promise<ElectionCoverage> {
@@ -126,7 +176,12 @@ export async function fetchElectionCoverage(
   const headline = sql`(a.title || ' ' || coalesce(a.deck, ''))`;
   const isElection = sql`${headline} ~* ${ELECTION_HEADLINE} and not ${headline} ~* ${FOREIGN} and not ('sport' = any(coalesce(a.categories, '{}')))`;
 
-  const [providers, mentions, stories, daily] = (await Promise.all([
+  const localValues = sql.join(
+    Object.entries(LOCAL_MATCH).map(([name, pat]) => sql`(${name}, ${pat})`),
+    sql`, `,
+  );
+
+  const [providers, mentions, stories, daily, local] = (await Promise.all([
     db.execute(sql`select key, name, bias_rating from news_provider`),
     db.execute(sql`
       with c(race, idx, pat, ctx) as (values ${raceValues})
@@ -165,6 +220,20 @@ export async function fetchElectionCoverage(
       from article a
       where a.published_at >= ${COVERAGE_SINCE}::date and ${isElection}
       group by 1, 2`),
+    // Filter to election headlines once, then try each municipality on that
+    // small set; matching every pattern against all articles is much slower.
+    db.execute(sql`
+      with ea as materialized (
+        select a.id, a.title, a.url, a.published_at, a.news_provider_key k,
+          ${headline} h
+        from article a
+        where a.published_at >= ${COVERAGE_SINCE}::date and ${isElection}),
+      m(name, pat) as (values ${localValues})
+      select m.name, ea.id, ea.title, ea.url, ea.published_at, ea.k, sa.story_id
+      from m
+      join ea on ea.h ~ m.pat
+      left join story_article sa on sa.article_id = ea.id
+      order by ea.published_at desc`),
   ])) as unknown as [
     Rows<{ key: string; name: string; bias_rating: string | null }>,
     Rows<{
@@ -177,14 +246,17 @@ export async function fetchElectionCoverage(
       k: string;
       story_id: number | null;
     }>,
+    Rows<StoryRow>,
+    Rows<{ d: string; k: string; n: number }>,
     Rows<{
+      name: string;
       id: number;
       title: string;
-      last_at: unknown;
-      articles: number;
-      keys: string[];
+      url: string;
+      published_at: unknown;
+      k: string;
+      story_id: number | null;
     }>,
-    Rows<{ d: string; k: string; n: number }>,
   ];
 
   const outletBy = new Map<string, OutletRef>(
@@ -197,10 +269,98 @@ export async function fetchElectionCoverage(
     outletBy.get(key) ?? { key, name: key, biasRating: null };
   const sideOf = (key: string) => biasSide(outlet(key).biasRating);
 
+  /** Newest first, one headline per story so a busy story does not fill the list. */
+  const latestOf = (rows: MentionRow[], limit: number): RaceHeadline[] => {
+    const byArticle = new Map<number, RaceHeadline>();
+    for (const row of rows) {
+      const existing = byArticle.get(row.id);
+      if (existing) {
+        if (row.idx !== undefined && !existing.names.includes(Number(row.idx)))
+          existing.names.push(Number(row.idx));
+        continue;
+      }
+      byArticle.set(row.id, {
+        id: row.id,
+        title: row.title,
+        url: row.url,
+        publishedAt: toIso(row.published_at),
+        outlet: outlet(row.k),
+        storyId: row.story_id,
+        names: row.idx === undefined ? [] : [Number(row.idx)],
+      });
+    }
+    const seenStories = new Set<number>();
+    const latest: RaceHeadline[] = [];
+    for (const item of byArticle.values()) {
+      if (item.storyId !== null) {
+        if (seenStories.has(item.storyId)) continue;
+        seenStories.add(item.storyId);
+      }
+      item.names.sort((a, b) => a - b);
+      latest.push(item);
+      if (latest.length >= limit) break;
+    }
+    return latest;
+  };
+
+  const toStory = (row: StoryRow): ElectionStory => {
+    const bySide = emptySides();
+    for (const key of row.keys) {
+      const side = sideOf(key);
+      if (side) bySide[side]++;
+    }
+    return {
+      id: row.id,
+      title: row.title,
+      articles: row.articles,
+      lastPublishedAt: toIso(row.last_at),
+      outlets: [...new Set(row.keys)].map(outlet),
+      bySide,
+      blindspot: blindspotSide(bySide),
+    };
+  };
+
+  const raceStoryIds = new Map(
+    RACES.map((race) => [
+      race.slug,
+      topStoryIds(
+        mentions.rows.filter((r) => r.race === race.slug),
+        STORIES_PER_RACE,
+      ),
+    ]),
+  );
+  const wanted = [...new Set([...raceStoryIds.values()].flat())];
+  const raceStoryRows = wanted.length
+    ? ((await db.execute(sql`
+        select s.id,
+          coalesce((select ss.title from story_summary ss where ss.story_id = s.id order by ss.id desc limit 1), s.title) title,
+          s.last_article_published_at last_at,
+          count(*)::int articles,
+          array_agg(a.news_provider_key) keys
+        from story s
+        join story_article sa on sa.story_id = s.id
+        join article a on a.id = sa.article_id
+        where s.id in (${sql.join(
+          wanted.map((id) => sql`${id}`),
+          sql`, `,
+        )})
+          and s.merged_into_story_id is null
+        group by s.id, s.title, s.last_article_published_at
+        having count(*) <= ${MAX_STORY_ARTICLES}`)) as unknown as Rows<StoryRow>)
+    : { rows: [] };
+  const storyById = new Map(
+    raceStoryRows.rows.map((row) => [row.id, toStory(row)]),
+  );
+
   const races: RaceCoverage[] = RACES.map((race) => {
     const rows = mentions.rows.filter((r) => r.race === race.slug);
     const candidates = race.candidates.map((candidate, idx) => {
-      const mine = rows.filter((r) => Number(r.idx) === idx);
+      // An article can sit in more than one story row; count it once.
+      const mine = [
+        ...new Map(
+          rows.filter((r) => Number(r.idx) === idx).map((r) => [r.id, r]),
+        ).values(),
+      ];
       const bySide = emptySides();
       const perOutlet = new Map<string, number>();
       for (const row of mine) {
@@ -220,63 +380,30 @@ export async function fetchElectionCoverage(
       } satisfies CandidateCoverage;
     }) as [CandidateCoverage, CandidateCoverage];
 
-    const byArticle = new Map<number, RaceHeadline>();
-    for (const row of rows) {
-      const existing = byArticle.get(row.id);
-      if (existing) {
-        if (!existing.names.includes(Number(row.idx)))
-          existing.names.push(Number(row.idx));
-        continue;
-      }
-      byArticle.set(row.id, {
-        id: row.id,
-        title: row.title,
-        url: row.url,
-        publishedAt: toIso(row.published_at),
-        outlet: outlet(row.k),
-        storyId: row.story_id,
-        names: [Number(row.idx)],
-      });
-    }
-    // Rows arrive newest first; keep one headline per story so a busy story
-    // does not fill the list.
-    const seenStories = new Set<number>();
-    const latest: RaceHeadline[] = [];
-    for (const item of byArticle.values()) {
-      if (item.storyId !== null) {
-        if (seenStories.has(item.storyId)) continue;
-        seenStories.add(item.storyId);
-      }
-      item.names.sort((a, b) => a - b);
-      latest.push(item);
-      if (latest.length >= LATEST_PER_RACE) break;
-    }
-
     return {
       slug: race.slug,
       municipality: race.municipality,
       candidates,
-      latest,
+      latest: latestOf(rows, LATEST_PER_RACE),
+      stories: (raceStoryIds.get(race.slug) ?? [])
+        .map((id) => storyById.get(id))
+        .filter((s): s is ElectionStory => s !== undefined)
+        .slice(0, STORIES_PER_RACE),
     };
   });
 
-  const electionStories: ElectionStory[] = stories.rows.map((row) => {
-    const bySide = emptySides();
-    for (const key of row.keys) {
-      const side = sideOf(key);
-      if (side) bySide[side]++;
-    }
-    const outlets = [...new Set(row.keys)].map(outlet);
-    return {
-      id: row.id,
-      title: row.title,
-      articles: row.articles,
-      lastPublishedAt: toIso(row.last_at),
-      outlets,
-      bySide,
-      blindspot: blindspotSide(bySide),
-    };
-  });
+  const localCoverage: LocalCoverage[] = Object.keys(LOCAL_MATCH).map(
+    (municipality) => {
+      const rows = local.rows.filter((r) => r.name === municipality);
+      return {
+        municipality,
+        headlines: new Set(rows.map((r) => r.id)).size,
+        latest: latestOf(rows, LATEST_PER_MUNICIPALITY),
+      };
+    },
+  );
+
+  const electionStories = stories.rows.map(toStory);
 
   const days = new Map<string, DailyCoverage>();
   const totals = emptySides();
@@ -294,6 +421,7 @@ export async function fetchElectionCoverage(
     generatedAt: new Date().toISOString(),
     races,
     stories: electionStories,
+    local: localCoverage,
     daily: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),
     totals,
   };

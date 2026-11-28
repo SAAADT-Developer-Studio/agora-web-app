@@ -199,6 +199,57 @@ export const RUNOFF_MUNICIPALITIES = [
   "Žužemberk",
 ] as const;
 
+export type RunoffMunicipality = (typeof RUNOFF_MUNICIPALITIES)[number];
+
+/**
+ * Case-sensitive PG regex per smaller runoff municipality, matched against
+ * election headlines (title + deck). Stems cover the usual case endings
+ * ("v Kamniku", "kamniški"); names that are also common words (Tišina,
+ * Grad) need a non-initial position or the word "občina". The six urban
+ * races are matched by candidate instead, see RACES.
+ */
+export const LOCAL_MATCH: Partial<Record<RunoffMunicipality, string>> = {
+  Bohinj: "Bohinj",
+  Bovec: "Bov(e)?c|Bovšk",
+  Cerknica: "Cerknic",
+  Cerkno: "Cerkn(o|em|u|a)\\M|Cerkljansk",
+  Črenšovci: "Črenšov",
+  Divača: "Divač",
+  "Dolenjske Toplice": "Dolenjsk\\w* Toplic",
+  Gorišnica: "Gorišnic",
+  Grad: "[Oo]bčin\\w* Grad\\M",
+  Horjul: "Horjul",
+  Hrastnik: "Hrastni[kcš]",
+  Idrija: "Idrij",
+  Izola: "Izol",
+  Kamnik: "Kamni[kcš]",
+  Kidričevo: "Kidričev(o|em|u)\\M",
+  Kobarid: "Kobarid",
+  Komen: "\\mKomn(u|a|om)\\M|\\mKomen\\M",
+  "Kostanjevica na Krki": "Kostanjevic\\w* na Krki",
+  Lendava: "Lendav",
+  Litija: "Litij",
+  Ljubno: "Ljubn(o|em|u)\\M",
+  Makole: "Makol",
+  Moravče: "Moravč",
+  "Moravske Toplice": "Moravsk\\w* Toplic",
+  Postojna: "Postojn",
+  Radovljica: "Radovljic",
+  "Renče - Vogrsko": "Renč|Vogrsk",
+  Rogatec: "Rogat(e)?c",
+  Ruše: "Ruš(e|ah|ami)\\M",
+  "Selnica ob Dravi": "Selnic",
+  Sevnica: "Sevnic",
+  "Slovenske Konjice": "Konjic",
+  "Sveti Jurij v Slovenskih goricah": "Jurij\\w* v Slov",
+  "Šempeter - Vrtojba": "Šempeter|Vrtojb",
+  Šentilj: "Šentilj",
+  "Šmartno ob Paki": "Šmartn\\w* ob Paki",
+  Tišina: ".\\mTišin",
+  Zavrč: "Zavrč",
+  Žužemberk: "Žužemberk",
+};
+
 /** Urban municipalities that elected a mayor in the first round. */
 export const DECIDED_URBAN: { municipality: string; mayor: string }[] = [
   { municipality: "Celje", mayor: "Matija Kovač" },

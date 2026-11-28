@@ -1,24 +1,12 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
 import { cn } from "~/lib/utils";
 import type {
   CandidateCoverage,
   OutletCount,
   RaceCoverage,
 } from "~/lib/services/electionCoverage";
-import { biasSide } from "~/utils/biasSide";
-import {
-  HeadlineRow,
-  OutletDot,
-  SIDES,
-  SIDE_LABEL,
-  SIDE_TEXT,
-  SideBar,
-  naslovov,
-  num,
-  pct,
-  sum,
-} from "./shared";
+import { biasSide, type BiasSide } from "~/utils/biasSide";
+import { OutletDot, SIDES, SIDE_LABEL, SIDE_TEXT, num } from "./shared";
 import { SIDE_FILL } from "~/components/mediji/shared";
 
 export function surnames(race: RaceCoverage): [string, string] {
@@ -30,81 +18,6 @@ export function maxHeadlines(races: RaceCoverage[]) {
   return Math.max(
     1,
     ...races.flatMap((r) => r.candidates.map((c) => c.headlines)),
-  );
-}
-
-function FirstRound({ candidate }: { candidate: CandidateCoverage }) {
-  if (candidate.firstRound === null) return null;
-  return (
-    <span className="text-primary/55 text-sm font-normal tabular-nums">
-      {pct(candidate.firstRound)}
-    </span>
-  );
-}
-
-/**
- * Compact head-to-head: each candidate's headline count split by outlet
- * side, with the latest headlines behind a toggle.
- */
-export function RaceCompact({
-  race,
-  max,
-  className,
-}: {
-  race: RaceCoverage;
-  max: number;
-  className?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const names = surnames(race);
-  return (
-    <article id={race.slug} className={cn("py-6", className)}>
-      <h3 className="text-xl font-bold tracking-tight">{race.municipality}</h3>
-      <div className="mt-4 grid gap-4">
-        {race.candidates.map((c) => (
-          <div key={c.name}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="font-semibold">
-                {c.name} <FirstRound candidate={c} />
-              </span>
-              <span className="text-primary/60 text-sm whitespace-nowrap tabular-nums">
-                {num(c.headlines)} {naslovov(c.headlines)}
-              </span>
-            </div>
-            <SideBar
-              sides={c.bySide}
-              scale={c.headlines / max}
-              className="mt-1.5"
-            />
-          </div>
-        ))}
-      </div>
-      {race.latest.length > 0 && (
-        <>
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            className="text-link mt-4 inline-flex items-center gap-1 text-sm font-semibold"
-          >
-            Zadnji naslovi
-            <ChevronDown
-              className={cn(
-                "size-4 transition-transform",
-                open && "rotate-180",
-              )}
-            />
-          </button>
-          {open && (
-            <div className="divide-primary/8 mt-1 divide-y">
-              {race.latest.map((item) => (
-                <HeadlineRow key={item.id} item={item} names={names} />
-              ))}
-            </div>
-          )}
-        </>
-      )}
-    </article>
   );
 }
 
@@ -163,7 +76,7 @@ export function OutletAxis({ race }: { race: RaceCoverage }) {
   if (placed.length === 0) {
     return (
       <p className="text-primary/55 text-sm">
-        Premalo naslovov, da bi lahko primerjali medije.
+        Premalo člankov, da bi lahko primerjali medije.
       </p>
     );
   }
@@ -212,7 +125,7 @@ export function OutletAxis({ race }: { race: RaceCoverage }) {
           </>
         ) : (
           <span className="text-primary/50">
-            Izberi medij za število naslovov.
+            Izberi medij za število člankov.
           </span>
         )}
       </p>
@@ -236,8 +149,54 @@ export function SideBreakdown({ candidate }: { candidate: CandidateCoverage }) {
   );
 }
 
-export function attention(race: RaceCoverage) {
-  const [A, B] = race.candidates;
-  const total = sum(A.bySide) + sum(B.bySide);
-  return { total, aShare: total ? sum(A.bySide) / total : 0.5 };
+const SIDE_LOCATIVE: Record<BiasSide, string> = {
+  left: "levih",
+  center: "sredinskih",
+  right: "desnih",
+};
+
+export type Skew = {
+  race: RaceCoverage;
+  side: BiasSide;
+  a: number;
+  b: number;
+  ratio: number;
+};
+
+/** The side of the spectrum where one candidate gets the most outsized share of articles. */
+export function biggestSkew(races: RaceCoverage[]): Skew | null {
+  let best: Skew | null = null;
+  for (const race of races) {
+    for (const side of SIDES) {
+      const a = race.candidates[0].bySide[side];
+      const b = race.candidates[1].bySide[side];
+      if (a + b < 15) continue;
+      const ratio = Math.max(a, b) / Math.max(1, Math.min(a, b));
+      if (!best || ratio > best.ratio) best = { race, side, a, b, ratio };
+    }
+  }
+  return best && best.ratio >= 1.8 ? best : null;
+}
+
+/** "V desnih medijih je Janković omenjen v 67 člankih, Mesec v 24." */
+export function SkewSentence({ skew }: { skew: Skew }) {
+  const [A, B] = skew.race.candidates;
+  return (
+    <>
+      V {SIDE_LOCATIVE[skew.side]} medijih je{" "}
+      <span className={cn("font-semibold", SIDE_TEXT[skew.side])}>
+        {A.short}
+      </span>{" "}
+      omenjen v {num(skew.a)} {clankih(skew.a)},{" "}
+      <span className={cn("font-semibold", SIDE_TEXT[skew.side])}>
+        {B.short}
+      </span>{" "}
+      v {num(skew.b)}.
+    </>
+  );
+}
+
+/** Locative: v 1 članku, 2 člankih, 5 člankih. */
+function clankih(n: number) {
+  return n % 100 === 1 ? "članku" : "člankih";
 }

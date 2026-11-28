@@ -1,8 +1,4 @@
-import {
-  data,
-  useSearchParams,
-  type ShouldRevalidateFunctionArgs,
-} from "react-router";
+import { data } from "react-router";
 import type { Route } from "./+types/lokalne-volitve-2026";
 import { ErrorComponent } from "~/components/error-component";
 import { Page } from "~/components/page";
@@ -14,13 +10,7 @@ import {
   fetchElectionCoverage,
 } from "~/lib/services/electionCoverage";
 import { electionPhase } from "~/lib/elections/lokalne2026";
-import { VersionVodnik } from "~/components/volitve/version-vodnik";
-import { VersionKdoOKom } from "~/components/volitve/version-kdo-o-kom";
-import { VersionDnevnik } from "~/components/volitve/version-dnevnik";
-import {
-  VersionSwitch,
-  parseVersion,
-} from "~/components/volitve/version-switch";
+import { ElectionPage } from "~/components/volitve/election-page";
 
 const todayFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Ljubljana",
@@ -49,28 +39,11 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
   return loaderHeaders;
 }
 
-/** Switching versions only changes `?v`; the data stays the same. */
-export function shouldRevalidate({
-  currentUrl,
-  nextUrl,
-  defaultShouldRevalidate,
-}: ShouldRevalidateFunctionArgs) {
-  if (currentUrl.pathname === nextUrl.pathname) return false;
-  return defaultShouldRevalidate;
-}
-
 export default function VolitvePage({ loaderData }: Route.ComponentProps) {
-  const [searchParams] = useSearchParams();
-  const version = parseVersion(searchParams.get("v"));
   const { coverage, phase, today } = loaderData;
   return (
-    <Page className="text-primary pb-32">
-      {version === "a" && <VersionVodnik coverage={coverage} phase={phase} />}
-      {version === "b" && <VersionKdoOKom coverage={coverage} phase={phase} />}
-      {version === "c" && (
-        <VersionDnevnik coverage={coverage} phase={phase} today={today} />
-      )}
-      <VersionSwitch current={version} />
+    <Page className="text-primary pb-24">
+      <ElectionPage coverage={coverage} phase={phase} today={today} />
     </Page>
   );
 }

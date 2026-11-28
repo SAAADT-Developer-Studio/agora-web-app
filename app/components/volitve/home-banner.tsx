@@ -16,16 +16,8 @@ import type {
   ElectionCoverage,
   SideCounts,
 } from "~/lib/services/electionCoverage";
-import { biggestSkew } from "./version-kdo-o-kom";
-import {
-  SIDES,
-  SIDE_LABEL,
-  SIDE_TEXT,
-  naslovov,
-  num,
-  pct,
-  sum,
-} from "./shared";
+import { SkewSentence, biggestSkew } from "./race";
+import { SIDES, SIDE_LABEL, clankov, num, pct, sum } from "./shared";
 
 const PAGE = href("/lokalne-volitve-2026");
 
@@ -191,7 +183,7 @@ function Featured({ duel, finding }: { duel: Duel; finding: React.ReactNode }) {
           <span key={i} className={cn(i === 0 && "text-right")}>
             {duel.sides ? (
               <>
-                {num(duel.sides[i].total)} {naslovov(duel.sides[i].total)}
+                {num(duel.sides[i].total)} {clankov(duel.sides[i].total)}
               </>
             ) : (
               " "
@@ -247,7 +239,7 @@ function Legend() {
         </span>
       ))}
       <span>
-        · dolžina: naslovi, ki kandidata omenijo · bledi: malo naslovov
+        · dolžina: članki z imenom kandidata v naslovu · bledi: malo člankov
       </span>
     </span>
   );
@@ -259,17 +251,7 @@ function Duels({ coverage }: { coverage: ElectionCoverage | null }) {
   const skew = coverage ? biggestSkew(coverage.races) : null;
   const finding =
     skew && skew.race.slug === featured.slug ? (
-      <>
-        V {SIDE_LOCATIVE[skew.side]} medijih{" "}
-        <span className={cn("font-semibold", SIDE_TEXT[skew.side])}>
-          {skew.race.candidates[0].short} {num(skew.a)}
-        </span>
-        ,{" "}
-        <span className={cn("font-semibold", SIDE_TEXT[skew.side])}>
-          {skew.race.candidates[1].short} {num(skew.b)}
-        </span>{" "}
-        naslovov.
-      </>
+      <SkewSentence skew={skew} />
     ) : null;
 
   return (
@@ -288,12 +270,6 @@ function Duels({ coverage }: { coverage: ElectionCoverage | null }) {
     </div>
   );
 }
-
-const SIDE_LOCATIVE = {
-  left: "levih",
-  center: "sredinskih",
-  right: "desnih",
-} as const;
 
 /**
  * Home-page entry to the 2026 local elections: a one-line bar that expands
