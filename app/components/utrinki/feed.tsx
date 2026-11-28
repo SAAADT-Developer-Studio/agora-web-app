@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { Bookmark, ChevronDown, ChevronUp } from "lucide-react";
 import {
   NavigationType,
   useLocation,
@@ -15,6 +15,7 @@ import {
   useNavigationType,
 } from "react-router";
 import { toast } from "sonner";
+import { cn } from "~/lib/utils";
 import { StoryCard } from "~/components/utrinki/story-card";
 import { SourcesSheet } from "~/components/utrinki/sources-sheet";
 import { SavedSheet } from "~/components/utrinki/saved-sheet";
@@ -28,6 +29,7 @@ import {
 import { captureReel, dwellBucket } from "~/lib/utrinki/analytics";
 import { readAnonymousUserId } from "~/lib/anonymousUserId";
 import { useUtrinkiStore } from "~/lib/utrinki/use-utrinki-store";
+import { useSavedStories } from "~/hooks/use-saved-stories";
 import {
   isDeprioritized,
   orderFeed,
@@ -37,7 +39,6 @@ import {
   seenEntryFor,
   UTRINKI_KEYS,
   writeScroll,
-  type SavedMap,
   type SeenMap,
 } from "~/lib/utrinki/store";
 import {
@@ -132,6 +133,7 @@ function usePrefersReducedMotion() {
 
 export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   const store = useUtrinkiStore();
+  const savedStories = useSavedStories();
   const location = useLocation();
   const navigate = useNavigate();
   const historyAction = useNavigationType();
@@ -145,6 +147,11 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   );
   const [sourcesId, setSourcesId] = useState<number | null>(null);
   const [savedOpen, setSavedOpen] = useState(false);
+  /** Last save, so its bookmark pops and the chip briefly says "Shranjeno". */
+  const [justSaved, setJustSaved] = useState<{
+    id: number;
+    at: number;
+  } | null>(null);
   const [readerId, setReaderId] = useState<string | null>();
   const [hintVisible, setHintVisible] = useState(false);
   const hintChecked = useRef(false);
@@ -335,7 +342,10 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   const orderedPages = useMemo(
     () =>
       pages.map((chunk, index) => {
-        const ordered = orderFeed(chunk, seenForOrder, hidden);
+        // The saved reel keeps the reader's order and never hides a story.
+        const ordered = page.saved
+          ? chunk
+          : orderFeed(chunk, seenForOrder, hidden);
         // A real deep link stays first. A story the reel wrote into the
         // url does not, once it has been seen, unless Back is returning to it.
         if (index !== 0 || !focusStory || !pinFocus) return ordered;
@@ -345,7 +355,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
           ...ordered.filter((story) => story.id !== focusStory.id),
         ];
       }),
-    [pages, seenForOrder, hidden, focusStory, pinFocus],
+    [pages, seenForOrder, hidden, focusStory, pinFocus, page.saved],
   );
   const visible = useMemo(() => orderedPages.flat(), [orderedPages]);
 
@@ -415,7 +425,8 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
       positioned.current = true;
       return;
     }
-    const saved = readScroll(sessionStorage);
+    // The saved reel always starts at the top; it never resumes the main reel.
+    const saved = page.saved ? null : readScroll(sessionStorage);
     const index =
       saved && saved.category === page.category
         ? visible.findIndex((story) => story.id === saved.storyId)
@@ -432,11 +443,19 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     positioned.current = true;
     if (activeIndex !== next) setActiveIndex(next);
     if (!resume) scrollerRef.current?.scrollTo?.({ top: 0 });
-  }, [settled, page.focus, page.category, activeIndex, visible, orderSeen]);
+  }, [
+    settled,
+    page.focus,
+    page.saved,
+    page.category,
+    activeIndex,
+    visible,
+    orderSeen,
+  ]);
 
   useEffect(() => {
     if (!settled || blockMark.current || !positioned.current) return;
-    if (page.focus !== undefined) return;
+    if (page.focus !== undefined || page.saved) return;
     const saved = readScroll(sessionStorage);
     if (!saved || saved.category !== page.category) return;
     const index = visible.findIndex((story) => story.id === saved.storyId);
@@ -524,11 +543,14 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
     // Seen is separate from the dwell analytics: the card counts as soon as
     // it is shown, and again on the way out (swipe, Back, click-through).
     markSeen(story);
-    writeScroll(sessionStorage, {
-      category: page.category,
-      storyId: story.id,
-      page: chunkPageFor(activeIndex, page.page, orderedPages),
-    });
+    // The saved reel is not where "back to Utrinki" should resume.
+    if (!page.saved) {
+      writeScroll(sessionStorage, {
+        category: page.category,
+        storyId: story.id,
+        page: chunkPageFor(activeIndex, page.page, orderedPages),
+      });
+    }
     return () => {
       markSeen(story);
     };
@@ -742,7 +764,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   }
 
   function toggleSave(story: UtrinkiStory) {
-    const saved = store.toggleSave({
+    const saved = savedStories.toggle({
       id: story.id,
       title: story.title,
       imageUrl: story.imageUrl,
@@ -750,12 +772,15 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
       updatedAt: story.updatedAt,
     });
     captureReel("reel_save", { story_id: story.id, saved });
-    if (saved) {
-      toast("Shranjeno.", {
-        action: { label: "Shranjeni", onClick: () => openSaved(story) },
-      });
-    }
+    // No toast: the bookmark pops and the chip (the way back) says it.
+    setJustSaved(saved ? { id: story.id, at: Date.now() } : null);
   }
+
+  useEffect(() => {
+    if (!justSaved) return undefined;
+    const timer = window.setTimeout(() => setJustSaved(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [justSaved]);
 
   function openSources(story: UtrinkiStory) {
     setSourcesId(story.id);
@@ -838,7 +863,8 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
             >
               <StoryCard
                 story={story}
-                saved={Boolean(store.saved[String(story.id)])}
+                saved={savedStories.isSaved(story.id)}
+                justSaved={justSaved?.id === story.id}
                 near={near}
                 onOpenSources={() => openSources(story)}
                 onToggleSave={() => toggleSave(story)}
@@ -878,38 +904,55 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
           }
         }}
       />
+      {/* Polite: screen readers hear the save without a toast. */}
+      <p className="sr-only" aria-live="polite">
+        {justSaved ? "Shranjeno." : ""}
+      </p>
+      {savedStories.count > 0 && (
+        <button
+          type="button"
+          onClick={() => openSaved(activeStory ?? undefined)}
+          aria-label={`Shranjeno (${savedStories.count})`}
+          title="Shranjeno"
+          className={cn(
+            "motion-safe:animate-in motion-safe:fade-in absolute top-5 left-5 z-20 flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold text-white backdrop-blur-md transition-[background-color,box-shadow] duration-300 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
+            justSaved
+              ? "bg-[#0084e5]/90 shadow-[0_0_0_4px_rgba(0,132,229,0.3)]"
+              : "bg-black/45 hover:bg-black/60",
+          )}
+        >
+          <Bookmark size={14} fill="currentColor" aria-hidden />
+          {justSaved && (
+            <span
+              key={justSaved.at}
+              className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-left-1 whitespace-nowrap"
+            >
+              Shranjeno ·
+            </span>
+          )}
+          <span
+            key={`count-${justSaved?.at ?? 0}`}
+            className={cn(
+              "tabular-nums",
+              justSaved && "motion-safe:animate-in motion-safe:zoom-in-50",
+            )}
+          >
+            {savedStories.count}
+          </span>
+        </button>
+      )}
       <SavedSheet
         open={savedOpen}
-        saved={store.saved}
+        saved={savedStories.saved}
         onClose={() => setSavedOpen(false)}
-        onUnsave={(id) => unsave(store.saved, id, store.toggleSave)}
+        onUnsave={(id) => {
+          savedStories.unsave(id);
+          captureReel("reel_save", { story_id: id, saved: false });
+        }}
         onOpen={(id) => captureReel("reel_open_story", { story_id: id })}
       />
     </Shell>
   );
-}
-
-function unsave(
-  saved: SavedMap,
-  id: number,
-  toggle: (story: {
-    id: number;
-    title: string;
-    imageUrl: string | null;
-    categoryLabel: string;
-    updatedAt: string;
-  }) => boolean,
-) {
-  const entry = saved[String(id)];
-  if (!entry) return;
-  toggle({
-    id,
-    title: entry.title,
-    imageUrl: entry.imageUrl,
-    categoryLabel: entry.categoryLabel,
-    updatedAt: entry.updatedAt,
-  });
-  captureReel("reel_save", { story_id: id, saved: false });
 }
 
 /**

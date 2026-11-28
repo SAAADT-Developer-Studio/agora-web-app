@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useLocalStorage } from "~/hooks/use-local-storage";
 import {
   UTRINKI_KEYS,
+  UTRINKI_SAVED_LIMITS,
   pruneMap,
   rememberSeen,
   sanitizeHidden,
@@ -98,7 +99,13 @@ export function useUtrinkiStore() {
       (entry) => entry.seenAt,
       now,
     );
-    const nextSaved = pruneMap(saved, (entry) => entry.savedAt, now);
+    // Saved stories never expire; only the oldest drop past the cap.
+    const nextSaved = pruneMap(
+      saved,
+      (entry) => entry.savedAt,
+      now,
+      UTRINKI_SAVED_LIMITS,
+    );
     if (JSON.stringify(nextSeen) !== JSON.stringify(seenRaw))
       setSeenRaw(nextSeen);
     if (JSON.stringify(nextSaved) !== JSON.stringify(savedRaw))

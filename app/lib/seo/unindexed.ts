@@ -1,8 +1,15 @@
-/** `noindex` for the `/api/utrinki` JSON continuation. The `/utrinki` document is indexable. */
+/**
+ * `noindex` for the `/api/utrinki` JSON continuation and `/api/shranjeno`.
+ * The `/utrinki` document is indexable.
+ */
 export const UNINDEXED_ROBOTS = "noindex, nofollow";
 
 export function isUnindexedPath(pathname: string) {
-  return pathname === "/api/utrinki" || pathname.startsWith("/api/utrinki/");
+  return (
+    pathname === "/api/utrinki" ||
+    pathname.startsWith("/api/utrinki/") ||
+    pathname === "/api/shranjeno"
+  );
 }
 
 export function withUnindexedRobots(response: Response, pathname: string) {

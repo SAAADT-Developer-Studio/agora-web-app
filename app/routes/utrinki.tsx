@@ -20,6 +20,8 @@ export function links() {
 }
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
+  // A reader's saved list is theirs, not a page to index.
+  const noindex = loaderData?.saved === true;
   // A link to one story (`?zgodba=`) previews that story when shared.
   const story = loaderData?.focus !== undefined ? loaderData.stories[0] : null;
   if (story) {
@@ -32,6 +34,7 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
       pathname: location.pathname,
       image: story.imageUrl ?? undefined,
       ogType: "article",
+      noindex,
     });
   }
   return getSeoMetas({
@@ -40,6 +43,7 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
       "Kratki sklopi slovenskih novic: kaj se je zgodilo in kako o tem poročajo mediji.",
     pathname: location.pathname,
     ogType: "website",
+    noindex,
   });
 }
 

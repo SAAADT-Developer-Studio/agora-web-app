@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
-import { Menu } from "lucide-react";
+import { Bookmark, Menu } from "lucide-react";
 import { formatSlovenianWeekdayDate } from "~/lib/date";
 import { useClientNow } from "~/components/render-clock";
 import { config } from "~/config";
@@ -8,6 +8,7 @@ import { cn } from "~/lib/utils";
 import { LoadingBar } from "~/components/loading-bar";
 import { SideMenu, Wordmark, sentenceCase } from "~/components/side-menu";
 import { ThemeSwitch } from "~/components/theme-switch";
+import { useSavedStories } from "~/hooks/use-saved-stories";
 import { useElectionPromoted } from "~/components/volitve/home-banner";
 
 /** Temporary nav entry for the 2026 local elections, after "Aktualno". */
@@ -89,6 +90,43 @@ function CategoryNav() {
   );
 }
 
+/** Bookmark to `/shranjeno`; the badge counts stories saved on this device. */
+function SavedLink() {
+  const { count } = useSavedStories();
+  const label = count > 0 ? `Shranjeno (${count})` : "Shranjeno";
+  return (
+    <NavLink
+      to="/shranjeno"
+      aria-label={label}
+      title="Shranjeno"
+      className={({ isActive }) =>
+        cn(
+          "relative grid size-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none",
+          isActive && "text-[#0074cc] dark:text-[#4aa8ff]",
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <Bookmark
+            className="size-5"
+            fill={isActive ? "currentColor" : "none"}
+            aria-hidden
+          />
+          {count > 0 && (
+            <span
+              aria-hidden
+              className="ring-surface absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#0084e5] px-1 text-[10px] leading-none font-bold text-white tabular-nums ring-2"
+            >
+              {count > 99 ? "99+" : count}
+            </span>
+          )}
+        </>
+      )}
+    </NavLink>
+  );
+}
+
 /** `categories={false}` drops the category row, e.g. on the full-height reel. */
 export function Header({ categories = true }: { categories?: boolean } = {}) {
   const [open, setOpen] = useState(false);
@@ -119,6 +157,7 @@ export function Header({ categories = true }: { categories?: boolean } = {}) {
           <Wordmark />
           <div className="ml-auto flex items-center gap-3">
             <HeaderDate />
+            <SavedLink />
             <ThemeSwitch className="-mr-1.5" />
           </div>
         </div>

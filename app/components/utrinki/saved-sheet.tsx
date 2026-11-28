@@ -1,9 +1,12 @@
 import { Link } from "react-router";
+import { ArrowRight, Bookmark, X } from "lucide-react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import closeIcon from "~/assets/utrinki/close.svg";
 import { Dialog, DialogOverlay, DialogPortal } from "~/components/ui/dialog";
+import { SavedRow } from "~/components/saved/saved-row";
+import { savedInOrder } from "~/hooks/use-saved-stories";
 import type { SavedMap } from "~/lib/utrinki/store";
 
+/** The reel's list of saved stories. The full list lives on `/shranjeno`. */
 export function SavedSheet({
   open,
   saved,
@@ -17,74 +20,66 @@ export function SavedSheet({
   onUnsave: (id: number) => void;
   onOpen: (id: number) => void;
 }) {
-  const items = Object.entries(saved)
-    .slice()
-    .sort((a, b) => b[1].savedAt - a[1].savedAt);
+  const items = savedInOrder(saved);
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogPortal>
         <DialogOverlay className="bg-[rgba(5,6,7,0.58)] backdrop-blur-none" />
-        <DialogPrimitive.Content className="fixed right-0 bottom-0 left-0 z-50 mx-auto flex h-[min(70dvh,560px)] w-full max-w-[430px] flex-col rounded-t-[20px] bg-[#414141] text-[#f3f8fe] shadow-[0px_-8px_32px_-4px_rgba(0,0,0,0.28)] outline-none">
+        <DialogPrimitive.Content className="bg-surface text-surface-text fixed right-0 bottom-0 left-0 z-50 mx-auto flex max-h-[min(78dvh,640px)] w-full max-w-[430px] flex-col rounded-t-[20px] shadow-[0px_-8px_32px_-4px_rgba(0,0,0,0.28)] outline-none [font-family:'Source_Sans_3','Source_Sans_Pro',Inter,system-ui,sans-serif]">
           <div className="flex justify-center pt-2.5">
-            <span className="h-1 w-10 rounded-full bg-[#f3f8fe]/30" />
+            <span className="bg-surface-text/25 h-1 w-10 rounded-full" />
           </div>
-          <div className="flex items-center justify-between px-4 pt-3">
+          <div className="flex items-center gap-3 px-4 pt-2">
             <DialogPrimitive.Title className="text-[20px] font-bold">
-              Shranjeni sklopi
+              Shranjeno
             </DialogPrimitive.Title>
-            <DialogPrimitive.Close
-              aria-label="Zapri"
-              className="grid size-8 place-items-center rounded-full bg-[#292929]"
-            >
-              <img src={closeIcon} alt="" width={16} height={16} />
-            </DialogPrimitive.Close>
+            <div className="ml-auto flex items-center gap-3">
+              {items.length > 0 && (
+                <Link
+                  to="/shranjeno"
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1 text-[14px] font-semibold text-[#0074cc] hover:underline dark:text-[#4aa8ff]"
+                >
+                  Vse
+                  <ArrowRight size={15} aria-hidden />
+                </Link>
+              )}
+              <DialogPrimitive.Close
+                aria-label="Zapri"
+                className="bg-surface-text/[0.07] hover:bg-surface-text/[0.12] focus-visible:ring-surface-text grid size-8 place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <X size={16} aria-hidden />
+              </DialogPrimitive.Close>
+            </div>
           </div>
-          <DialogPrimitive.Description className="px-4 pt-1 text-[13px] text-[#f3f8fe]/70">
-            Shranjeno je samo na tej napravi.
+          <DialogPrimitive.Description className="sr-only">
+            Zgodbe, shranjene na tej napravi.
           </DialogPrimitive.Description>
           {items.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[15px] text-[#f3f8fe]/80">
-              Ni shranjenih sklopov. Tapni Shrani na sklopu, ki ga želiš
-              obdržati.
-            </p>
+            <div className="flex flex-col items-center px-6 pt-8 pb-[max(32px,env(safe-area-inset-bottom))] text-center">
+              <span className="bg-surface-text/[0.07] grid size-12 place-items-center rounded-full">
+                <Bookmark size={20} aria-hidden />
+              </span>
+              <p className="mt-3 text-[16px] font-semibold">
+                Še nič shranjenega
+              </p>
+              <p className="text-surface-text/60 mt-1 max-w-[260px] text-[14px] leading-5">
+                Tapni zaznamek na zgodbi, ki jo želiš prebrati kasneje.
+              </p>
+            </div>
           ) : (
-            <ul className="mt-3 flex flex-col gap-2 overflow-y-auto px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
-              {items.map(([id, entry]) => (
-                <li key={id} className="flex gap-3 rounded-xl bg-[#292929] p-3">
-                  {entry.imageUrl ? (
-                    <img
-                      src={entry.imageUrl}
-                      alt=""
-                      className="size-14 shrink-0 rounded-lg object-cover"
-                    />
-                  ) : (
-                    <span className="size-14 shrink-0 rounded-lg bg-[#1f1f1f]" />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[11px] font-semibold tracking-wide text-[#0084e5] uppercase">
-                      {entry.categoryLabel}
-                    </span>
-                    <span className="mt-0.5 line-clamp-2 text-[15px] leading-5 font-semibold first-letter:uppercase">
-                      {entry.title}
-                    </span>
-                    <span className="mt-2 flex gap-3 text-[13px] font-semibold">
-                      <Link
-                        to={`/zgodba/${id}`}
-                        onClick={() => onOpen(Number(id))}
-                        className="text-[#0084e5]"
-                      >
-                        Odpri
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => onUnsave(Number(id))}
-                        className="text-[#f3f8fe]/70"
-                      >
-                        Odstrani
-                      </button>
-                    </span>
-                  </span>
-                </li>
+            <ul className="mt-1 overflow-y-auto overscroll-contain px-4 pb-[max(12px,env(safe-area-inset-bottom))]">
+              {items.map((item) => (
+                <SavedRow
+                  key={item.id}
+                  id={item.id}
+                  title={item.title}
+                  imageUrl={item.imageUrl}
+                  categoryLabel={item.categoryLabel}
+                  savedAt={item.savedAt}
+                  onOpen={() => onOpen(item.id)}
+                  onUnsave={() => onUnsave(item.id)}
+                />
               ))}
             </ul>
           )}

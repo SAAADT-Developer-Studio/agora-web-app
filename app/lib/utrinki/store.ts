@@ -12,6 +12,12 @@ export const UTRINKI_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export const UTRINKI_MAX_ENTRIES = 300;
 export const UTRINKI_SAVED_CAP = 100;
 
+/** Saved stories never expire; only the oldest fall off past the cap. */
+export const UTRINKI_SAVED_LIMITS = {
+  maxAgeMs: Number.POSITIVE_INFINITY,
+  maxEntries: UTRINKI_SAVED_CAP,
+};
+
 export type SeenEntry = { seenAt: number; updatedAt: string };
 export type HiddenEntry = { hiddenAt: number };
 export type SavedEntry = {
@@ -217,7 +223,7 @@ export function toggleSaved(
     },
     (entry) => entry.savedAt,
     now,
-    { maxAgeMs: UTRINKI_MAX_AGE_MS, maxEntries: UTRINKI_SAVED_CAP },
+    UTRINKI_SAVED_LIMITS,
   );
 }
 

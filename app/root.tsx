@@ -128,7 +128,24 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <QueryClientProvider client={queryClient}>
         <Suspense>
           <TooltipProvider>
-            <Toaster />
+            {/* Dark glass, centred under the header: the same in both themes
+                and never over the reel's action row. */}
+            <Toaster
+              position="top-center"
+              offset={{ top: 68 }}
+              mobileOffset={{ top: 64, left: 12, right: 12 }}
+              toastOptions={{
+                unstyled: true,
+                classNames: {
+                  toast:
+                    "flex w-full items-center gap-2.5 rounded-2xl bg-[#1b1b1b]/95 px-4 py-3 text-[14px] leading-5 font-semibold text-white shadow-[0_12px_32px_-10px_rgba(0,0,0,0.6)] ring-1 ring-white/10 backdrop-blur-md",
+                  icon: "text-[#6cb8ff] [&>svg]:size-[18px]",
+                  error: "[&_[data-icon]]:text-[#ff8a89]",
+                  actionButton:
+                    "ml-auto shrink-0 cursor-pointer rounded-full px-2 py-1 text-[14px] font-bold text-[#6cb8ff] transition-colors hover:bg-white/10",
+                },
+              }}
+            />
             <Outlet />
           </TooltipProvider>
         </Suspense>
