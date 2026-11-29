@@ -1,4 +1,5 @@
 import { createLucideIcon, Facebook, Instagram, Mail } from "lucide-react";
+import { FACEBOOK_URL } from "~/lib/seo/constants";
 import { cn } from "~/lib/utils";
 
 export const XIcon = createLucideIcon("X", [
@@ -16,7 +17,7 @@ export const XIcon = createLucideIcon("X", [
 export const SOCIALS = [
   {
     name: "Facebook",
-    href: "https://www.facebook.com/share/1BHYtu1oJB/?mibextid=wwXIfr",
+    href: FACEBOOK_URL,
     icon: Facebook,
   },
   {

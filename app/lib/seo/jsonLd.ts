@@ -1,4 +1,5 @@
 import {
+  FACEBOOK_URL,
   ORGANIZATION_LOGO_URL,
   SITE_DESCRIPTION,
   SITE_NAME,
@@ -18,7 +19,7 @@ export function organizationJsonLd() {
       width: 512,
       height: 512,
     },
-    sameAs: [TWITTER_URL],
+    sameAs: [TWITTER_URL, FACEBOOK_URL],
     description: SITE_DESCRIPTION,
   };
 }
