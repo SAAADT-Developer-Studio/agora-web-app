@@ -5,7 +5,7 @@ import type { Route } from "./+types/privacy-policy";
 import { ErrorComponent } from "~/components/error-component";
 import { formatSlovenianLongDate } from "~/lib/date";
 
-export const LAST_UPDATED = new Date("2026-11-28");
+export const LAST_UPDATED = new Date("2026-11-29");
 
 export function headers() {
   // Prevent caching, for now, since we have some sort of caching issue
@@ -38,9 +38,10 @@ const ON_SERVER: Row[] = [
     name: "Analitika obiskov",
     what: (
       <>
-        Obiskane strani, tip naprave in brskalnika, čas dostopa in IP naslov
-        (anonimiziran). Merimo jo s storitvijo PostHog, da vemo, katere strani
-        so uporabne. Obiske iste naprave poveže anonimni ID.
+        Obiskane strani, kliki na povezave do člankov pri medijih, tip naprave
+        in brskalnika, čas dostopa in anonimiziran IP naslov. S storitvijo
+        PostHog merimo, katere strani so uporabne in kolikokrat bralci kliknejo
+        povezave do posameznega medija. Obiske iste naprave poveže anonimni ID.
       </>
     ),
   },

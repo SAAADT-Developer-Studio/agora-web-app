@@ -77,7 +77,7 @@ export function LikeButton({
         else if (state) mutation.mutate(!state.liked);
       }}
       className={cn(
-        "text-surface-text bg-surface-text/[0.07] hover:bg-surface-text/[0.12] focus-visible:ring-surface-text flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "text-surface-text bg-surface-text/[0.07] hover:bg-surface-text/[0.12] focus-visible:ring-surface-text flex h-12 min-w-12 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3.5 transition-colors focus-visible:ring-2 focus-visible:outline-none @max-[23rem]:min-w-11 @max-[23rem]:gap-1 @max-[23rem]:px-2.5",
         liked && "text-[#0084e5]",
       )}
     >

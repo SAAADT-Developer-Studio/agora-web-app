@@ -6,6 +6,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ProviderImage } from "~/components/provider-image";
+import { PublisherArticleLink } from "~/components/publisher-article-link";
 import {
   Tooltip,
   TooltipContent,
@@ -49,10 +50,11 @@ function ArticleItemDesktop({
   const publishDate = new Date(article.publishedAt);
 
   return (
-    <a
+    <PublisherArticleLink
       href={article.url}
-      target="_blank"
-      rel="noopener noreferrer"
+      articleId={article.id}
+      outletKey={article.newsProviderKey}
+      source="legacy_article"
       id={`article-${article.id}`}
       className={cn(
         "group bg-primary/5 border-primary/10 hover:bg-primary/9 relative rounded-lg border p-4 transition-colors duration-200",
@@ -113,7 +115,7 @@ function ArticleItemDesktop({
           </time>
         </div>
       </div>
-    </a>
+    </PublisherArticleLink>
   );
 }
 
@@ -127,10 +129,11 @@ function ArticleItemMobile({
   const publishDate = new Date(article.publishedAt);
 
   return (
-    <a
+    <PublisherArticleLink
       href={article.url}
-      target="_blank"
-      rel="noopener noreferrer"
+      articleId={article.id}
+      outletKey={article.newsProviderKey}
+      source="legacy_article"
       className={cn(
         "bg-primary/5 border-primary/10 relative rounded-lg border p-2",
         className,
@@ -200,7 +203,7 @@ function ArticleItemMobile({
           </time>
         </div>
       </div>
-    </a>
+    </PublisherArticleLink>
   );
 }
 

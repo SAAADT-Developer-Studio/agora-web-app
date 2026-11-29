@@ -26,7 +26,7 @@ function IconButton({
       aria-pressed={pressed}
       aria-label={label}
       title={label}
-      className="text-surface-text bg-surface-text/[0.07] hover:bg-surface-text/[0.12] focus-visible:ring-surface-text grid size-12 shrink-0 place-items-center rounded-xl transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      className="text-surface-text bg-surface-text/[0.07] hover:bg-surface-text/[0.12] focus-visible:ring-surface-text grid h-12 w-12 shrink-0 place-items-center rounded-xl transition-colors focus-visible:ring-2 focus-visible:outline-none @max-[23rem]:w-11"
     >
       {children}
     </button>
@@ -203,7 +203,7 @@ export function StoryCard({
           </Link>
         )}
       </div>
-      <div className="relative shrink-0 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+      <div className="@container relative shrink-0 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
         <p className="flex items-center gap-2" suppressHydrationWarning>
           <span className="rounded-md bg-[#0084e5] px-2 py-0.5 text-[11px] leading-4 font-extrabold tracking-[0.6px] text-white uppercase">
             {story.categoryLabel}
@@ -255,14 +255,20 @@ export function StoryCard({
           </span>
           <BiasBar bias={story.bias} className="mt-2.5" adaptive />
         </button>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex items-center gap-2 @max-[23rem]:gap-1.5">
           <Link
             to={story.storyPath}
             onClick={onOpenStory}
-            className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0084e5] text-[16px] font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,132,229,0.7)] transition-colors hover:bg-[#1a92ec] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+            className="@container inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0084e5] px-2.5 py-1 text-center text-sm font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,132,229,0.7)] transition-colors hover:bg-[#1a92ec] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
           >
-            <span className="truncate">Poglej vse vidike</span>
-            <ArrowRight size={18} aria-hidden className="shrink-0" />
+            <span className="leading-tight text-balance @[9rem]:text-base">
+              Poglej vse vidike
+            </span>
+            <ArrowRight
+              size={18}
+              aria-hidden
+              className="hidden shrink-0 @[7rem]:block"
+            />
           </Link>
           <IconButton label="Deli" onClick={onShare}>
             <Share size={20} aria-hidden />

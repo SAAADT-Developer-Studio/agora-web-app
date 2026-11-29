@@ -3,6 +3,7 @@ import { useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import closeIcon from "~/assets/utrinki/close.svg";
 import { Dialog, DialogOverlay, DialogPortal } from "~/components/ui/dialog";
+import { PublisherArticleLink } from "~/components/publisher-article-link";
 import { BiasBar } from "~/components/utrinki/story-card";
 import { ProviderMark } from "~/components/utrinki/provider-mark";
 import { biasSideLabel } from "~/lib/utrinki/bias";
@@ -196,10 +197,11 @@ export function SourcesSheet({
                   const side = article.side ?? "unrated";
                   return (
                     <li key={article.id}>
-                      <a
+                      <PublisherArticleLink
                         href={article.url}
-                        target="_blank"
-                        rel="noreferrer"
+                        articleId={article.id}
+                        outletKey={article.providerKey}
+                        source="utrinki"
                         className="relative flex h-[76px] gap-3 overflow-hidden rounded-xl bg-[#292929] px-3 py-2.5 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
                       >
                         <span
@@ -231,7 +233,7 @@ export function SourcesSheet({
                         >
                           ›
                         </span>
-                      </a>
+                      </PublisherArticleLink>
                     </li>
                   );
                 })}

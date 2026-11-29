@@ -1,7 +1,13 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { SourcesSheet } from "~/components/utrinki/sources-sheet";
@@ -12,6 +18,7 @@ import type { UtrinkiStory } from "~/lib/utrinki/model";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function withRouter(node: ReactNode) {
@@ -29,6 +36,59 @@ function storyWith(count: number, left = 11): UtrinkiStory {
 }
 
 describe("utrinki sources sheet", () => {
+  it("tags the direct publisher link and captures primary and middle clicks", () => {
+    const capture = vi.fn();
+    vi.stubGlobal("posthog", { capture });
+    const story = storyWith(1);
+    const article = {
+      ...story.articles[0],
+      url: "https://publisher.example/story?id=42&utm_source=old#details",
+    };
+    render(
+      withRouter(
+        <SourcesSheet
+          story={{ ...story, articles: [article] }}
+          onClose={() => undefined}
+          onOpenStory={() => undefined}
+        />,
+      ),
+    );
+
+    const link = screen.getByRole("link", {
+      name: (name) => name.includes(article.title),
+    });
+    expect(link.getAttribute("href")).toBe(
+      "https://publisher.example/story?id=42&utm_source=vidik&utm_medium=referral#details",
+    );
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener");
+    expect(link.getAttribute("referrerpolicy")).toBe("strict-origin");
+
+    // Cancel the test navigation after the click reaches the dialog's React handlers.
+    document.addEventListener("click", (event) => event.preventDefault(), {
+      once: true,
+    });
+    fireEvent.click(link);
+    const properties = {
+      outlet_key: article.providerKey,
+      article_id: article.id,
+      article_url: article.url,
+      source: "utrinki",
+    };
+    expect(capture).toHaveBeenCalledExactlyOnceWith(
+      "outbound_article_click",
+      properties,
+    );
+
+    fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 1 }));
+    fireEvent(link, new MouseEvent("auxclick", { bubbles: true, button: 2 }));
+    expect(capture).toHaveBeenCalledTimes(2);
+    expect(capture).toHaveBeenLastCalledWith(
+      "outbound_article_click",
+      properties,
+    );
+  });
+
   it("resets the filter when the sheet is swiped closed", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

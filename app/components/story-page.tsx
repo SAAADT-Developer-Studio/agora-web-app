@@ -22,6 +22,7 @@ import { BiasDistribution } from "~/components/bias-distribution";
 import { BiasInfoTooltip } from "~/components/bias-info-tooltip";
 import { Icon } from "~/components/icon";
 import { ProviderImage } from "~/components/provider-image";
+import { PublisherArticleLink } from "~/components/publisher-article-link";
 import {
   useSavedStories,
   type SaveableStory,
@@ -611,11 +612,12 @@ function StoryArticleCard({
   );
 
   return (
-    <a
+    <PublisherArticleLink
       id={`article-${article.id}`}
       href={article.url}
-      target="_blank"
-      rel="noopener noreferrer"
+      articleId={article.id}
+      outletKey={article.newsProviderKey}
+      source="story"
       className={cn(
         "group bg-surface-light border-primary/10 flex scroll-mt-24 gap-3 rounded-xl border p-3.5 shadow-xs transition-all duration-200 sm:gap-4 md:p-5 xl:scroll-mt-36",
         "hover:border-primary/25 hover:shadow-vidik",
@@ -689,7 +691,7 @@ function StoryArticleCard({
           className="bg-primary/5 aspect-square w-16 shrink-0 self-start rounded-md object-cover sm:aspect-[4/3] sm:w-28 sm:rounded-lg md:w-36"
         />
       )}
-    </a>
+    </PublisherArticleLink>
   );
 }
 
