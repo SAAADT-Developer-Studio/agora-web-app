@@ -6,6 +6,7 @@ export const SITE_LOCALE = "sl-SI";
 export const DEFAULT_OG_IMAGE = `${SITE_URL}/meta-image.png`;
 /** Stable brand mark for Organization JSON-LD (not the social OG image). */
 export const ORGANIZATION_LOGO_URL = `${SITE_URL}/android-chrome-512x512.png`;
+export const FACEBOOK_URL = "https://www.facebook.com/vidik.si";
 export const TWITTER_HANDLE = "@VidikSLO";
 export const TWITTER_URL = "https://twitter.com/VidikSLO";
 
