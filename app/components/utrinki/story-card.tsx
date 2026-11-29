@@ -255,14 +255,20 @@ export function StoryCard({
           </span>
           <BiasBar bias={story.bias} className="mt-2.5" adaptive />
         </button>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex items-center gap-2">
           <Link
             to={story.storyPath}
             onClick={onOpenStory}
-            className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0084e5] text-[16px] font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,132,229,0.7)] transition-colors hover:bg-[#1a92ec] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+            className="@container inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0084e5] px-2.5 py-1 text-center text-sm font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,132,229,0.7)] transition-colors hover:bg-[#1a92ec] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
           >
-            <span className="truncate">Poglej vse vidike</span>
-            <ArrowRight size={18} aria-hidden className="shrink-0" />
+            <span className="leading-tight text-balance @[9rem]:text-base">
+              Poglej vse vidike
+            </span>
+            <ArrowRight
+              size={18}
+              aria-hidden
+              className="hidden shrink-0 @[7rem]:block"
+            />
           </Link>
           <IconButton label="Deli" onClick={onShare}>
             <Share size={20} aria-hidden />

@@ -89,3 +89,32 @@ Audit the Search Console export (`url,status` in the first two columns) or a fil
 node scripts/audit-clanek-urls.mjs path/to/clanek-urls.csv
 node scripts/audit-clanek-urls.mjs path/to/clanek-urls.csv https://your-preview-url
 ```
+
+## Publisher referrals
+
+`outbound_article_click` tracks publisher article clicks with `outlet_key`, `article_id`, `article_url`, and `source` (`story`, `utrinki`, `legacy_article`, or `local_elections`). Publisher links include `utm_source=vidik` and `utm_medium=referral`.
+
+For outreach, replace `delo` with the publisher's outlet key and run the query in the SQL editor. It returns the outlet's total clicks over the last 30 days alongside its ten most-clicked articles. [PostHog SQL editor](https://posthog.com/docs/data-warehouse/sql)
+
+```sql
+SELECT
+  article_id,
+  article_url,
+  article_clicks,
+  sum(article_clicks) OVER () AS outlet_clicks
+FROM (
+  SELECT
+    properties.article_id AS article_id,
+    argMax(properties.article_url, timestamp) AS article_url,
+    count() AS article_clicks
+  FROM events
+  WHERE event = 'outbound_article_click'
+    AND properties.outlet_key = 'delo'
+    AND properties.$host = 'vidik.si'
+    AND timestamp >= now() - INTERVAL 30 DAY
+    AND timestamp <= now()
+  GROUP BY article_id
+)
+ORDER BY article_clicks DESC, article_id
+LIMIT 10
+```

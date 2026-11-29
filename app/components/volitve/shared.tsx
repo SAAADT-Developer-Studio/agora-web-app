@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { SIDE_FILL } from "~/components/mediji/shared";
 import { ProviderImage } from "~/components/provider-image";
+import { PublisherArticleLink } from "~/components/publisher-article-link";
 import type {
   ElectionStory,
   OutletRef,
@@ -308,9 +309,15 @@ export function HeadlineRow({
     );
   }
   return (
-    <a href={item.url} target="_blank" rel="noreferrer" className={className}>
+    <PublisherArticleLink
+      href={item.url}
+      articleId={item.id}
+      outletKey={item.outlet.key}
+      source="local_elections"
+      className={className}
+    >
       {content}
-    </a>
+    </PublisherArticleLink>
   );
 }
 
