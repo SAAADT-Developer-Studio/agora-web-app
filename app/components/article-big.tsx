@@ -1,20 +1,15 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { cn } from "~/lib/utils";
 import type { ArticleType } from "~/lib/services/ranking";
-import {
-  CategoryChip,
-  tileClassName,
-  tileImageClassName,
-} from "./article";
+import { CategoryChip, tileClassName, tileImageClassName } from "./article";
 import { BiasBar, StoryMetaLine } from "./story-meta";
 
-const CYCLE_MS = 4500;
-
+/**
+ * Lead story tile. One stable photo: cycling member photos blended unrelated
+ * outlets' images into the lead and added motion that didn't help reading.
+ */
 export default function ArticleBig(article: ArticleType) {
   const { image, title, tags, biasDistribution, providerKeys, to } = article;
-  const images = article.images?.length ? article.images : [image.src];
-  const current = useImageCycle(images.length);
   if (!to) return null;
 
   return (
@@ -23,24 +18,17 @@ export default function ArticleBig(article: ArticleType) {
       prefetch="intent"
       className={cn(
         tileClassName,
-        "h-[340px] sm:col-span-2 sm:row-span-2 md:h-[500px]",
+        "h-[320px] sm:col-span-2 sm:row-span-2 sm:h-[420px] md:h-[500px]",
       )}
     >
-      {images.map((src, index) => (
-        <img
-          key={src}
-          src={src}
-          alt=""
-          fetchPriority={index === 0 ? "high" : "low"}
-          loading={index === 0 ? "eager" : "lazy"}
-          decoding="async"
-          className={tileImageClassName}
-          style={{
-            opacity: index === current ? 1 : 0,
-            transition: "opacity 1800ms ease-in-out, scale 500ms ease-out",
-          }}
-        />
-      ))}
+      <img
+        src={image.src}
+        alt=""
+        fetchPriority="high"
+        loading="eager"
+        decoding="async"
+        className={tileImageClassName}
+      />
       <div
         aria-hidden
         className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 via-45% to-black/0"
@@ -67,23 +55,4 @@ export default function ArticleBig(article: ArticleType) {
       </div>
     </Link>
   );
-}
-
-/** Index of the visible image; holds still for reduced motion or one image. */
-function useImageCycle(count: number) {
-  const [current, setCurrent] = useState(0);
-
-  useEffect(() => {
-    const still =
-      count <= 1 ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) return undefined;
-    const interval = setInterval(
-      () => setCurrent((prev) => (prev + 1) % count),
-      CYCLE_MS,
-    );
-    return () => clearInterval(interval);
-  }, [count]);
-
-  return current % Math.max(count, 1);
 }

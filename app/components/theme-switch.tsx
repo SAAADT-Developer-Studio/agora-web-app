@@ -21,7 +21,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
       onClick={handleSwitch}
       aria-label={dark ? "Preklopi na svetlo temo" : "Preklopi na temno temo"}
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none",
+        "grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none",
         className,
       )}
     >

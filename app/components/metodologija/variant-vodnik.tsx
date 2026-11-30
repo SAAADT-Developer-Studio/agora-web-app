@@ -93,7 +93,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
         </nav>
 
         <div className="min-w-0 space-y-20 md:space-y-28">
-          <section id="lestvica" className="scroll-mt-24">
+          <section id="lestvica">
             <SectionTitle>Pet stopenj, en medij na eni stopnji</SectionTitle>
             <Prose>
               <p>
@@ -165,7 +165,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
             )}
           </section>
 
-          <section id="viri" className="scroll-mt-24">
+          <section id="viri">
             <SectionTitle>Od kod ocene</SectionTitle>
             <Prose>
               <p>
@@ -183,7 +183,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
             <StudyList className="border-primary/10 mt-8 border-y" />
           </section>
 
-          <section id="trak" className="scroll-mt-24">
+          <section id="trak">
             <SectionTitle>Iz ocen v trak pod zgodbo</SectionTitle>
             <Prose>
               <p>
@@ -208,7 +208,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
             )}
           </section>
 
-          <section id="spregledano" className="scroll-mt-24">
+          <section id="spregledano">
             <SectionTitle>Spregledane zgodbe</SectionTitle>
             <Prose>
               <p>
@@ -230,7 +230,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
             )}
           </section>
 
-          <section id="vprasanja" className="scroll-mt-24">
+          <section id="vprasanja">
             <SectionTitle>Pogosta vprašanja</SectionTitle>
             <div className="border-primary/10 border-b">
               {METHODOLOGY_FAQS.map((f) => (

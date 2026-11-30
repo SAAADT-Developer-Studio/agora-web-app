@@ -2,7 +2,7 @@ import { ProviderImage } from "~/components/provider-image";
 import { getCategory, isCategoryKey } from "~/config";
 import { cn } from "~/lib/utils";
 import type { BiasDistribution } from "~/lib/services/ranking";
-import { biasKeyToColor } from "~/utils/biasKeyToColor";
+import { biasSegmentClass } from "~/utils/biasKeyToColor";
 import { RelativeTime } from "~/components/render-clock";
 
 /** "POLITIKA" → "Politika"; unknown keys fall back to the raw tag. */
@@ -150,7 +150,7 @@ export function BiasBar({
           visible.map((side) => (
             <div
               key={side.key}
-              className={cn("h-full border-0", biasKeyToColor(side.key))}
+              className={cn("h-full", biasSegmentClass(side.key))}
               style={{ width: `${percents[side.key]}%` }}
             />
           ))

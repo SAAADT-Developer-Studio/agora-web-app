@@ -50,8 +50,10 @@ export function HomeFeed({
   return (
     <div className="grid grid-cols-1 gap-3 pb-8 sm:grid-cols-2 md:gap-5 lg:grid-cols-3">
       <UtrinkiRail stories={rail} />
-      <ElectionBanner coverage={election} />
       <HeroArticles articles={articles.home} />
+      {/* After the top stories: the temporary campaign strip shouldn't push
+          the lead stories' coverage below the first phone screen. */}
+      <ElectionBanner coverage={election} />
 
       <Blindspots blindspots={articles.blindspots ?? EMPTY_BLINDSPOTS} />
 

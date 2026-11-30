@@ -56,7 +56,7 @@ export default function CategorySection({
         action={
           <Link
             to={href("/:category", { category: categoryKey })}
-            className="text-primary/60 hover:text-link group flex shrink-0 items-center gap-1 text-sm font-semibold transition-colors"
+            className="text-primary/70 hover:text-link group -my-2 flex min-h-10 shrink-0 items-center gap-1 text-sm font-semibold transition-colors"
           >
             Vse novice
             <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -66,15 +66,17 @@ export default function CategorySection({
       {!sideSection ? (
         articles
           .slice(0, 6)
-          .map((article) => <Article key={article.id} {...article} />)
+          .map((article) => (
+            <Article key={article.id} {...article} section={categoryKey} />
+          ))
       ) : (
         <>
           {articles.slice(0, 2).map((article) => (
-            <Article key={article.id} {...article} />
+            <Article key={article.id} {...article} section={categoryKey} />
           ))}
           {sideSection}
           {articles.slice(2, 4).map((article) => (
-            <Article key={article.id} {...article} />
+            <Article key={article.id} {...article} section={categoryKey} />
           ))}
         </>
       )}

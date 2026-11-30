@@ -62,29 +62,33 @@ function CategoryNav() {
     <nav aria-label="Rubrike" className="border-primary/10 h-11 border-t">
       <div
         ref={ref}
-        className="flex h-full overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-24px),transparent)] px-2 [scrollbar-width:none] md:justify-center md:[mask-image:none] [&::-webkit-scrollbar]:hidden"
+        className="h-full overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-24px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {navItems.map((item) => (
-          <NavLink
-            to={item.path}
-            key={item.path}
-            prefetch="intent"
-            end
-            className={({ isActive, isPending }) =>
-              cn(
-                "relative flex shrink-0 items-center px-3 text-[15px] text-nowrap transition-colors",
-                "after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:transition-opacity",
-                "after:bg-[linear-gradient(to_right,var(--color-leftred)_0_33.3%,var(--color-primary)_33.3%_66.6%,var(--color-electricblue)_66.6%)]",
-                isActive
-                  ? "font-semibold after:opacity-100"
-                  : "text-surface-text/70 hover:text-surface-text after:opacity-0",
-                isPending && "animate-pulse",
-              )
-            }
-          >
-            {sentenceCase(item.name)}
-          </NavLink>
-        ))}
+        {/* Centered only while it fits: `w-max min-w-full` keeps the first
+            item reachable when the row overflows (tablet widths). */}
+        <div className="mx-auto flex h-full w-max min-w-full justify-center px-2">
+          {navItems.map((item) => (
+            <NavLink
+              to={item.path}
+              key={item.path}
+              prefetch="intent"
+              end
+              className={({ isActive, isPending }) =>
+                cn(
+                  "relative flex shrink-0 items-center px-3 text-[15px] text-nowrap transition-colors",
+                  "after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:transition-opacity",
+                  "after:bg-[linear-gradient(to_right,var(--color-leftred)_0_33.3%,var(--color-primary)_33.3%_66.6%,var(--color-electricblue)_66.6%)]",
+                  isActive
+                    ? "font-semibold after:opacity-100"
+                    : "text-surface-text/70 hover:text-surface-text after:opacity-0",
+                  isPending && "animate-pulse",
+                )
+              }
+            >
+              {sentenceCase(item.name)}
+            </NavLink>
+          ))}
+        </div>
       </div>
     </nav>
   );
@@ -101,7 +105,7 @@ function SavedLink() {
       title="Shranjeno"
       className={({ isActive }) =>
         cn(
-          "relative grid size-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none",
+          "relative grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none",
           isActive && "text-[#0074cc] dark:text-[#4aa8ff]",
         )
       }
@@ -150,15 +154,15 @@ export function Header({ categories = true }: { categories?: boolean } = {}) {
             aria-expanded={open}
             aria-controls="site-menu"
             onClick={() => setOpen(true)}
-            className="-ml-1.5 grid size-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none"
+            className="-ml-2 grid size-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none"
           >
             <Menu className="size-[22px]" aria-hidden />
           </button>
           <Wordmark />
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-1 md:gap-3">
             <HeaderDate />
             <SavedLink />
-            <ThemeSwitch className="-mr-1.5" />
+            <ThemeSwitch className="-mr-2" />
           </div>
         </div>
         {categories && <CategoryNav />}

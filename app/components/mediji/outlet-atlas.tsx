@@ -198,7 +198,7 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
   const selected = outlets.find((o) => o.key === selectedKey) ?? null;
 
   return (
-    <section id="mediji" aria-label="Mediji po oceni" className="scroll-mt-6">
+    <section id="mediji" aria-label="Mediji po oceni">
       <div className="grid gap-x-5 gap-y-10 md:grid-cols-5">
         {SCALE.map((s) => {
           const members = sorted.filter((o) => o.biasRating === s.key);

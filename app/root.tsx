@@ -155,5 +155,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  return <ErrorComponent error={error} />;
+  return (
+    <main className="flex flex-1 flex-col">
+      <ErrorComponent error={error} />
+    </main>
+  );
 }

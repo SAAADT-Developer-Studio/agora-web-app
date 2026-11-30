@@ -3,9 +3,10 @@ import type { BiasRating } from "~/enums/biasRatingKey";
 export function biasKeyToColor(biasKey: string, withOpacity = false): string {
   const biasMapOpaque = {
     left: "bg-[#FA2D36] text-vidikwhite",
-    "center-left": "bg-[#FF6166] text-vidikwhite",
+    // Dark text on the two lighter fills: white measured ~2.5:1 there.
+    "center-left": "bg-[#FF6166] text-vidikblack",
     center: "bg-[#FEFFFF] text-black border border-vidikblack/10",
-    "center-right": "bg-[#52A1FF] text-vidikwhite",
+    "center-right": "bg-[#52A1FF] text-vidikblack",
     right: "bg-[#2D7EFF] text-vidikwhite",
   } satisfies Record<BiasRating, string>;
 
@@ -28,4 +29,15 @@ export function biasKeyToColor(biasKey: string, withOpacity = false): string {
     : "bg-surface-light text-surface-light-text border border-current/10";
 
   return biasMap[biasKey as BiasRating] ?? defaultClass;
+}
+
+/**
+ * Fill for one segment of a coverage bar. The center colour is near-white, so
+ * on light surfaces it gets an inset outline; without it a center share reads
+ * as an empty gap between left and right.
+ */
+export function biasSegmentClass(side: "left" | "center" | "right"): string {
+  if (side === "center")
+    return "bg-[#FEFFFF] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.28)] dark:shadow-none";
+  return side === "left" ? "bg-[#FA2D36]" : "bg-[#2D7EFF]";
 }

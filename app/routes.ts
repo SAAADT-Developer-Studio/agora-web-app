@@ -22,6 +22,7 @@ export default [
       index("./routes/category.tsx"),
       route("clanek/:articleId", "./routes/article.tsx"),
     ]),
+    route("*", "./routes/not-found.tsx"),
   ]),
   route("utrinki", "./routes/utrinki.tsx"),
   route("dev", "./routes/dev-layout.tsx", [

@@ -109,7 +109,7 @@ export function ElectionPage({
         <Campaign coverage={coverage} today={today} onSelectRace={showRace} />
       </section>
 
-      <section id="dvoboji" className="mt-20 scroll-mt-20 md:mt-28">
+      <section id="dvoboji" className="mt-20 md:mt-28">
         <Races coverage={coverage} selected={race} onSelect={pickTab} />
       </section>
 

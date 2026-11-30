@@ -23,10 +23,7 @@ import { BiasInfoTooltip } from "~/components/bias-info-tooltip";
 import { Icon } from "~/components/icon";
 import { ProviderImage } from "~/components/provider-image";
 import { PublisherArticleLink } from "~/components/publisher-article-link";
-import {
-  useSavedStories,
-  type SaveableStory,
-} from "~/hooks/use-saved-stories";
+import { useSavedStories, type SaveableStory } from "~/hooks/use-saved-stories";
 import { RelativeTime, useClientNow } from "~/components/render-clock";
 import {
   Tooltip,
@@ -40,7 +37,7 @@ import {
   formatSlovenianWeekdayDate,
 } from "~/lib/date";
 import { cn } from "~/lib/utils";
-import { biasKeyToColor } from "~/utils/biasKeyToColor";
+import { biasKeyToColor, biasSegmentClass } from "~/utils/biasKeyToColor";
 import { biasKeyToLabel } from "~/utils/biasKeyToLabel";
 import { getBiasDistribution } from "~/utils/getBiasDistribution";
 import { getCarouselArticleIds } from "~/utils/getCarouselArticleIds";
@@ -109,7 +106,9 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
       ...uniqueCategories.filter(isCategoryKey),
     ]),
   ]
-    .slice(0, 3)
+    // One crumb: a story isn't nested under several categories, and extra
+    // crumbs wrapped out of view on phones.
+    .slice(0, 1)
     .flatMap((key) => config.categories.filter((c) => c.key === key));
   const [side, setSide] = useState<SideFilter>("all");
   // Render the unfiltered timeline before the browser follows an #article-
@@ -130,19 +129,25 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
   }
 
   return (
-    <article className="mx-auto max-w-6xl px-1 py-1 md:py-6">
+    <article className="mx-auto max-w-6xl py-1 md:py-6">
       <div className="text-primary/60 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
         <nav aria-label="Drobtine" className="min-w-0">
-          <ol className="flex max-h-5 flex-wrap gap-3 overflow-clip">
+          <ol className="flex gap-3">
             <li>
-              <Link to="/" className="text-primary hover:text-link">
+              <Link
+                to="/"
+                className="text-primary hover:text-link -my-3 inline-flex min-h-11 items-center"
+              >
                 Vidik
               </Link>
             </li>
             {crumbCategories.map((category) => (
               <li className="flex gap-3" key={category.key}>
                 <span aria-hidden>/</span>
-                <Link to={category.path} className="hover:text-link">
+                <Link
+                  to={category.path}
+                  className="hover:text-link -my-3 inline-flex min-h-11 items-center"
+                >
                   {category.name}
                 </Link>
               </li>
@@ -175,6 +180,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               modifiedAt={story.modifiedAt}
               isDeveloping={story.isDeveloping}
             />
+            <CoverageSummary articles={articles} />
           </header>
 
           <HeroImageCarousel
@@ -192,7 +198,6 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               onSourceClick={showAll}
             />
           )}
-          <BiasStrip articles={articles} />
           <div className="hidden lg:sticky lg:top-20 lg:block xl:top-32">
             <BiasDistribution
               biasDistribution={getBiasDistribution(articles)}
@@ -203,9 +208,6 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         </aside>
 
         <div className="flex min-w-0 flex-col gap-10">
-          {mentions.length > 0 && (
-            <SocialMentions mentions={mentions} articlesById={articlesById} />
-          )}
           <CoverageTimeline
             articles={articles}
             side={side}
@@ -214,6 +216,9 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             oldestDate={oldestDate}
             newestDate={newestDate}
           />
+          {mentions.length > 0 && (
+            <SocialMentions mentions={mentions} articlesById={articlesById} />
+          )}
         </div>
       </div>
 
@@ -534,7 +539,7 @@ function CoverageTimeline({
         </div>
 
         <div
-          role="tablist"
+          role="group"
           aria-label="Filtriraj po pristranskosti"
           className="bg-primary/[0.06] grid w-full grid-cols-4 rounded-lg p-1 sm:flex sm:w-auto"
         >
@@ -545,12 +550,11 @@ function CoverageTimeline({
               <button
                 key={key}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 disabled={count === 0}
                 onClick={() => onSideChange(key)}
                 className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 md:px-3",
+                  "flex min-h-10 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 md:min-h-8 md:px-3 md:text-xs",
                   active
                     ? "bg-surface-light text-primary shadow-xs"
                     : "text-primary/60 hover:text-primary",
@@ -562,7 +566,7 @@ function CoverageTimeline({
                   />
                 )}
                 {label}
-                <span className="text-primary/40 tabular-nums">{count}</span>
+                <span className="text-primary/60 tabular-nums">{count}</span>
               </button>
             );
           })}
@@ -619,7 +623,7 @@ function StoryArticleCard({
       outletKey={article.newsProviderKey}
       source="story"
       className={cn(
-        "group bg-surface-light border-primary/10 flex scroll-mt-24 gap-3 rounded-xl border p-3.5 shadow-xs transition-all duration-200 sm:gap-4 md:p-5 xl:scroll-mt-36",
+        "group bg-surface-light border-primary/10 flex gap-3 rounded-xl border p-3.5 shadow-xs transition-all duration-200 sm:gap-4 md:p-5",
         "hover:border-primary/25 hover:shadow-vidik",
         "target:ring-electricblue/60 target:ring-2",
       )}
@@ -635,7 +639,7 @@ function StoryArticleCard({
           </span>
           <span
             className={cn(
-              "rounded-sm px-1.5 py-px text-[10px] font-semibold uppercase",
+              "rounded-sm px-1.5 py-px text-[11px] font-semibold uppercase",
               biasKeyToColor(article.newsProvider.biasRating ?? ""),
             )}
           >
@@ -794,49 +798,76 @@ function SocialMentions({
   );
 }
 
-/** One-line bias summary for narrow screens, where the full chart is too tall. */
-function BiasStrip({ articles }: { articles: StoryArticle[] }) {
+const SIDE_GAP_LABEL = {
+  left: "Levi mediji o tem ne poročajo.",
+  center: "Sredinski mediji o tem ne poročajo.",
+  right: "Desni mediji o tem ne poročajo.",
+} as const;
+
+/**
+ * The story's coverage split, right under the headline: the one thing a
+ * reader comes to Vidik for, so it shouldn't wait below the photo and the
+ * summary. Links down to the per-outlet list.
+ */
+function CoverageSummary({ articles }: { articles: StoryArticle[] }) {
   const { leftPercent, centerPercent, rightPercent, totalCount } =
     getBiasDistribution(articles);
   if (totalCount === 0) return null;
   const segments = [
-    { label: "Leva", percent: leftPercent, color: biasKeyToColor("left") },
-    {
-      label: "Center",
-      percent: centerPercent,
-      color: biasKeyToColor("center"),
-    },
-    { label: "Desna", percent: rightPercent, color: biasKeyToColor("right") },
-  ];
+    { key: "left", label: "Leva", percent: leftPercent },
+    { key: "center", label: "Center", percent: centerPercent },
+    { key: "right", label: "Desna", percent: rightPercent },
+  ] as const;
+  // A missing side only means something once a few outlets have reported.
+  const missing =
+    totalCount >= 3 ? segments.find((s) => s.percent === 0) : undefined;
 
   return (
-    <section
-      aria-label="Distribucija pristranskosti"
-      className="bg-surface-light text-surface-light-text rounded-lg border border-current/10 p-4 shadow-xs lg:hidden"
-    >
-      <div className="mb-2.5 flex items-center justify-between text-sm font-bold tracking-wide uppercase">
-        Pristranskost virov
-        <BiasInfoTooltip />
+    <section aria-label="Pristranskost virov" className="mt-4">
+      <div className="mb-2 flex items-baseline justify-between gap-3 text-sm tabular-nums">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {segments.map((segment) => (
+            <span key={segment.key} className="font-semibold">
+              <span className="text-primary/65 font-medium">
+                {segment.label}
+              </span>{" "}
+              {segment.percent} %
+            </span>
+          ))}
+        </div>
+        <span className="-my-2 shrink-0">
+          <BiasInfoTooltip />
+        </span>
       </div>
-      <div className="flex h-2.5 overflow-hidden rounded-full">
+      <div
+        aria-hidden
+        className="bg-primary/10 flex h-2.5 gap-0.5 overflow-hidden rounded-full"
+      >
         {segments.map(
           (segment) =>
             segment.percent > 0 && (
               <div
-                key={segment.label}
-                className={cn(segment.color, "h-full border-0")}
+                key={segment.key}
+                className={cn("h-full", biasSegmentClass(segment.key))}
                 style={{ width: `${segment.percent}%` }}
               />
             ),
         )}
       </div>
-      <div className="mt-2 flex justify-between text-xs font-semibold">
-        {segments.map((segment) => (
-          <span key={segment.label}>
-            <span className="text-primary/60 font-medium">{segment.label}</span>{" "}
-            {segment.percent}%
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+        {missing ? (
+          <span className="text-primary/75 font-medium">
+            {SIDE_GAP_LABEL[missing.key]}
           </span>
-        ))}
+        ) : (
+          <span />
+        )}
+        <a
+          href="#coverage"
+          className="text-link -my-2 inline-flex min-h-10 items-center font-semibold hover:underline"
+        >
+          Primerjaj vire ↓
+        </a>
       </div>
     </section>
   );
@@ -879,23 +910,30 @@ function ShareButtons({ save }: { save: SaveableStory }) {
       });
   };
 
+  // Desktop browsers without Web Share copy the link instead of throwing.
   const handleShare = () => {
+    if (typeof navigator.share !== "function") return handleCopy();
     navigator
       .share({ title: document.title, url: window.location.href })
       .catch((e) => {
-        console.error("Failed to share: ", e);
+        if ((e as Error)?.name !== "AbortError")
+          console.error("Failed to share: ", e);
       });
   };
 
   const buttonClassName =
-    "text-primary rounded-md border border-current/20 bg-current/10 p-2 transition-colors hover:bg-current/15 focus:ring-2 focus:ring-current/50 focus:ring-offset-1 focus:outline-none active:bg-current/20";
+    "text-primary grid size-10 place-items-center rounded-md border border-current/20 bg-current/10 transition-colors hover:bg-current/15 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:ring-offset-1 focus-visible:outline-none active:bg-current/20 md:size-9";
 
   return (
     <div className="ml-auto flex items-center gap-1.5 normal-case">
       <div className="relative flex flex-col items-center">
         <Tooltip>
-          <TooltipTrigger className={buttonClassName} onClick={handleCopy}>
-            <Copy className="size-3" />
+          <TooltipTrigger
+            className={buttonClassName}
+            onClick={handleCopy}
+            aria-label="Kopiraj povezavo"
+          >
+            <Copy className="size-4" aria-hidden />
           </TooltipTrigger>
           <TooltipContent>Kopiraj povezavo</TooltipContent>
         </Tooltip>
@@ -909,8 +947,12 @@ function ShareButtons({ save }: { save: SaveableStory }) {
         </span>
       </div>
       <Tooltip>
-        <TooltipTrigger onClick={handleShare} className={buttonClassName}>
-          <Share className="size-3" />
+        <TooltipTrigger
+          onClick={handleShare}
+          className={buttonClassName}
+          aria-label="Deli"
+        >
+          <Share className="size-4" aria-hidden />
         </TooltipTrigger>
         <TooltipContent>Deli</TooltipContent>
       </Tooltip>
@@ -922,8 +964,9 @@ function ShareButtons({ save }: { save: SaveableStory }) {
           className={cn(buttonClassName, saved && "text-link")}
         >
           <Bookmark
-            className="size-3"
+            className="size-4"
             fill={saved ? "currentColor" : "none"}
+            aria-hidden
           />
         </TooltipTrigger>
         <TooltipContent>
@@ -1119,7 +1162,8 @@ function CarouselDots({
           aria-label={`Slika ${index + 1}`}
           onClick={() => onSelect(index)}
           className={cn(
-            "h-1.5 rounded-full bg-white transition-all",
+            // The dot stays small; the ::after gives it a finger-sized target.
+            "relative h-1.5 rounded-full bg-white transition-all after:absolute after:-inset-x-1.5 after:-inset-y-3 after:content-['']",
             index === currentIndex ? "w-4" : "w-1.5 opacity-50",
           )}
         />
