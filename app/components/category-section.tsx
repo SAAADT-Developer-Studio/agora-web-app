@@ -71,14 +71,17 @@ export default function CategorySection({
             <Article key={article.id} {...article} section={categoryKey} />
           ))
       ) : (
-        // The side card closes the section: on phones it no longer splits
-        // the section's stories in two, on desktop it fills the last cell.
-        <>
-          {articles.slice(0, 5).map((article) => (
-            <Article key={article.id} {...article} section={categoryKey} />
-          ))}
-          {sideSection}
-        </>
+        // Own grid so the side card sits beside the 2×2 stories on desktop
+        // (sized to them) and after them on phones, instead of splitting the
+        // section or hanging into an empty third row.
+        <div className="col-span-full grid grid-cols-1 gap-3 md:gap-5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-5 lg:col-span-2">
+            {articles.slice(0, 4).map((article) => (
+              <Article key={article.id} {...article} section={categoryKey} />
+            ))}
+          </div>
+          <div className="flex min-w-0 [&>*]:flex-1">{sideSection}</div>
+        </div>
       )}
     </section>
   );
