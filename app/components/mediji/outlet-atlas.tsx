@@ -192,9 +192,9 @@ function ScaleTrack({ className }: { className?: string }) {
 export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
   const sorted = [...outlets].sort(byReach);
   const unrated = sorted.filter((o) => !o.biasRating);
-  const [selectedKey, setSelectedKey] = useState<string | null>(
-    () => sorted.find((o) => o.biasRating)?.key ?? null,
-  );
+  // Nothing open until the reader picks an outlet: a pre-opened card split
+  // the first column on phones.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const selected = outlets.find((o) => o.key === selectedKey) ?? null;
 
   return (
@@ -290,11 +290,13 @@ function OutletTile({
         <span className="line-clamp-2 block text-sm leading-tight font-semibold break-words">
           {outlet.name}
         </span>
-        {outlet.owner && (
-          <span className="text-primary/65 line-clamp-2 block text-xs leading-tight">
-            {outlet.owner}
-          </span>
-        )}
+        {outlet.owner &&
+          outlet.owner.trim().toLowerCase() !==
+            outlet.name.trim().toLowerCase() && (
+            <span className="text-primary/65 line-clamp-2 block text-xs leading-tight">
+              {outlet.owner}
+            </span>
+          )}
       </span>
     </button>
   );

@@ -209,7 +209,6 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             <BiasDistribution
               biasDistribution={getBiasDistribution(articles)}
               providers={providers}
-              minRows={3}
             />
           </div>
         </aside>
@@ -481,8 +480,13 @@ function BulletSources({
   onClick: () => void;
 }) {
   if (articles.length === 0) return null;
-  const shown = articles.slice(0, 4);
-  const hidden = articles.length - shown.length;
+  // One chip per outlet: the same outlet cited twice on a bullet is noise.
+  const byOutlet = articles.filter(
+    (a, i) =>
+      articles.findIndex((b) => b.newsProviderKey === a.newsProviderKey) === i,
+  );
+  const shown = byOutlet.slice(0, 4);
+  const hidden = byOutlet.length - shown.length;
 
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1">
@@ -492,7 +496,8 @@ function BulletSources({
             <a
               href={`#article-${article.id}`}
               onClick={onClick}
-              className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-[11px] font-semibold transition-colors"
+              aria-label={`${article.newsProvider.name}: ${article.title}`}
+              className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 flex min-h-8 items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1 text-xs font-semibold transition-colors"
             >
               <ProviderImage
                 provider={article.newsProvider}
@@ -1083,7 +1088,7 @@ function ShareButtons({ save }: { save: SaveableStory }) {
   };
 
   const buttonClassName =
-    "text-primary grid size-10 place-items-center rounded-md border border-current/20 bg-current/10 transition-colors hover:bg-current/15 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:ring-offset-1 focus-visible:outline-none active:bg-current/20 md:size-9";
+    "text-primary grid size-10 place-items-center rounded-md border border-current/20 bg-current/10 transition-colors hover:bg-current/15 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:ring-offset-1 focus-visible:outline-none active:bg-current/20";
 
   return (
     <div className="ml-auto flex items-center gap-1.5 normal-case">

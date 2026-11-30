@@ -40,6 +40,6 @@ export function biasKeyToColor(biasKey: string, withOpacity = false): string {
  */
 export function biasSegmentClass(side: "left" | "center" | "right"): string {
   if (side === "center")
-    return "bg-[#FEFFFF] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.28)] dark:shadow-none";
+    return "bg-[#FEFFFF] shadow-[inset_0_0_0_1.5px_rgb(0_0_0/0.45)] dark:shadow-none";
   return side === "left" ? "bg-[#FA2D36]" : "bg-[#2D7EFF]";
 }

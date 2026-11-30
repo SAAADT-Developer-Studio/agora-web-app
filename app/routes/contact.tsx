@@ -290,7 +290,7 @@ function FeedbackForm() {
               <label
                 key={k.key}
                 className={cn(
-                  "has-focus-visible:ring-primary/40 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-200 select-none has-focus-visible:ring-2",
+                  "has-focus-visible:ring-primary/40 flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-semibold transition-colors duration-200 select-none has-focus-visible:ring-2",
                   kind === k.key
                     ? "bg-primary text-primary-text"
                     : "text-primary/70 hover:bg-primary/[0.06] hover:text-primary",

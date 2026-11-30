@@ -14,7 +14,7 @@ import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 const biasRatings = [
-  { label: "Leva", color: "bg-[#FA2D36]", textColor: "text-white" },
+  { label: "Leva", color: "bg-[#FA2D36]", textColor: "text-vidikblack" },
   { label: "C. Leva", color: "bg-[#FF6166]", textColor: "text-vidikblack" },
   {
     label: "Center",
@@ -22,7 +22,7 @@ const biasRatings = [
     textColor: "text-vidikblack",
   },
   { label: "C. Desna", color: "bg-[#52A1FF]", textColor: "text-vidikblack" },
-  { label: "Desna", color: "bg-[#2D7EFF]", textColor: "text-white" },
+  { label: "Desna", color: "bg-[#2D7EFF]", textColor: "text-vidikblack" },
 ];
 
 export function BiasInfoTooltip({ iconClassName }: { iconClassName?: string }) {

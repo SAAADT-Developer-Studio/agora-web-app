@@ -17,7 +17,7 @@ import {
 export function meta({ location }: Route.MetaArgs) {
   return getSeoMetas({
     title: "Shranjeno | Vidik",
-    description: "Zgodbe, ki si jih shranil na tej napravi.",
+    description: "Shranjene zgodbe na tej napravi.",
     pathname: location.pathname,
     noindex: true,
   });
@@ -71,7 +71,7 @@ export default function SavedRoute() {
   return (
     <Page className="max-w-2xl">
       <PageHeader title="Shranjeno">
-        Zgodbe, ki si jih shranil. Shranjene so samo na tej napravi.
+        Shranjene zgodbe ostanejo samo na tej napravi.
       </PageHeader>
 
       {!mounted ? (

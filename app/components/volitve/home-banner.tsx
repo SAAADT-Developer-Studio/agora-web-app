@@ -334,7 +334,7 @@ export function ElectionBanner({
           <span className="group-hover:text-link shrink-0 font-bold transition-colors md:text-lg">
             Lokalne volitve 2026
           </span>
-          <span className="text-primary/65 line-clamp-2 text-sm leading-snug lg:truncate">
+          <span className="text-primary/70 truncate text-sm leading-snug">
             {STATUS[phase]}
           </span>
         </Link>

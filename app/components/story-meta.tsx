@@ -161,7 +161,7 @@ export function BiasBar({
       <div
         role="img"
         aria-label={`Pokritost: ${label}`}
-        className="flex h-1.5 gap-0.5 overflow-hidden rounded-full"
+        className="flex h-2 gap-0.5 overflow-hidden rounded-full"
       >
         {distribution.totalCount === 0 ? (
           <div className="h-full w-full bg-current/20" />

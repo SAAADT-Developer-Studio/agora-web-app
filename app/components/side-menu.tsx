@@ -29,7 +29,7 @@ export function Wordmark({
       prefetch="intent"
       onClick={onClick}
       aria-label="Vidik, domača stran"
-      className={cn("flex shrink-0 items-center gap-[5px]", className)}
+      className={cn("flex min-h-11 shrink-0 items-center gap-[5px]", className)}
     >
       <img src={logoNoText} alt="" className="size-6" />
       <span className="font-sarabun text-[23px] leading-none font-medium tracking-wide lowercase">
