@@ -150,7 +150,10 @@ export default function CategoryPage({
         </h1>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-6 lg:grid-cols-3">
-        <HeroArticles articles={data.pages[0].articles.slice(0, sliceEnd)} />
+        <HeroArticles
+          articles={data.pages[0].articles.slice(0, sliceEnd)}
+          section={category}
+        />
         {data.pages[0].articles.slice(sliceEnd).map((article) => (
           <Article key={article.id} {...article} section={category} />
         ))}

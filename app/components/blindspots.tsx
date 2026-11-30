@@ -112,17 +112,17 @@ function BlindspotRow({
         <p className="text-primary group-hover:text-link line-clamp-2 leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
           {story.title}
         </p>
-        <div className="mt-auto flex items-center gap-2.5 text-xs">
+        <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
           <div className="bg-primary/10 h-1.5 w-16 shrink-0 overflow-hidden rounded-full sm:w-20">
             <div
               className={cn("h-full border-0", biasKeyToColor(side))}
               style={{ width: `${percent}%` }}
             />
           </div>
-          <span className="text-primary font-semibold tabular-nums">
+          <span className="text-primary font-semibold whitespace-nowrap tabular-nums">
             {side === "left" ? "Leva" : "Desna"} {percent} %
           </span>
-          <span className="text-primary/50 truncate">
+          <span className="text-primary/65 min-w-0 truncate">
             {articlesLabel(story.numberOfArticles)} ·{" "}
             {sourcesLabel(story.providerKeys.length)}
           </span>

@@ -329,12 +329,12 @@ export function ElectionBanner({
         <Link
           to={PAGE}
           prefetch="intent"
-          className="group flex min-w-0 flex-1 flex-col py-1 md:flex-row md:items-baseline md:gap-3"
+          className="group flex min-w-0 flex-1 flex-col py-1 lg:flex-row lg:items-baseline lg:gap-3"
         >
           <span className="group-hover:text-link shrink-0 font-bold transition-colors md:text-lg">
             Lokalne volitve 2026
           </span>
-          <span className="text-primary/60 line-clamp-2 text-sm leading-snug md:truncate">
+          <span className="text-primary/65 line-clamp-2 text-sm leading-snug lg:truncate">
             {STATUS[phase]}
           </span>
         </Link>
@@ -351,7 +351,7 @@ export function ElectionBanner({
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="hover:bg-primary/[0.06] text-primary/80 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors"
+          className="hover:bg-primary/[0.06] text-primary/80 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-colors"
         >
           <span className="hidden sm:inline">
             {open ? "Skrij dvoboje" : "Dvoboji"}

@@ -76,6 +76,7 @@ export function Article({
         />
         <BiasBar
           distribution={biasDistribution}
+          labels="row"
           className="mt-auto sm:mt-0.5"
         />
       </div>

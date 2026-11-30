@@ -103,7 +103,9 @@ export function BiasBar({
   className,
 }: {
   distribution: BiasDistribution;
-  labels?: boolean;
+  /** `true`: each percent over its segment (wide tiles). `"row"`: all three
+   * sides on one line, readable however small a segment is. */
+  labels?: boolean | "row";
   className?: string;
 }) {
   const percents = {
@@ -120,7 +122,20 @@ export function BiasBar({
   return (
     <div className={cn("w-full", className)}>
       {/* Labels share the bar's widths and gap so each sits over its segment. */}
-      {labels && distribution.totalCount > 0 && (
+      {labels === "row" && distribution.totalCount > 0 && (
+        <div
+          aria-hidden
+          className="mb-1 flex justify-between gap-2 text-xs font-semibold whitespace-nowrap tabular-nums"
+        >
+          {sides.map((side) => (
+            <span key={side.key}>
+              <span className="opacity-70">{side.label}</span>{" "}
+              {percents[side.key]} %
+            </span>
+          ))}
+        </div>
+      )}
+      {labels === true && distribution.totalCount > 0 && (
         <div
           aria-hidden
           className="mb-1.5 flex gap-0.5 text-xs font-semibold tabular-nums"

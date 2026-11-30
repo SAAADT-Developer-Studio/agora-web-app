@@ -199,7 +199,7 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
 
   return (
     <section id="mediji" aria-label="Mediji po oceni">
-      <div className="grid gap-x-5 gap-y-10 md:grid-cols-5">
+      <div className="grid gap-x-5 gap-y-10 lg:grid-cols-5">
         {SCALE.map((s) => {
           const members = sorted.filter((o) => o.biasRating === s.key);
           return (
@@ -213,10 +213,10 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
                   {members.length}
                 </span>
               </div>
-              <p className="text-primary/60 mb-4 text-[13px] leading-snug md:min-h-[5.2rem]">
+              <p className="text-primary/60 mb-4 text-[13px] leading-snug lg:min-h-[5.2rem]">
                 {s.description}
               </p>
-              <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-1">
+              <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
                 {members.map((o, i) => {
                   const picked = members.findIndex(
                     (m) => m.key === selectedKey,
@@ -235,7 +235,7 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
                         </div>
                       )}
                       {selected && i === rowEnd(picked, 3, members.length) && (
-                        <div className="col-span-full hidden sm:block md:hidden">
+                        <div className="col-span-full hidden sm:block lg:hidden">
                           <OutletDetail outlet={selected} />
                         </div>
                       )}
@@ -249,7 +249,7 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
       </div>
 
       {selected?.biasRating && (
-        <div className="mt-8 hidden md:block">
+        <div className="mt-8 hidden lg:block">
           <OutletDetail outlet={selected} />
         </div>
       )}
@@ -287,11 +287,11 @@ function OutletTile({
     >
       <OutletLogo outlet={outlet} className="size-9" />
       <span className="min-w-0">
-        <span className="block truncate text-sm leading-tight font-semibold">
+        <span className="line-clamp-2 block text-sm leading-tight font-semibold break-words">
           {outlet.name}
         </span>
         {outlet.owner && (
-          <span className="text-primary/55 block truncate text-xs leading-tight">
+          <span className="text-primary/65 block truncate text-xs leading-tight">
             {outlet.owner}
           </span>
         )}
@@ -307,7 +307,7 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
   const readers = readerPosition(outlet.votes);
 
   return (
-    <div className="bg-surface-light shadow-vidik text-primary grid gap-6 rounded-2xl p-5 md:grid-cols-[16rem_1fr_auto] md:items-center md:gap-10 md:p-7">
+    <div className="bg-surface-light shadow-vidik text-primary grid gap-6 rounded-2xl p-5 md:p-7 lg:grid-cols-[16rem_1fr_auto] lg:items-center lg:gap-10">
       <div className="flex items-center gap-4">
         <OutletLogo outlet={outlet} className="size-14 rounded-xl" />
         <div className="min-w-0">
@@ -379,7 +379,7 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
 
       <Link
         to={outletHref(outlet.key)}
-        className="bg-primary text-primary-text inline-flex items-center justify-center gap-1.5 self-start rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-opacity duration-200 hover:opacity-85 md:self-center"
+        className="bg-primary text-primary-text inline-flex items-center justify-center gap-1.5 self-start rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-opacity duration-200 hover:opacity-85 lg:self-center"
       >
         Profil in glasovanje
         <ArrowUpRight className="size-4" />

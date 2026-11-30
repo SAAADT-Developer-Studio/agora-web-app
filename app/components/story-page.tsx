@@ -541,7 +541,7 @@ function CoverageTimeline({
         <div
           role="group"
           aria-label="Filtriraj po pristranskosti"
-          className="bg-primary/[0.06] grid w-full grid-cols-4 rounded-lg p-1 sm:flex sm:w-auto"
+          className="bg-primary/[0.06] flex w-full gap-1 overflow-x-auto rounded-lg p-1 [scrollbar-width:none] sm:w-auto [&::-webkit-scrollbar]:hidden"
         >
           {biasSides.map(({ key, label, dot }) => {
             const count = counts.get(key) ?? 0;
@@ -554,7 +554,7 @@ function CoverageTimeline({
                 disabled={count === 0}
                 onClick={() => onSideChange(key)}
                 className={cn(
-                  "flex min-h-10 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 md:min-h-8 md:px-3 md:text-xs",
+                  "flex min-h-10 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60 md:min-h-8 md:px-3 md:text-xs",
                   active
                     ? "bg-surface-light text-primary shadow-xs"
                     : "text-primary/60 hover:text-primary",
@@ -562,7 +562,10 @@ function CoverageTimeline({
               >
                 {dot && (
                   <span
-                    className={cn("size-2 rounded-full", biasKeyToColor(dot))}
+                    className={cn(
+                      "size-2 shrink-0 rounded-full",
+                      biasKeyToColor(dot),
+                    )}
                   />
                 )}
                 {label}
@@ -637,14 +640,17 @@ function StoryArticleCard({
           <span className="text-primary font-bold">
             {article.newsProvider.name}
           </span>
-          <span
-            className={cn(
-              "rounded-sm px-1.5 py-px text-[11px] font-semibold uppercase",
-              biasKeyToColor(article.newsProvider.biasRating ?? ""),
-            )}
-          >
-            {biasKeyToLabel(article.newsProvider.biasRating ?? "")}
-          </span>
+          {/* Unrated outlets get no chip: "neznano" read as a broken tag. */}
+          {article.newsProvider.biasRating && (
+            <span
+              className={cn(
+                "rounded-sm px-1.5 py-px text-[11px] font-semibold uppercase",
+                biasKeyToColor(article.newsProvider.biasRating),
+              )}
+            >
+              {biasKeyToLabel(article.newsProvider.biasRating)}
+            </span>
+          )}
           <time
             dateTime={article.publishedAt}
             className="text-primary/50 tabular-nums"

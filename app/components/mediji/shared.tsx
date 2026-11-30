@@ -21,7 +21,7 @@ export const BIAS_ORDER = Object.values(BiasRatingKey) as BiasRating[];
 export const BIAS_FILL: Record<BiasRating, string> = {
   left: "bg-[#FA2D36]",
   "center-left": "bg-[#FF6166]",
-  center: "bg-[#FEFFFF] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.18)]",
+  center: "bg-[#FEFFFF] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.3)]",
   "center-right": "bg-[#52A1FF]",
   right: "bg-[#2D7EFF]",
 };

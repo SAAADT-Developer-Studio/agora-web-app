@@ -8,7 +8,10 @@ import { BiasBar, StoryMetaLine } from "./story-meta";
  * Lead story tile. One stable photo: cycling member photos blended unrelated
  * outlets' images into the lead and added motion that didn't help reading.
  */
-export default function ArticleBig(article: ArticleType) {
+export default function ArticleBig({
+  section,
+  ...article
+}: ArticleType & { section?: string }) {
   const { image, title, tags, biasDistribution, providerKeys, to } = article;
   if (!to) return null;
 
@@ -35,9 +38,11 @@ export default function ArticleBig(article: ArticleType) {
       />
 
       <div className="relative flex gap-1.5 p-4 md:p-6">
-        {tags.slice(0, 2).map((tag) => (
-          <CategoryChip key={tag} tag={tag} />
-        ))}
+        {(section ? [section, ...tags.filter((tag) => tag !== section)] : tags)
+          .slice(0, 2)
+          .map((tag) => (
+            <CategoryChip key={tag} tag={tag} />
+          ))}
       </div>
 
       <div className="relative flex flex-col gap-3 p-4 md:gap-4 md:p-6">
@@ -51,7 +56,7 @@ export default function ArticleBig(article: ArticleType) {
           className="text-sm text-white/80"
           stackClassName="size-6 border-black/40"
         />
-        <BiasBar distribution={biasDistribution} labels />
+        <BiasBar distribution={biasDistribution} labels="row" />
       </div>
     </Link>
   );
