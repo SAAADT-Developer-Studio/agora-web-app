@@ -326,7 +326,7 @@ function FeedbackForm() {
           aria-errormessage={
             fieldError === "message" && error ? ids.error : undefined
           }
-          className="text-primary placeholder:text-primary/35 block min-h-52 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-lg leading-relaxed outline-none md:px-6"
+          className="text-primary placeholder:text-primary/60 block min-h-52 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-lg leading-relaxed outline-none md:px-6"
         />
 
         <div className="border-primary/[0.08] border-t px-4 py-3 md:px-6">
@@ -355,7 +355,7 @@ function FeedbackForm() {
               aria-errormessage={
                 fieldError === "email" && error ? ids.error : undefined
               }
-              className="text-primary placeholder:text-primary/40 dark:aria-invalid:decoration-leftred h-11 w-full min-w-0 shrink-0 bg-transparent text-[15px] outline-none aria-invalid:underline aria-invalid:decoration-red-700 aria-invalid:decoration-wavy aria-invalid:underline-offset-4 sm:w-auto sm:flex-1"
+              className="text-primary placeholder:text-primary/60 dark:aria-invalid:decoration-leftred focus-visible:border-primary/40 h-11 w-full min-w-0 shrink-0 border-b border-transparent bg-transparent text-[15px] outline-none aria-invalid:underline aria-invalid:decoration-red-700 aria-invalid:decoration-wavy aria-invalid:underline-offset-4 sm:w-auto sm:flex-1"
             />
             <div className="flex items-center justify-between gap-4 sm:justify-end">
               {length > MESSAGE_MAX - 500 && (

@@ -77,7 +77,10 @@ export default function SavedRoute() {
       {!mounted ? (
         <div className="space-y-3" aria-hidden>
           {[0, 1, 2].map((i) => (
-            <div key={i} className="bg-primary/5 h-20 animate-pulse rounded-xl" />
+            <div
+              key={i}
+              className="bg-primary/5 h-20 animate-pulse rounded-xl"
+            />
           ))}
         </div>
       ) : ids.length === 0 ? (
@@ -93,7 +96,7 @@ export default function SavedRoute() {
           </p>
           <Link
             to="/utrinki"
-            className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0084e5] px-5 font-bold text-white transition-colors hover:bg-[#1a92ec]"
+            className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0070c4] px-5 font-bold text-white transition-colors hover:bg-[#005fa8]"
           >
             Odpri Utrinke
           </Link>

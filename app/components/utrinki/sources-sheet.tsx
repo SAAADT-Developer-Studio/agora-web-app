@@ -259,7 +259,7 @@ export function SourcesSheet({
                 <Link
                   to={story.storyPath}
                   onClick={onOpenStory}
-                  className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#0084e5] text-[15px] font-semibold"
+                  className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#0070c4] text-[15px] font-semibold"
                 >
                   Preberi celoten sklop
                 </Link>

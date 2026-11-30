@@ -259,7 +259,7 @@ export function StoryCard({
           <Link
             to={story.storyPath}
             onClick={onOpenStory}
-            className="@container inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0084e5] px-2.5 py-1 text-center text-sm font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,132,229,0.7)] transition-colors hover:bg-[#1a92ec] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+            className="@container inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0070c4] px-2.5 py-1 text-center text-sm font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,112,196,0.7)] transition-colors hover:bg-[#005fa8] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
           >
             <span className="leading-tight text-balance @[9rem]:text-base">
               Poglej vse vidike

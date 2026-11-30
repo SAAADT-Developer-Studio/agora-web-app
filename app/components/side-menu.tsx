@@ -185,16 +185,62 @@ export function SideMenu({
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const wasOpen = useRef(false);
+
+  // Modal focus: move in on open (next frame, once `inert` and `invisible`
+  // are gone), keep Tab inside the drawer, and hand focus back to the menu
+  // button on close.
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      const frame = requestAnimationFrame(() => closeRef.current?.focus());
+      return () => cancelAnimationFrame(frame);
+    }
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      document
+        .querySelector<HTMLElement>('[aria-controls="site-menu"]')
+        ?.focus();
+    }
+    return undefined;
+  }, [open]);
 
   useEffect(() => {
-    if (open) closeRef.current?.focus();
+    if (!open) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const aside = asideRef.current;
+      if (e.key !== "Tab" || !aside) return;
+      const focusable = aside.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (!aside.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
   return (
     <>
       <aside
+        ref={asideRef}
         id="site-menu"
         aria-label="Meni"
+        aria-modal={open || undefined}
+        role="dialog"
         inert={!open}
         className={cn(
           "bg-surface text-surface-text border-primary/10 fixed top-0 left-0 z-40 flex h-full w-[320px] max-w-[88vw] flex-col border-r shadow-[8px_0_32px_rgba(0,0,0,0.18)]",
@@ -209,7 +255,7 @@ export function SideMenu({
             type="button"
             aria-label="Zapri meni"
             onClick={onClose}
-            className="hover:bg-primary/10 focus-visible:ring-primary/40 grid size-9 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+            className="hover:bg-primary/10 focus-visible:ring-primary/40 grid size-10 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
           >
             <X className="size-5" aria-hidden />
           </button>
