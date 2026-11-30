@@ -1,5 +1,4 @@
 import type { InferSelectModel } from "drizzle-orm";
-import Autoplay from "embla-carousel-autoplay";
 import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
@@ -226,7 +225,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         <RelatedStories stories={data.related} category={primaryCategory} />
       )}
 
-      <p className="text-primary/50 mx-auto mt-16 max-w-xl text-center text-xs leading-relaxed text-pretty">
+      <p className="text-primary/65 mx-auto mt-16 max-w-xl text-center text-xs leading-relaxed text-pretty">
         Vidik je to zgodbo samodejno sestavil iz {articles.length}{" "}
         {resolvePlural({
           count: articles.length,
@@ -288,7 +287,7 @@ function RelatedStories({
                 <span className="text-primary group-hover:text-link line-clamp-3 block text-[0.95rem] leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
                   {related.title}
                 </span>
-                <span className="text-primary/50 mt-1 block text-xs">
+                <span className="text-primary/65 mt-1 block text-xs">
                   {related.providerCount} {sourcesNoun(related.providerCount)}
                   {related.lastPublishedAt && (
                     <>
@@ -448,7 +447,7 @@ function KeyPoints({
         ))}
       </ul>
 
-      <p className="text-primary/50 mt-4 flex items-start gap-1.5 text-[11px] leading-snug">
+      <p className="text-primary/65 mt-4 flex items-start gap-1.5 text-[11px] leading-snug">
         <Sparkles className="mt-px size-3 shrink-0" />
         Samodejni povzetek poročanja. Lahko se posodobi, ko pridejo novi članki.
       </p>
@@ -490,7 +489,7 @@ function BulletSources({
         </Tooltip>
       ))}
       {hidden > 0 && (
-        <span className="text-primary/50 text-[11px] font-semibold">
+        <span className="text-primary/65 text-[11px] font-semibold">
           +{hidden}
         </span>
       )}
@@ -541,7 +540,7 @@ function CoverageTimeline({
         <div
           role="group"
           aria-label="Filtriraj po pristranskosti"
-          className="bg-primary/[0.06] flex w-full gap-1 overflow-x-auto rounded-lg p-1 [scrollbar-width:none] sm:w-auto [&::-webkit-scrollbar]:hidden"
+          className="bg-primary/[0.06] grid w-full grid-cols-4 gap-1 rounded-lg p-1 sm:flex sm:w-auto"
         >
           {biasSides.map(({ key, label, dot }) => {
             const count = counts.get(key) ?? 0;
@@ -554,7 +553,7 @@ function CoverageTimeline({
                 disabled={count === 0}
                 onClick={() => onSideChange(key)}
                 className={cn(
-                  "flex min-h-10 flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60 md:min-h-8 md:px-3 md:text-xs",
+                  "flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-x-1.5 rounded-md px-1 py-1 text-sm leading-tight font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10 sm:flex-nowrap sm:px-3 md:min-h-8 md:text-xs",
                   active
                     ? "bg-surface-light text-primary shadow-xs"
                     : "text-primary/60 hover:text-primary",
@@ -569,7 +568,9 @@ function CoverageTimeline({
                   />
                 )}
                 {label}
-                <span className="text-primary/60 tabular-nums">{count}</span>
+                <span className="text-primary/65 basis-full text-center text-xs tabular-nums sm:basis-auto sm:text-sm">
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -579,7 +580,7 @@ function CoverageTimeline({
       <div className="space-y-8">
         {groupByDay(visible).map((group) => (
           <div key={`${group.dayKey}-${group.items[0].id}`}>
-            <h3 className="text-primary/50 mb-3 text-xs font-bold tracking-wider uppercase">
+            <h3 className="text-primary/65 mb-3 text-xs font-bold tracking-wider uppercase">
               {formatSlovenianWeekdayDate(group.date)}
             </h3>
             <ol className="border-primary/10 space-y-3 sm:ml-1.5 sm:border-l sm:pl-5 md:pl-6">
@@ -653,14 +654,14 @@ function StoryArticleCard({
           )}
           <time
             dateTime={article.publishedAt}
-            className="text-primary/50 tabular-nums"
+            className="text-primary/65 tabular-nums"
           >
             {formatSlovenianTime(publishedAt)}
           </time>
           {article.isPaywalled && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="text-primary/50">
+                <span className="text-primary/65">
                   <DollarSign className="size-3.5" />
                 </span>
               </TooltipTrigger>
@@ -687,7 +688,7 @@ function StoryArticleCard({
         )}
 
         {article.author && (
-          <p className="text-primary/45 mt-2 truncate text-xs">
+          <p className="text-primary/65 mt-2 truncate text-xs">
             {article.author}
           </p>
         )}
@@ -726,7 +727,7 @@ function SocialMentions({
         >
           Na družbenih omrežjih
         </h2>
-        <span className="text-primary/50 text-sm tabular-nums">
+        <span className="text-primary/65 text-sm tabular-nums">
           {mentions.length}{" "}
           {resolvePlural({
             count: mentions.length,
@@ -764,7 +765,7 @@ function SocialMentions({
                   <p className="text-primary group-hover:text-link line-clamp-2 text-sm leading-snug font-semibold transition-colors">
                     {mention.title ?? article?.title ?? mention.url}
                   </p>
-                  <p className="text-primary/50 mt-1 truncate text-xs">
+                  <p className="text-primary/65 mt-1 truncate text-xs">
                     {[
                       mention.community && `r/${mention.community}`,
                       mention.postedAt &&
@@ -816,20 +817,48 @@ const SIDE_GAP_LABEL = {
  * summary. Links down to the per-outlet list.
  */
 function CoverageSummary({ articles }: { articles: StoryArticle[] }) {
-  const { leftPercent, centerPercent, rightPercent, totalCount } =
-    getBiasDistribution(articles);
-  if (totalCount === 0) return null;
+  const dist = getBiasDistribution(articles);
+  if (dist.totalCount === 0) return null;
   const segments = [
-    { key: "left", label: "Leva", percent: leftPercent },
-    { key: "center", label: "Center", percent: centerPercent },
-    { key: "right", label: "Desna", percent: rightPercent },
+    {
+      key: "left",
+      label: "Leva",
+      percent: dist.leftPercent,
+      count: dist.leftCount,
+    },
+    {
+      key: "center",
+      label: "Center",
+      percent: dist.centerPercent,
+      count: dist.centerCount,
+    },
+    {
+      key: "right",
+      label: "Desna",
+      percent: dist.rightPercent,
+      count: dist.rightCount,
+    },
   ] as const;
-  // A missing side only means something once a few outlets have reported.
+  // A missing side only means something once several rated outlets (not
+  // just several articles from one outlet) have reported. Judged on raw
+  // counts, not rounded percentages.
+  const ratedOutlets = new Set(
+    articles
+      .filter((a) => a.newsProvider.biasRating !== null)
+      .map((a) => a.newsProvider.key),
+  ).size;
   const missing =
-    totalCount >= 3 ? segments.find((s) => s.percent === 0) : undefined;
+    ratedOutlets >= 3 ? segments.find((s) => s.count === 0) : undefined;
 
   return (
-    <section aria-label="Pristranskost virov" className="mt-4">
+    <section aria-labelledby="coverage-split" className="mt-4">
+      {/* Percentages count articles, not outlets: say so next to the counts. */}
+      <h2
+        id="coverage-split"
+        className="text-primary/65 mb-1 text-xs font-semibold tracking-wider uppercase"
+      >
+        Delež člankov po usmeritvi medija
+      </h2>
       <div className="mb-2 flex items-baseline justify-between gap-3 text-sm tabular-nums">
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           {segments.map((segment) => (
@@ -995,11 +1024,9 @@ function HeroImageCarousel({
   title: string;
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true }, [
-    // Hold the current image while a mouse rests on the carousel, so it
-    // doesn't flip away right before the reader clicks an arrow.
-    Autoplay({ delay: 4500, stopOnInteraction: false, stopOnMouseEnter: true }),
-  ]);
+  // No autoplay: a rotating caption swapped out the link a reader was about
+  // to tap (or had focused). Readers swipe, or use the arrows and dots.
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
 
   useEffect(() => {
     if (!emblaApi) return;
@@ -1041,13 +1068,11 @@ function HeroImageCarousel({
   const current = carouselItems[currentIndex % carouselItems.length];
   const selectSlide = (index: number) => {
     emblaApi?.scrollTo(index);
-    emblaApi?.plugins().autoplay?.reset();
   };
 
   const step = (direction: -1 | 1) => {
     if (direction < 0) emblaApi?.scrollPrev();
     else emblaApi?.scrollNext();
-    emblaApi?.plugins().autoplay?.reset();
   };
 
   return (

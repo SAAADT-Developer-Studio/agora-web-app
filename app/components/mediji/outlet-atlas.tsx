@@ -279,13 +279,13 @@ function OutletTile({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "text-primary flex min-w-0 items-center gap-2.5 rounded-xl p-2 text-left transition-[background-color,box-shadow] duration-200",
+        "text-primary flex min-w-0 items-center gap-2 rounded-xl p-1.5 text-left transition-[background-color,box-shadow] duration-200 min-[400px]:gap-2.5 min-[400px]:p-2",
         selected
           ? "bg-surface-light shadow-[0_0_0_2px_var(--color-primary)]"
           : "hover:bg-primary/5",
       )}
     >
-      <OutletLogo outlet={outlet} className="size-9" />
+      <OutletLogo outlet={outlet} className="size-7 min-[400px]:size-9" />
       <span className="min-w-0">
         <span className="line-clamp-2 block text-sm leading-tight font-semibold break-words">
           {outlet.name}

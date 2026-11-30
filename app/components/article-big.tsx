@@ -21,7 +21,7 @@ export default function ArticleBig({
       prefetch="intent"
       className={cn(
         tileClassName,
-        "h-[320px] sm:col-span-2 sm:row-span-2 sm:h-[420px] md:h-[500px]",
+        "h-[280px] sm:col-span-2 sm:row-span-2 sm:h-[420px] md:h-[500px]",
       )}
     >
       <img
