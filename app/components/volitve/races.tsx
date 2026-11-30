@@ -1,4 +1,5 @@
 import { cn } from "~/lib/utils";
+import { raceResult } from "~/lib/elections/lokalne2026";
 import type {
   ElectionCoverage,
   RaceCoverage,
@@ -12,13 +13,13 @@ import {
   surnames,
 } from "./race";
 import {
+  CandidateNote,
   HeadlineRow,
   SideBar,
   SideLegend,
   StoryRow,
   clankov,
   num,
-  pct,
 } from "./shared";
 
 function MirrorBars({ race, max }: { race: RaceCoverage; max: number }) {
@@ -61,11 +62,12 @@ function RaceDuel({ race, max }: { race: RaceCoverage; max: number }) {
         {[A, B].map((c, i) => (
           <div key={c.name} className={cn(i === 0 && "text-right")}>
             <div className="text-lg leading-tight font-bold">{c.name}</div>
-            <div className="text-primary/55 mt-0.5 text-sm">
-              {c.firstRound !== null
-                ? `${pct(c.firstRound)} v prvem krogu`
-                : " "}
-            </div>
+            <CandidateNote
+              result={raceResult(race.slug)}
+              index={i}
+              firstRound={c.firstRound}
+              className="text-primary/55 mt-0.5 block text-sm tabular-nums"
+            />
           </div>
         ))}
       </div>

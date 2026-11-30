@@ -1,5 +1,5 @@
 import { href, Link } from "react-router";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { SIDE_FILL } from "~/components/mediji/shared";
 import { ProviderImage } from "~/components/provider-image";
@@ -14,6 +14,7 @@ import {
   OFFICIAL_RESULT_BY,
   RESULTS_URL,
   type ElectionPhase,
+  type RunoffResult,
 } from "~/lib/elections/lokalne2026";
 import type { BiasSide } from "~/utils/biasSide";
 
@@ -41,6 +42,64 @@ export function num(n: number) {
 
 export function pct(share: number) {
   return `${Math.round(share * 100)} %`;
+}
+
+/** One decimal, for close runoff results: "51,4 %". */
+export function pctFine(share: number) {
+  return `${(share * 100).toLocaleString("sl-SI", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+}
+
+/**
+ * The line under a candidate's name: the runoff share once it is known (with
+ * a check for the winner), otherwise the first-round share.
+ */
+export function CandidateNote({
+  result,
+  index,
+  firstRound,
+  short = false,
+  className,
+}: {
+  result: RunoffResult | null;
+  index: number;
+  firstRound: number | null;
+  /** "2. krog" instead of "drugem krogu", for tight spots. */
+  short?: boolean;
+  className?: string;
+}) {
+  const round1 =
+    firstRound !== null
+      ? `${pct(firstRound)} v ${short ? "1. krogu" : "prvem krogu"}`
+      : null;
+  if (!result) {
+    return <span className={className}>{round1 ?? "\u00a0"}</span>;
+  }
+  const won = result.winner === index;
+  const share = result.shares?.[index];
+  const round2 =
+    share !== undefined
+      ? `${pctFine(share)} v ${short ? "2. krogu" : "drugem krogu"}`
+      : won
+        ? `Več glasov v ${short ? "2. krogu" : "drugem krogu"}`
+        : null;
+  return (
+    <span className={className}>
+      {round2 && (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1",
+            won ? "text-primary font-semibold" : "text-primary/55",
+          )}
+        >
+          {won && <Check className="text-vidikgreen size-4 shrink-0" />}
+          {round2}
+        </span>
+      )}
+      {round1 && (
+        <span className="text-primary/45 block text-xs">{round1}</span>
+      )}
+    </span>
+  );
 }
 
 /** 1 članek, 2 članka, 3–4 članki, 5+ člankov */
@@ -99,7 +158,7 @@ export function formatDayGenitive(iso: string) {
     day: "numeric",
     month: "numeric",
   }).formatToParts(new Date(iso));
-  const day = parts.find((p) => p.type === "day")?.value;
+  const day = Number(parts.find((p) => p.type === "day")?.value);
   const month = Number(parts.find((p) => p.type === "month")?.value);
   return `${day}. ${MONTH_GENITIVE[month - 1]}`;
 }
@@ -329,7 +388,7 @@ export function phaseLine(phase: ElectionPhase) {
     case "voting":
       return "Danes poteka drugi krog. Volišča so odprta do 19. ure.";
     case "counting":
-      return `Volišča so zaprta. Občinske komisije štejejo še glasove po pošti, uradni izid bo znan do ${formatDayGenitive(`${OFFICIAL_RESULT_BY}T12:00:00+01:00`)}.`;
+      return `Znani so neuradni izidi. Občinske komisije preštejejo še glasove po pošti, uradni izid bo znan do ${formatDayGenitive(`${OFFICIAL_RESULT_BY}T12:00:00+01:00`)}.`;
     case "official":
       return "Drugi krog je končan in izidi so uradni.";
   }

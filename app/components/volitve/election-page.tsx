@@ -85,8 +85,10 @@ export function ElectionPage({
           Lokalne volitve 2026: drugi krog
         </h1>
         <p className="text-primary/75 mt-4 max-w-2xl text-lg leading-snug">
-          {phaseLine(phase)} Kje volite, kdo se pomeri v mestnih občinah in kako
-          o kandidatih pišejo levi, sredinski in desni mediji.
+          {phaseLine(phase)}{" "}
+          {phase === "counting" || phase === "official"
+            ? "Kdo je zmagal v mestnih občinah in kako so o kandidatih pisali levi, sredinski in desni mediji."
+            : "Kje volite, kdo se pomeri v mestnih občinah in kako o kandidatih pišejo levi, sredinski in desni mediji."}
         </p>
         {phase !== "before" && <ResultsLink className="mt-3" />}
       </header>

@@ -52,7 +52,7 @@ export function meta({ location }: Route.MetaArgs): Route.MetaDescriptors {
   return getSeoMetas({
     title: "Lokalne volitve 2026: drugi krog | Vidik",
     description:
-      "Drugi krog županskih volitev 29. novembra: v katerih občinah volite, kdo se pomeri v mestnih občinah in kako o kandidatih poročajo levi, sredinski in desni mediji.",
+      "Drugi krog županskih volitev 29. novembra: kdo je zmagal v mestnih občinah in kako so o kandidatih poročali levi, sredinski in desni mediji.",
     pathname: location.pathname,
     keywords:
       "lokalne volitve 2026, drugi krog, županske volitve, Ljubljana, Maribor, Koper, Kranj, Nova Gorica, Ptuj, vidik",
