@@ -22,7 +22,7 @@ export default function Footer() {
             <div className="flex flex-col gap-1.5 md:flex-row md:items-center md:gap-4">
               <Wordmark />
               <span className="bg-primary/15 hidden h-5 w-px md:block" />
-              <p className="text-surface-text/55 text-[14px]">
+              <p className="text-surface-text/70 text-[14px] whitespace-nowrap">
                 Ista novica. Vsi vidiki.
               </p>
             </div>

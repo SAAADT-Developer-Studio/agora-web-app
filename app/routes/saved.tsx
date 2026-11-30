@@ -91,7 +91,7 @@ export default function SavedRoute() {
           <p className="text-primary mt-4 text-lg font-semibold">
             Še nič shranjenega
           </p>
-          <p className="text-primary/60 mt-1 max-w-sm text-[15px] leading-snug">
+          <p className="text-primary/70 mt-1 max-w-sm text-[15px] leading-snug">
             Tapni zaznamek na zgodbi ali v Utrinkih in zgodba bo počakala tukaj.
           </p>
           <Link
@@ -122,7 +122,7 @@ export default function SavedRoute() {
               <section key={group} aria-labelledby={`saved-${group}`}>
                 <h2
                   id={`saved-${group}`}
-                  className="text-surface-text/50 text-[12px] font-bold tracking-[0.08em] uppercase"
+                  className="text-surface-text/70 text-[12px] font-bold tracking-[0.08em] uppercase"
                 >
                   {group}
                 </h2>

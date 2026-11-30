@@ -223,7 +223,7 @@ function LoadMore({
   if (!hasNextPage) {
     if (loadedPages < 2) return null;
     return (
-      <p className="text-primary/50 mt-10 flex items-center gap-4 text-sm font-medium">
+      <p className="text-primary/70 mt-10 flex items-center gap-4 text-sm font-medium">
         <span className="bg-primary/10 h-px flex-1" />
         To so vse zgodbe
         <span className="bg-primary/10 h-px flex-1" />

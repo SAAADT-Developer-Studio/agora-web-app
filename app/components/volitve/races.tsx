@@ -44,7 +44,7 @@ function MirrorBars({ race, max }: { race: RaceCoverage; max: number }) {
             )}
           >
             {num(c.headlines)}{" "}
-            <span className="text-primary/55 font-normal">
+            <span className="text-primary/70 font-normal">
               {clankov(c.headlines)}
             </span>
           </div>
@@ -66,7 +66,7 @@ function RaceDuel({ race, max }: { race: RaceCoverage; max: number }) {
               result={raceResult(race.slug)}
               index={i}
               firstRound={c.firstRound}
-              className="text-primary/55 mt-0.5 block text-sm tabular-nums"
+              className="text-primary/70 mt-0.5 block text-sm tabular-nums"
             />
           </div>
         ))}
@@ -82,7 +82,7 @@ function RaceDuel({ race, max }: { race: RaceCoverage; max: number }) {
         <h4 className="text-lg font-bold tracking-tight">
           Kateri mediji pišejo o komu
         </h4>
-        <p className="text-primary/60 mt-1 mb-4 max-w-xl text-sm leading-snug">
+        <p className="text-primary/70 mt-1 mb-4 max-w-xl text-sm leading-snug">
           Vsak logotip je en medij. Bližje kot je kandidatu, večji delež
           njegovih člankov o tem dvoboju omenja tega kandidata. Barva obroča
           pove usmeritev medija.
@@ -98,12 +98,12 @@ function RaceReading({ race }: { race: RaceCoverage }) {
     <div className="mt-12 grid gap-10 md:grid-cols-2 md:gap-12">
       <section>
         <h4 className="text-lg font-bold tracking-tight">Zgodbe o dvoboju</h4>
-        <p className="text-primary/60 mt-1 text-sm leading-snug">
+        <p className="text-primary/70 mt-1 text-sm leading-snug">
           Kdo je o njih poročal in kako se poročanje deli med levimi,
           sredinskimi in desnimi mediji.
         </p>
         {race.stories.length === 0 ? (
-          <p className="text-primary/55 mt-4 text-sm">
+          <p className="text-primary/70 mt-4 text-sm">
             O tem dvoboju še ni zgodb, ki bi jih pokrilo več medijev.
           </p>
         ) : (
@@ -116,7 +116,7 @@ function RaceReading({ race }: { race: RaceCoverage }) {
       </section>
       <section>
         <h4 className="text-lg font-bold tracking-tight">Zadnji naslovi</h4>
-        <p className="text-primary/60 mt-1 text-sm leading-snug">
+        <p className="text-primary/70 mt-1 text-sm leading-snug">
           Najnovejši članki, ki kandidata omenijo v naslovu.
         </p>
         <div className="divide-primary/8 mt-2 divide-y">
@@ -160,7 +160,7 @@ export function Races({
       {skew && (
         <p className="mt-6 max-w-3xl text-xl leading-snug tracking-tight text-balance md:text-2xl">
           <SkewSentence skew={skew} />{" "}
-          <span className="text-primary/55">
+          <span className="text-primary/70">
             Največje neravnovesje med vsemi dvoboji.
           </span>
         </p>

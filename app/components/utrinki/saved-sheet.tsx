@@ -63,7 +63,7 @@ export function SavedSheet({
               <p className="mt-3 text-[16px] font-semibold">
                 Še nič shranjenega
               </p>
-              <p className="text-surface-text/60 mt-1 max-w-[260px] text-[14px] leading-5">
+              <p className="text-surface-text/70 mt-1 max-w-[260px] text-[14px] leading-5">
                 Tapni zaznamek na zgodbi, ki jo želiš prebrati kasneje.
               </p>
             </div>

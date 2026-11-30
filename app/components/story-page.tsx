@@ -38,6 +38,7 @@ import {
 } from "~/lib/date";
 import { cn } from "~/lib/utils";
 import { biasKeyToColor, biasSegmentClass } from "~/utils/biasKeyToColor";
+import { BiasBar } from "~/components/story-meta";
 import { biasKeyToLabel } from "~/utils/biasKeyToLabel";
 import { getBiasDistribution } from "~/utils/getBiasDistribution";
 import { getCarouselArticleIds } from "~/utils/getCarouselArticleIds";
@@ -136,7 +137,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
 
   return (
     <article className="mx-auto max-w-6xl py-1 md:py-6">
-      <div className="text-primary/60 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
+      <div className="text-primary/70 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
         <nav aria-label="Drobtine" className="min-w-0">
           <ol className="flex min-w-0 gap-3">
             <li>
@@ -242,7 +243,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
           dual: "člankov",
           plural: "člankov",
         })}{" "}
-        {providers.length}{" "}
+        iz {providers.length}{" "}
         {resolvePlural({
           count: providers.length,
           singular: "medija",
@@ -307,6 +308,13 @@ function RelatedStories({
                     </>
                   )}
                 </span>
+                {related.biasDistribution && (
+                  <BiasBar
+                    distribution={related.biasDistribution}
+                    labels="row"
+                    className="mt-2"
+                  />
+                )}
               </span>
             </Link>
           </li>
@@ -360,7 +368,8 @@ function CoverageMeta({
 
   return (
     <div className="text-primary/70 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      <div className="flex items-center">
+      {/* Below lg the logos appear grouped by side under the split. */}
+      <div className="hidden items-center lg:flex">
         {shown.map((provider) => (
           <ProviderImage
             key={provider.key}
@@ -530,6 +539,10 @@ function CoverageTimeline({
     const key = biasSide(article.newsProvider.biasRating);
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
+  // A filter with one usable option isn't a choice; hide it.
+  const sidesWithArticles = (["left", "center", "right"] as const).filter(
+    (key) => (counts.get(key) ?? 0) > 0,
+  ).length;
   const filtered =
     side === "all"
       ? articles
@@ -561,49 +574,51 @@ function CoverageTimeline({
           >
             Kako so poročali mediji
           </h2>
-          <p className="text-primary/60 mt-1 text-sm">
+          <p className="text-primary/70 mt-1 text-sm">
             {formatSlovenianSpan(oldestDate, newestDate)} · najnovejši na vrhu
           </p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Filtriraj po pristranskosti"
-          className="bg-primary/[0.06] grid w-full grid-cols-4 gap-1 rounded-lg p-1 sm:flex sm:w-auto"
-        >
-          {biasSides.map(({ key, label, dot }) => {
-            const count = counts.get(key) ?? 0;
-            const active = side === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                disabled={count === 0}
-                onClick={() => onSideChange(key)}
-                className={cn(
-                  "flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-x-1.5 rounded-md px-1 py-1 text-sm leading-tight font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10 sm:flex-nowrap sm:px-3 md:min-h-8 md:text-xs",
-                  active
-                    ? "bg-surface-light text-primary shadow-xs"
-                    : "text-primary/60 hover:text-primary",
-                )}
-              >
-                {dot && (
-                  <span
-                    className={cn(
-                      "size-2 shrink-0 rounded-full",
-                      biasKeyToColor(dot),
-                    )}
-                  />
-                )}
-                {label}
-                <span className="text-primary/65 basis-full text-center text-xs tabular-nums sm:basis-auto sm:text-sm">
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        {sidesWithArticles >= 2 && (
+          <div
+            role="group"
+            aria-label="Filtriraj po pristranskosti"
+            className="bg-primary/[0.06] grid w-full grid-cols-4 gap-1 rounded-lg p-1 sm:flex sm:w-auto"
+          >
+            {biasSides.map(({ key, label, dot }) => {
+              const count = counts.get(key) ?? 0;
+              const active = side === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={count === 0}
+                  onClick={() => onSideChange(key)}
+                  className={cn(
+                    "flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-x-1.5 rounded-md px-1 py-1 text-sm leading-tight font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10 sm:flex-nowrap sm:px-3 md:min-h-8 md:text-xs",
+                    active
+                      ? "bg-surface-light text-primary shadow-xs"
+                      : "text-primary/70 hover:text-primary",
+                  )}
+                >
+                  {dot && (
+                    <span
+                      className={cn(
+                        "size-2 shrink-0 rounded-full",
+                        biasKeyToColor(dot),
+                      )}
+                    />
+                  )}
+                  {label}
+                  <span className="text-primary/65 basis-full text-center text-xs tabular-nums sm:basis-auto sm:text-sm">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="space-y-8">
@@ -716,7 +731,7 @@ function StoryArticleCard({
             </Tooltip>
           )}
           {mentionCount > 0 && (
-            <span className="text-primary/60 flex items-center gap-1">
+            <span className="text-primary/70 flex items-center gap-1">
               <MessageCircle className="size-3.5" />
               {mentionCount}
             </span>
@@ -822,7 +837,7 @@ function SocialMentions({
                       .join(" · ")}
                   </p>
                   {article && (
-                    <p className="text-primary/60 mt-auto flex items-center gap-1.5 pt-2 text-xs">
+                    <p className="text-primary/70 mt-auto flex items-center gap-1.5 pt-2 text-xs">
                       <ProviderImage
                         provider={article.newsProvider}
                         className="size-3.5 rounded-full object-contain"
@@ -849,6 +864,67 @@ function SocialMentions({
         </button>
       )}
     </section>
+  );
+}
+
+const OUTLETS_PER_SIDE = 6;
+
+/**
+ * Who covered it, by side: the per-outlet view the desktop sidebar shows,
+ * compacted into three logo rows for phones and tablets.
+ */
+function OutletsBySide({ articles }: { articles: StoryArticle[] }) {
+  const bySide = { left: [], center: [], right: [] } as Record<
+    "left" | "center" | "right",
+    StoryArticle["newsProvider"][]
+  >;
+  const seen = new Set<string>();
+  for (const article of articles) {
+    const side = biasSide(article.newsProvider.biasRating);
+    if (!side || seen.has(article.newsProvider.key)) continue;
+    seen.add(article.newsProvider.key);
+    bySide[side].push(article.newsProvider);
+  }
+  const rows = [
+    { key: "left", label: "Leva" },
+    { key: "center", label: "Center" },
+    { key: "right", label: "Desna" },
+  ] as const;
+
+  return (
+    <dl className="mt-3 grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 text-sm lg:hidden">
+      {rows.map(({ key, label }) => {
+        const outlets = bySide[key];
+        const extra = outlets.length - OUTLETS_PER_SIDE;
+        return (
+          <div key={key} className="contents">
+            <dt className="text-primary/70 font-medium">{label}</dt>
+            <dd className="flex min-h-7 min-w-0 items-center gap-1">
+              {outlets.length === 0 ? (
+                <span className="text-primary/70">—</span>
+              ) : (
+                <>
+                  {outlets.slice(0, OUTLETS_PER_SIDE).map((provider) => (
+                    <ProviderImage
+                      key={provider.key}
+                      provider={provider}
+                      loading="lazy"
+                      title={provider.name}
+                      className="border-primary/10 size-7 shrink-0 rounded-full border bg-white object-contain"
+                    />
+                  ))}
+                  {extra > 0 && (
+                    <span className="text-primary/70 pl-1 text-xs font-semibold tabular-nums">
+                      +{extra}
+                    </span>
+                  )}
+                </>
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 
@@ -936,6 +1012,7 @@ function CoverageSummary({ articles }: { articles: StoryArticle[] }) {
             ),
         )}
       </div>
+      <OutletsBySide articles={articles} />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
         {missing ? (
           <span className="text-primary/75 font-medium">
@@ -944,12 +1021,14 @@ function CoverageSummary({ articles }: { articles: StoryArticle[] }) {
         ) : (
           <span />
         )}
-        <a
-          href="#coverage"
-          className="text-link -my-2 inline-flex min-h-10 items-center font-semibold hover:underline"
-        >
-          Primerjaj vire ↓
-        </a>
+        {ratedOutlets >= 2 && (
+          <a
+            href="#coverage"
+            className="text-link -my-2 inline-flex min-h-10 items-center font-semibold hover:underline"
+          >
+            Primerjaj vire ↓
+          </a>
+        )}
       </div>
     </section>
   );

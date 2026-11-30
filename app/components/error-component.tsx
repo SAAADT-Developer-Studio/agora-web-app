@@ -25,7 +25,7 @@ export function ErrorComponent({ error }: { error: unknown }) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col items-center px-4 py-16 text-center md:py-24">
       {notFound && (
-        <p className="text-primary/60 mb-3 text-sm font-semibold tracking-widest tabular-nums">
+        <p className="text-primary/70 mb-3 text-sm font-semibold tracking-widest tabular-nums">
           404
         </p>
       )}

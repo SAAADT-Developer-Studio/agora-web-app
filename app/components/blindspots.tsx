@@ -61,12 +61,12 @@ export function Blindspots({ blindspots }: { blindspots: BlindspotsData }) {
                 {column.title}
               </h3>
             </div>
-            <p className="text-primary/60 -mt-2 mb-3 text-sm">
+            <p className="text-primary/70 -mt-2 mb-3 text-sm">
               {column.description}
             </p>
 
             {linked[column.side].length === 0 ? (
-              <p className="text-primary/50 py-6 text-center text-sm">
+              <p className="text-primary/70 py-6 text-center text-sm">
                 {column.empty}
               </p>
             ) : (

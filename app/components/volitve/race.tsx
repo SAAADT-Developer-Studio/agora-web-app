@@ -75,7 +75,7 @@ export function OutletAxis({ race }: { race: RaceCoverage }) {
   const active = placed.find((p) => p.outlet.key === picked) ?? null;
   if (placed.length === 0) {
     return (
-      <p className="text-primary/55 text-sm">
+      <p className="text-primary/70 text-sm">
         Premalo člankov, da bi lahko primerjali medije.
       </p>
     );
@@ -83,7 +83,7 @@ export function OutletAxis({ race }: { race: RaceCoverage }) {
   const rows = Math.max(...placed.map((p) => p.row)) + 1;
   return (
     <div>
-      <div className="text-primary/55 flex justify-between text-xs font-semibold">
+      <div className="text-primary/70 flex justify-between text-xs font-semibold">
         <span>Večinoma {A.short}</span>
         <span>Večinoma {B.short}</span>
       </div>
@@ -124,7 +124,7 @@ export function OutletAxis({ race }: { race: RaceCoverage }) {
             {A.short} {active.a}, {B.short} {active.b}
           </>
         ) : (
-          <span className="text-primary/50">
+          <span className="text-primary/70">
             Izberi medij za število člankov.
           </span>
         )}
@@ -136,7 +136,7 @@ export function OutletAxis({ race }: { race: RaceCoverage }) {
 /** "Levi: 62 · Sredinski: 27 · Desni: 75" */
 export function SideBreakdown({ candidate }: { candidate: CandidateCoverage }) {
   return (
-    <span className="text-primary/60 flex flex-wrap gap-x-3 text-xs tabular-nums">
+    <span className="text-primary/70 flex flex-wrap gap-x-3 text-xs tabular-nums">
       {SIDES.map((s) => (
         <span key={s}>
           <span className={cn("font-semibold", SIDE_TEXT[s])}>

@@ -260,7 +260,7 @@ export default function CompareClusteringPage({
           <code className="font-mono text-[0.85em]">cluster_run</code>
         </h1>
         {run ? (
-          <p className="text-surface-text/60 mt-2 text-xs">
+          <p className="text-surface-text/70 mt-2 text-xs">
             Latest production run #{run.id} · {run.algoVersion} ·{" "}
             <LocalTime value={run.createdAt} />
           </p>
@@ -269,7 +269,7 @@ export default function CompareClusteringPage({
             No production cluster_run.
           </p>
         )}
-        <p className="text-surface-text/60 mt-1 text-xs">
+        <p className="text-surface-text/70 mt-1 text-xs">
           Stories: last assignment{" "}
           <LocalTime value={storyFreshness.lastAssignedAt} /> · newest story{" "}
           <LocalTime value={storyFreshness.lastCreatedAt} />
@@ -353,7 +353,7 @@ function LookupResults({
 
   if (!article && !story && !cluster) {
     return (
-      <p className="text-surface-text/60 text-sm">
+      <p className="text-surface-text/70 text-sm">
         No match. Try a source URL, article id, story id, or title.
       </p>
     );
@@ -426,7 +426,7 @@ function LookupResults({
           Overlap {both} · only story {onlyStory} · only cluster {onlyCluster}
         </p>
       ) : null}
-      <p className="text-surface-text/60 text-xs">
+      <p className="text-surface-text/70 text-xs">
         Story <code className="font-mono">similarity</code> is cosine vs{" "}
         <code className="font-mono">nearest_article_id</code> at assignment (
         <code className="font-mono">seed</code> = first article,{" "}
@@ -470,7 +470,7 @@ function EntityCard({
 }) {
   return (
     <div className="border-primary/10 rounded-lg border p-4">
-      <div className="text-surface-text/50 text-xs uppercase">{kind}</div>
+      <div className="text-surface-text/70 text-xs uppercase">{kind}</div>
       <div className="mt-1 font-medium">
         {hrefTo ? (
           <Link to={hrefTo} className="underline">
@@ -481,7 +481,7 @@ function EntityCard({
         )}
       </div>
       {subtitle ? (
-        <div className="text-surface-text/60 mt-1 text-xs">{subtitle}</div>
+        <div className="text-surface-text/70 mt-1 text-xs">{subtitle}</div>
       ) : null}
     </div>
   );
@@ -526,7 +526,7 @@ function MemberTable({
   side: "story" | "cluster";
 }) {
   if (rows.length === 0) {
-    return <p className="text-surface-text/50 text-sm">Empty.</p>;
+    return <p className="text-surface-text/70 text-sm">Empty.</p>;
   }
   return (
     <div className="overflow-x-auto text-xs">

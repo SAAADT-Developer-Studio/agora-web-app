@@ -209,11 +209,11 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
                 <h2 className="text-primary text-lg font-bold tracking-tight">
                   {s.label}
                 </h2>
-                <span className="text-primary/50 text-sm tabular-nums">
+                <span className="text-primary/70 text-sm tabular-nums">
                   {members.length}
                 </span>
               </div>
-              <p className="text-primary/60 mb-4 text-[13px] leading-snug lg:min-h-[5.2rem]">
+              <p className="text-primary/70 mb-4 text-[13px] leading-snug lg:min-h-[5.2rem]">
                 {s.description}
               </p>
               <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
@@ -255,7 +255,7 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
       )}
 
       {unrated.length > 0 && (
-        <p className="text-primary/60 mt-6 text-sm">
+        <p className="text-primary/70 mt-6 text-sm">
           Brez ocene: {unrated.map((o) => o.name).join(", ")}. Pri izračunu
           pokritosti zgodb ne štejejo.
         </p>
@@ -314,7 +314,7 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
           <div className="truncate text-xl font-bold tracking-tight">
             {outlet.name}
           </div>
-          <div className="text-primary/60 text-sm">
+          <div className="text-primary/70 text-sm">
             {[
               outlet.owner,
               outlet.reachPercent !== null
@@ -356,7 +356,7 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
           <div className="flex items-center gap-2.5">
             <VidikMarker className="size-6 shrink-0" />
             <div>
-              <dt className="text-primary/55 text-xs">Ocena Vidika</dt>
+              <dt className="text-primary/70 text-xs">Ocena Vidika</dt>
               <dd className="font-semibold">
                 {ratingLabel(outlet.biasRating)}
               </dd>
@@ -365,7 +365,7 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
           <div className="flex items-center gap-2.5">
             <ReadersMarker className="size-6 shrink-0" />
             <div>
-              <dt className="text-primary/55 text-xs">
+              <dt className="text-primary/70 text-xs">
                 Bralci ({outlet.votes.total} {glasov(outlet.votes.total)})
               </dt>
               <dd className="font-semibold first-letter:uppercase">
@@ -452,7 +452,7 @@ export function ReadersVsVidik({
 
       <div className={cn(ROW_GRID, "pb-2")}>
         <span />
-        <div className="text-primary/55 flex justify-between px-3.5 text-xs font-semibold">
+        <div className="text-primary/70 flex justify-between px-3.5 text-xs font-semibold">
           <span>Levo</span>
           <span>Center</span>
           <span>Desno</span>
@@ -497,7 +497,7 @@ export function ReadersVsVidik({
                   />
                 </div>
               </div>
-              <p className="text-primary/60 col-start-2 px-3.5 text-xs leading-tight sm:col-start-auto sm:px-0">
+              <p className="text-primary/70 col-start-2 px-3.5 text-xs leading-tight sm:col-start-auto sm:px-0">
                 Bralci:{" "}
                 <strong className="text-primary">
                   {nearestLabel(readers)}
@@ -511,7 +511,7 @@ export function ReadersVsVidik({
         })}
       </ul>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-primary/55 text-xs">
+        <p className="text-primary/70 text-xs">
           Upoštevani so mediji z vsaj {MIN_VOTES_FOR_VERDICT} glasovi.
         </p>
         {all.length > CHART_PREVIEW && (

@@ -1,5 +1,5 @@
 import { isCategoryKey, type CategoryKeyValue } from "~/config";
-import type { ArticleType } from "~/lib/services/ranking";
+import type { ArticleType, BiasDistribution } from "~/lib/services/ranking";
 
 /** Google cuts snippets around 155–160 characters. */
 const DESCRIPTION_TARGET = 155;
@@ -88,6 +88,8 @@ export type RelatedStory = {
   numberOfArticles: number;
   providerCount: number;
   lastPublishedAt: string | null;
+  /** Coverage split, so the reader's next pick also shows its balance. */
+  biasDistribution: BiasDistribution | null;
 };
 
 /**
@@ -116,6 +118,7 @@ export function pickRelatedStories(
         numberOfArticles: item.numberOfArticles,
         providerCount: item.providerKeys.length,
         lastPublishedAt: item.lastPublishedAt ?? null,
+        biasDistribution: item.biasDistribution ?? null,
       });
     }
   }

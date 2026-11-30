@@ -39,7 +39,7 @@ export function VotingCard({
       >
         Se ne strinjaš z oceno?
       </h3>
-      <p className="text-primary/60 mt-1 text-sm text-pretty">
+      <p className="text-primary/70 mt-1 text-sm text-pretty">
         Tako smo ocenili te medije. Če misliš drugače, glasuj.
       </p>
 
@@ -62,7 +62,7 @@ export function VotingCard({
 
       <Link
         to={href("/mediji")}
-        className="text-primary/60 hover:text-link group border-primary/10 flex items-center gap-1 self-stretch border-t pt-3 text-sm font-semibold transition-colors"
+        className="text-primary/70 hover:text-link group border-primary/10 flex items-center gap-1 self-stretch border-t pt-3 text-sm font-semibold transition-colors"
       >
         Vsi mediji in ocene
         <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />

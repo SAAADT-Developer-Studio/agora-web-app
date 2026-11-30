@@ -99,9 +99,9 @@ function MenuBody({ onClose }: { onClose: () => void }) {
     : MENU_CATEGORIES;
   return (
     <>
-      <div className="flex-1 overflow-y-auto px-5 pb-16">
+      <div className="flex-1 overflow-y-auto px-5 pb-24">
         <p
-          className="text-surface-text/55 pt-1 text-[13px]"
+          className="text-surface-text/70 pt-1 text-[13px]"
           suppressHydrationWarning
         >
           {date}
@@ -145,11 +145,11 @@ function MenuBody({ onClose }: { onClose: () => void }) {
               Mediji
             </span>
             <ArrowRight
-              className="text-surface-text/50 size-4 transition-transform group-hover:translate-x-1"
+              className="text-surface-text/70 size-4 transition-transform group-hover:translate-x-1"
               aria-hidden
             />
           </span>
-          <span className="text-surface-text/60 block text-[13px]">
+          <span className="text-surface-text/70 block text-[13px]">
             Od levice do desnice: ocene vseh medijev
           </span>
           <BiasSpectrum className="mt-3" />

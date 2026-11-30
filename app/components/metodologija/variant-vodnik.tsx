@@ -50,7 +50,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
   const unrated = sorted.filter((o) => !o.biasRating);
 
   return (
-    <div className="mx-auto max-w-6xl px-1 pt-2 pb-32 md:pt-8">
+    <div className="mx-auto max-w-6xl pt-2 pb-12 md:pt-8">
       <header className="max-w-3xl">
         <h1 className="text-primary text-[2.1rem] leading-[1.05] font-bold tracking-tight text-balance md:text-6xl">
           Kako Vidik ocenjuje medije
@@ -60,7 +60,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
           poročajo o isti zgodbi, izračunamo, katera stran jo pokriva in katera
           jo spregleda.
         </p>
-        <p className="text-primary/55 mt-4 text-sm">
+        <p className="text-primary/70 mt-4 text-sm">
           Nazadnje posodobljeno: {formatSlovenianLongDate(LAST_UPDATED)}
         </p>
       </header>
@@ -76,7 +76,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
                     "flex items-center gap-3 rounded-md py-1.5 font-medium transition-colors duration-200",
                     active === s.id
                       ? "text-primary"
-                      : "text-primary/50 hover:text-primary/80",
+                      : "text-primary/70 hover:text-primary/80",
                   )}
                 >
                   <span
@@ -146,7 +146,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
                         ))}
                       </ul>
                     ) : (
-                      <p className="text-primary/50 text-sm">
+                      <p className="text-primary/70 text-sm">
                         {data ? "Trenutno noben medij." : ""}
                       </p>
                     )}
@@ -155,7 +155,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
               })}
             </ol>
             {unrated.length > 0 && (
-              <p className="text-primary/60 border-primary/10 border-t pt-5 text-sm leading-relaxed">
+              <p className="text-primary/70 border-primary/10 border-t pt-5 text-sm leading-relaxed">
                 <strong className="text-primary/80 font-semibold">
                   Brez ocene:
                 </strong>{" "}
@@ -196,11 +196,11 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
 
             {data?.balanced && (
               <div className="bg-surface-light shadow-vidik mt-12 rounded-2xl p-5 md:p-8">
-                <p className="text-primary/60 mb-3 text-sm font-medium">
+                <p className="text-primary/70 mb-3 text-sm font-medium">
                   Preizkusi na resnični zgodbi. Klikni medij, da ga izločiš.
                 </p>
                 <CoverageExplorer story={data.balanced} outlets={outlets} />
-                <p className="text-primary/55 mt-5 text-xs leading-relaxed">
+                <p className="text-primary/70 mt-5 text-xs leading-relaxed">
                   Tu vsak medij šteje enkrat. Na strani zgodbe štejemo članke,
                   zato medij z več članki šteje večkrat.
                 </p>
@@ -222,7 +222,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
             <RuleDiagram />
             {data?.blindspot && (
               <div className="bg-surface-light shadow-vidik mt-12 rounded-2xl p-5 md:p-8">
-                <p className="text-primary/60 mb-3 text-sm font-medium">
+                <p className="text-primary/70 mb-3 text-sm font-medium">
                   Primer iz zadnjih {data.windowDays} dni
                 </p>
                 <CoverageExplorer story={data.blindspot} outlets={outlets} />
@@ -240,7 +240,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
                 >
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">
                     {f.question}
-                    <Plus className="text-primary/50 size-5 shrink-0 transition-transform duration-300 group-open:rotate-45" />
+                    <Plus className="text-primary/70 size-5 shrink-0 transition-transform duration-300 group-open:rotate-45" />
                   </summary>
                   <p className="text-primary/75 max-w-[65ch] pb-5 leading-relaxed">
                     {f.answer}

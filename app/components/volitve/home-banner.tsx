@@ -184,13 +184,13 @@ function Featured({ duel, finding }: { duel: Duel; finding: React.ReactNode }) {
               result={duel.result}
               index={i}
               firstRound={duel.firstRound[i]}
-              className="text-primary/55 mt-0.5 block text-sm tabular-nums"
+              className="text-primary/70 mt-0.5 block text-sm tabular-nums"
             />
           </span>
         ))}
       </span>
       <Mirror duel={duel} max={maxOf(duel)} className="mt-4 h-3.5" />
-      <span className="text-primary/55 mt-2 grid grid-cols-2 gap-6 text-xs tabular-nums">
+      <span className="text-primary/70 mt-2 grid grid-cols-2 gap-6 text-xs tabular-nums">
         {[0, 1].map((i) => (
           <span key={i} className={cn(i === 0 && "text-right")}>
             {duel.sides ? (
@@ -222,14 +222,14 @@ function Name({ duel, index }: { duel: Duel; index: 0 | 1 }) {
       className={cn(
         "flex min-w-0 items-center gap-1 text-sm sm:text-[15px]",
         index === 0 && "flex-row-reverse",
-        result && !won && "text-primary/55",
+        result && !won && "text-primary/70",
         won && "font-semibold",
       )}
     >
       {won && <Check className="text-vidikgreen size-4 shrink-0" />}
       <span className="min-w-0 break-words">{duel.surnames[index]}</span>
       {share !== undefined && (
-        <span className="text-primary/55 hidden shrink-0 text-xs font-normal tabular-nums lg:inline">
+        <span className="text-primary/70 hidden shrink-0 text-xs font-normal tabular-nums lg:inline">
           {pctFine(share)}
         </span>
       )}
@@ -264,7 +264,7 @@ function Row({ duel }: { duel: Duel }) {
 
 function Legend() {
   return (
-    <span className="text-primary/55 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+    <span className="text-primary/70 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       {SIDES.map((s) => (
         <span key={s} className="inline-flex items-center gap-1.5">
           <span className={cn("size-2 rounded-full", SIDE_FILL[s])} />

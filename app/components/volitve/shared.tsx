@@ -88,7 +88,7 @@ export function CandidateNote({
         <span
           className={cn(
             "inline-flex items-center gap-1",
-            won ? "text-primary font-semibold" : "text-primary/55",
+            won ? "text-primary font-semibold" : "text-primary/70",
           )}
         >
           {won && <Check className="text-vidikgreen size-4 shrink-0" />}
@@ -274,7 +274,7 @@ export function OutletStack({
         />
       ))}
       {rest > 0 && (
-        <span className="text-primary/60 ml-1.5 text-xs tabular-nums">
+        <span className="text-primary/70 ml-1.5 text-xs tabular-nums">
           +{rest}
         </span>
       )}
@@ -318,7 +318,7 @@ export function StoryRow({
       </span>
       <span className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
         <OutletStack outlets={story.outlets} />
-        <span className="text-primary/60 text-xs tabular-nums">
+        <span className="text-primary/70 text-xs tabular-nums">
           {story.outlets.length} {medijev(story.outlets.length)}
           {showDate && <> · {formatDay(story.lastPublishedAt)}</>}
         </span>
@@ -344,7 +344,7 @@ export function HeadlineRow({
         <span className="group-hover:text-link block text-[15px] leading-snug first-letter:uppercase">
           {item.title}
         </span>
-        <span className="text-primary/55 mt-1 block text-xs">
+        <span className="text-primary/70 mt-1 block text-xs">
           {item.outlet.name} · {formatDay(item.publishedAt)}
           {item.names.length > 0 &&
             ` · ${item.names.map((i) => names?.[i]).join(" in ")}`}
@@ -413,7 +413,7 @@ export function ResultsLink({ className }: { className?: string }) {
 
 export function MethodNote({ since }: { since: string }) {
   return (
-    <p className="text-primary/55 max-w-2xl text-sm leading-relaxed">
+    <p className="text-primary/70 max-w-2xl text-sm leading-relaxed">
       Štejemo članke, objavljene od{" "}
       {formatDayGenitive(`${since}T12:00:00+01:00`)} naprej, ki kandidata
       omenijo po imenu v naslovu ali podnaslovu. Članek, ki omeni oba, šteje pri

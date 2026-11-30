@@ -208,7 +208,7 @@ export function StoryCard({
           <span className="rounded-md bg-[#0084e5] px-2 py-0.5 text-[11px] leading-4 font-extrabold tracking-[0.6px] text-white uppercase">
             {story.categoryLabel}
           </span>
-          <span className="text-surface-text/60 text-[12px] font-semibold">
+          <span className="text-surface-text/70 text-[12px] font-semibold">
             {shortAgo(story.updatedAt, now)}
           </span>
         </p>
@@ -317,7 +317,7 @@ export function BiasBar({
       <p
         className={cn(
           "text-[11px] font-semibold",
-          adaptive ? "text-surface-text/60" : "text-[#f3f8fe]/70",
+          adaptive ? "text-surface-text/70" : "text-[#f3f8fe]/70",
           className,
         )}
       >

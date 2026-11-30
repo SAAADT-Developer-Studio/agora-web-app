@@ -93,7 +93,7 @@ export function BiasInfoTooltip({ iconClassName }: { iconClassName?: string }) {
                   <div className="font-medium">
                     Analiza pristranskosti v slovenskih medijih
                   </div>
-                  <div className="text-primary/60 text-xs">
+                  <div className="text-primary/70 text-xs">
                     Caporusso et al. (2024)
                   </div>
                 </div>
@@ -110,7 +110,7 @@ export function BiasInfoTooltip({ iconClassName }: { iconClassName?: string }) {
                   <div className="font-medium">
                     Medijski pluralizem in ideološka usmeritev
                   </div>
-                  <div className="text-primary/60 text-xs">
+                  <div className="text-primary/70 text-xs">
                     Besednjak Valič et al. (2023)
                   </div>
                 </div>

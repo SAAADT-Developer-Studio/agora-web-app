@@ -191,7 +191,7 @@ export default function ProviderPage({ loaderData }: Route.ComponentProps) {
         before={
           <Link
             to={href("/mediji")}
-            className="text-primary/60 hover:text-primary mb-2 inline-flex items-center gap-1 text-sm font-semibold"
+            className="text-primary/70 hover:text-primary mb-2 inline-flex items-center gap-1 text-sm font-semibold"
           >
             <ArrowLeft className="size-3.5" />
             Mediji

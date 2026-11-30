@@ -26,7 +26,7 @@ export function SectionHeading({
           {title}
         </h2>
         {description && (
-          <p className="text-primary/60 mt-1 text-sm text-pretty">
+          <p className="text-primary/70 mt-1 text-sm text-pretty">
             {description}
           </p>
         )}
@@ -64,20 +64,20 @@ export default function CategorySection({
         }
       />
       {!sideSection ? (
+        // Whole rows of the 3-column desktop grid: 6 or 3, not a ragged 5.
         articles
-          .slice(0, 6)
+          .slice(0, articles.length >= 6 ? 6 : Math.min(articles.length, 3))
           .map((article) => (
             <Article key={article.id} {...article} section={categoryKey} />
           ))
       ) : (
+        // The side card closes the section: on phones it no longer splits
+        // the section's stories in two, on desktop it fills the last cell.
         <>
-          {articles.slice(0, 2).map((article) => (
+          {articles.slice(0, 5).map((article) => (
             <Article key={article.id} {...article} section={categoryKey} />
           ))}
           {sideSection}
-          {articles.slice(2, 4).map((article) => (
-            <Article key={article.id} {...article} section={categoryKey} />
-          ))}
         </>
       )}
     </section>

@@ -144,7 +144,7 @@ export function LimitedDataNote({ className }: { className?: string }) {
     <span
       title="Članke tega medija trenutno zajemamo le delno, zato so številke nezanesljive."
       className={cn(
-        "text-primary/60 inline-flex items-center rounded-md border border-dashed border-current/30 px-1.5 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap",
+        "text-primary/70 inline-flex items-center rounded-md border border-dashed border-current/30 px-1.5 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap",
         className,
       )}
     >

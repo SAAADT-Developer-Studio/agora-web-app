@@ -24,7 +24,7 @@ function HeaderDate() {
   const now = new Date(useClientNow());
   return (
     <span
-      className="text-surface-text/60 hidden text-[13px] tabular-nums md:block"
+      className="text-surface-text/70 hidden text-[13px] tabular-nums md:block"
       // Hydration paints the server render date; the browser date replaces
       // it after mount.
       suppressHydrationWarning
