@@ -54,7 +54,8 @@ export function HomeFeed({
     () =>
       new Set(
         [
-          ...articles.home.slice(0, 6),
+          // The five lead cards shown at every width (the sixth is lg-only).
+          ...articles.home.slice(0, 5),
           ...blindspots.left,
           ...blindspots.right,
         ].map((a) => a.id),

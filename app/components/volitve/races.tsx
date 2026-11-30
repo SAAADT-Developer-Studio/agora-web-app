@@ -170,6 +170,26 @@ export function Races({
         role="tablist"
         aria-label="Mestne občine"
         className="mt-8 flex flex-wrap gap-2"
+        onKeyDown={(e) => {
+          // Tab pattern: arrows/Home/End move between municipalities.
+          const i = coverage.races.findIndex((r) => r.slug === race.slug);
+          const n = coverage.races.length;
+          const next =
+            e.key === "ArrowRight" || e.key === "ArrowDown"
+              ? (i + 1) % n
+              : e.key === "ArrowLeft" || e.key === "ArrowUp"
+                ? (i - 1 + n) % n
+                : e.key === "Home"
+                  ? 0
+                  : e.key === "End"
+                    ? n - 1
+                    : null;
+          if (next === null) return;
+          e.preventDefault();
+          const slug = coverage.races[next].slug;
+          onSelect(slug);
+          document.getElementById(`tab-${slug}`)?.focus();
+        }}
       >
         {coverage.races.map((r) => (
           <button
@@ -178,10 +198,11 @@ export function Races({
             role="tab"
             id={`tab-${r.slug}`}
             aria-selected={r.slug === race.slug}
+            tabIndex={r.slug === race.slug ? 0 : -1}
             aria-controls="dvoboj"
             onClick={() => onSelect(r.slug)}
             className={cn(
-              "rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors",
+              "min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors",
               r.slug === race.slug
                 ? "bg-primary text-primary-text border-primary"
                 : "border-primary/15 hover:border-primary/40",

@@ -263,7 +263,8 @@ export function InfoTip({
           type="button"
           aria-label={`Kaj pomeni: ${label}`}
           onClick={() => setOpen((o) => !o)}
-          className="text-primary/45 hover:text-primary inline-flex size-4 shrink-0 items-center justify-center rounded-full"
+          // 40px hit area around a 14px glyph; negative margin keeps the layout.
+          className="text-primary/65 hover:text-primary -m-3 inline-flex size-10 shrink-0 items-center justify-center rounded-full"
         >
           <Info className="size-3.5" />
         </button>

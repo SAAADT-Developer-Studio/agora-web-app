@@ -111,14 +111,14 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
     .slice(0, 1)
     .flatMap((key) => config.categories.filter((c) => c.key === key));
   const [side, setSide] = useState<SideFilter>("all");
-  const [expanded, setExpanded] = useState(false);
+  const [limit, setLimit] = useState(TIMELINE_PREVIEW);
   // Render the full, unfiltered timeline before the browser follows an
   // #article- anchor, so a linked article hidden by the filter or the
   // collapsed list exists to scroll to.
   const showAll = () =>
     flushSync(() => {
       setSide("all");
-      setExpanded(true);
+      setLimit(Infinity);
     });
 
   const articlesById = new Map(articles.map((a) => [a.id, a]));
@@ -204,7 +204,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               onSourceClick={showAll}
             />
           )}
-          <div className="hidden lg:sticky lg:top-20 lg:block xl:top-32">
+          <div className="hidden lg:sticky lg:top-28 lg:block xl:top-32">
             <BiasDistribution
               biasDistribution={getBiasDistribution(articles)}
               providers={providers}
@@ -218,8 +218,8 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             articles={articles}
             side={side}
             onSideChange={setSide}
-            expanded={expanded}
-            onExpand={() => setExpanded(true)}
+            limit={limit}
+            onMore={() => setLimit((l) => l + TIMELINE_BATCH)}
             mentionCounts={mentionCounts}
             oldestDate={oldestDate}
             newestDate={newestDate}
@@ -510,8 +510,8 @@ function CoverageTimeline({
   articles,
   side,
   onSideChange,
-  expanded,
-  onExpand,
+  limit,
+  onMore,
   mentionCounts,
   oldestDate,
   newestDate,
@@ -521,8 +521,8 @@ function CoverageTimeline({
   newestDate: Date;
   side: SideFilter;
   onSideChange: (side: SideFilter) => void;
-  expanded: boolean;
-  onExpand: () => void;
+  limit: number;
+  onMore: () => void;
   mentionCounts: Map<number, number>;
 }) {
   const counts = new Map<SideFilter, number>([["all", articles.length]]);
@@ -534,9 +534,22 @@ function CoverageTimeline({
     side === "all"
       ? articles
       : articles.filter((a) => biasSide(a.newsProvider.biasRating) === side);
-  // Big stories ran to 9,000px on phones: show the newest few, then a button.
-  const collapsed = !expanded && filtered.length > TIMELINE_PREVIEW + 2;
-  const visible = collapsed ? filtered.slice(0, TIMELINE_PREVIEW) : filtered;
+  // Big stories ran to 9,000px on phones: show the newest few, then load
+  // more in batches. A tail of one or two isn't worth a button.
+  const collapsed = filtered.length > limit + 2;
+  const visible = collapsed ? filtered.slice(0, limit) : filtered;
+  // After "Pokaži še", move focus to the first newly shown article so
+  // keyboard readers continue where the list grew, not past it.
+  const [focusFrom, setFocusFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (focusFrom === null) return;
+    const first = visible[focusFrom];
+    if (first)
+      document
+        .getElementById(`article-${first.id}`)
+        ?.focus({ preventScroll: false });
+    setFocusFrom(null);
+  }, [focusFrom, visible]);
 
   return (
     <section aria-labelledby="coverage" className="min-w-0">
@@ -622,10 +635,15 @@ function CoverageTimeline({
       {collapsed && (
         <button
           type="button"
-          onClick={onExpand}
+          onClick={() => {
+            setFocusFrom(visible.length);
+            onMore();
+          }}
           className="border-primary/15 text-primary hover:bg-primary/5 focus-visible:ring-electricblue mt-6 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
-          Pokaži še {filtered.length - TIMELINE_PREVIEW}
+          {filtered.length - limit > TIMELINE_BATCH
+            ? `Pokaži še ${TIMELINE_BATCH} od ${filtered.length - limit}`
+            : `Pokaži še ${filtered.length - limit}`}
           <ChevronDown aria-hidden className="size-4" />
         </button>
       )}
@@ -634,6 +652,7 @@ function CoverageTimeline({
 }
 
 const TIMELINE_PREVIEW = 8;
+const TIMELINE_BATCH = 30;
 
 function StoryArticleCard({
   article,

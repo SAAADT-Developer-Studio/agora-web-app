@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import closeIcon from "~/assets/utrinki/close.svg";
 import { Dialog, DialogOverlay, DialogPortal } from "~/components/ui/dialog";
@@ -99,6 +99,10 @@ export function SourcesSheet({
     onClose();
   }
 
+  // The sheet has no Radix Trigger, so remember the button that opened it
+  // and give focus back on close instead of dropping it on <body>.
+  const openerRef = useRef<HTMLElement | null>(null);
+
   return (
     <Dialog
       open={open}
@@ -110,6 +114,16 @@ export function SourcesSheet({
         <DialogOverlay className="bg-[rgba(5,6,7,0.58)] backdrop-blur-none" />
         <DialogPrimitive.Content
           aria-modal="true"
+          onOpenAutoFocus={() => {
+            openerRef.current =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            openerRef.current?.focus({ preventScroll: true });
+          }}
           className={cn(
             "fixed right-0 bottom-0 left-0 z-50 mx-auto flex w-full max-w-[430px] flex-col overflow-hidden rounded-t-[20px] bg-[#414141] text-[#f3f8fe] shadow-[0px_-8px_32px_-4px_rgba(0,0,0,0.28)] outline-none",
             expanded ? "h-dvh rounded-none" : "h-[min(76dvh,640px)]",
