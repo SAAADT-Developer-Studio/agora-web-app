@@ -29,7 +29,7 @@ export function Wordmark({
       prefetch="intent"
       onClick={onClick}
       aria-label="Vidik, domača stran"
-      className={cn("flex shrink-0 items-center gap-[5px]", className)}
+      className={cn("flex min-h-11 shrink-0 items-center gap-[5px]", className)}
     >
       <img src={logoNoText} alt="" className="size-6" />
       <span className="font-sarabun text-[23px] leading-none font-medium tracking-wide lowercase">
@@ -99,9 +99,9 @@ function MenuBody({ onClose }: { onClose: () => void }) {
     : MENU_CATEGORIES;
   return (
     <>
-      <div className="flex-1 overflow-y-auto px-5 pb-6">
+      <div className="flex-1 overflow-y-auto px-5 pb-24">
         <p
-          className="text-surface-text/55 pt-1 text-[13px]"
+          className="text-surface-text/70 pt-1 text-[13px]"
           suppressHydrationWarning
         >
           {date}
@@ -145,28 +145,28 @@ function MenuBody({ onClose }: { onClose: () => void }) {
               Mediji
             </span>
             <ArrowRight
-              className="text-surface-text/50 size-4 transition-transform group-hover:translate-x-1"
+              className="text-surface-text/70 size-4 transition-transform group-hover:translate-x-1"
               aria-hidden
             />
           </span>
-          <span className="text-surface-text/60 block text-[13px]">
+          <span className="text-surface-text/70 block text-[13px]">
             Od levice do desnice: ocene vseh medijev
           </span>
           <BiasSpectrum className="mt-3" />
         </Link>
 
-        <div className="text-surface-text/65 mt-6 flex flex-col gap-2 text-sm">
+        <div className="text-surface-text/70 mt-6 flex flex-col text-[15px]">
           <Link
             to={href("/metodologija")}
             onClick={onClose}
-            className="hover:text-surface-text"
+            className="hover:text-surface-text flex min-h-11 items-center"
           >
             Kako ocenjujemo medije
           </Link>
           <Link
             to={href("/kontakt")}
             onClick={onClose}
-            className="hover:text-surface-text"
+            className="hover:text-surface-text flex min-h-11 items-center"
           >
             Kontakt in podpora
           </Link>
@@ -185,16 +185,62 @@ export function SideMenu({
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  const wasOpen = useRef(false);
+
+  // Modal focus: move in on open (next frame, once `inert` and `invisible`
+  // are gone), keep Tab inside the drawer, and hand focus back to the menu
+  // button on close.
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      const frame = requestAnimationFrame(() => closeRef.current?.focus());
+      return () => cancelAnimationFrame(frame);
+    }
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      document
+        .querySelector<HTMLElement>('[aria-controls="site-menu"]')
+        ?.focus();
+    }
+    return undefined;
+  }, [open]);
 
   useEffect(() => {
-    if (open) closeRef.current?.focus();
+    if (!open) return undefined;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const aside = asideRef.current;
+      if (e.key !== "Tab" || !aside) return;
+      const focusable = aside.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      if (!aside.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
   return (
     <>
       <aside
+        ref={asideRef}
         id="site-menu"
         aria-label="Meni"
+        aria-modal={open || undefined}
+        role="dialog"
         inert={!open}
         className={cn(
           "bg-surface text-surface-text border-primary/10 fixed top-0 left-0 z-40 flex h-full w-[320px] max-w-[88vw] flex-col border-r shadow-[8px_0_32px_rgba(0,0,0,0.18)]",
@@ -209,7 +255,7 @@ export function SideMenu({
             type="button"
             aria-label="Zapri meni"
             onClick={onClose}
-            className="hover:bg-primary/10 focus-visible:ring-primary/40 grid size-9 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
+            className="hover:bg-primary/10 focus-visible:ring-primary/40 grid size-10 place-items-center rounded-full focus-visible:ring-2 focus-visible:outline-none"
           >
             <X className="size-5" aria-hidden />
           </button>

@@ -1,5 +1,4 @@
 import type { InferSelectModel } from "drizzle-orm";
-import Autoplay from "embla-carousel-autoplay";
 import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
@@ -8,6 +7,7 @@ import { toast } from "sonner";
 import {
   ArrowUpRight,
   Bookmark,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -23,10 +23,7 @@ import { BiasInfoTooltip } from "~/components/bias-info-tooltip";
 import { Icon } from "~/components/icon";
 import { ProviderImage } from "~/components/provider-image";
 import { PublisherArticleLink } from "~/components/publisher-article-link";
-import {
-  useSavedStories,
-  type SaveableStory,
-} from "~/hooks/use-saved-stories";
+import { useSavedStories, type SaveableStory } from "~/hooks/use-saved-stories";
 import { RelativeTime, useClientNow } from "~/components/render-clock";
 import {
   Tooltip,
@@ -40,7 +37,8 @@ import {
   formatSlovenianWeekdayDate,
 } from "~/lib/date";
 import { cn } from "~/lib/utils";
-import { biasKeyToColor } from "~/utils/biasKeyToColor";
+import { biasKeyToColor, biasSegmentClass } from "~/utils/biasKeyToColor";
+import { BiasBar } from "~/components/story-meta";
 import { biasKeyToLabel } from "~/utils/biasKeyToLabel";
 import { getBiasDistribution } from "~/utils/getBiasDistribution";
 import { getCarouselArticleIds } from "~/utils/getCarouselArticleIds";
@@ -109,12 +107,20 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
       ...uniqueCategories.filter(isCategoryKey),
     ]),
   ]
-    .slice(0, 3)
+    // One crumb: a story isn't nested under several categories, and extra
+    // crumbs wrapped out of view on phones.
+    .slice(0, 1)
     .flatMap((key) => config.categories.filter((c) => c.key === key));
   const [side, setSide] = useState<SideFilter>("all");
-  // Render the unfiltered timeline before the browser follows an #article-
-  // anchor, so a linked article hidden by the bias filter exists to scroll to.
-  const showAll = () => flushSync(() => setSide("all"));
+  const [limit, setLimit] = useState(TIMELINE_PREVIEW);
+  // Render the full, unfiltered timeline before the browser follows an
+  // #article- anchor, so a linked article hidden by the filter or the
+  // collapsed list exists to scroll to.
+  const showAll = () =>
+    flushSync(() => {
+      setSide("all");
+      setLimit(Infinity);
+    });
 
   const articlesById = new Map(articles.map((a) => [a.id, a]));
   const providers = uniqueProviders(articles);
@@ -130,19 +136,25 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
   }
 
   return (
-    <article className="mx-auto max-w-6xl px-1 py-1 md:py-6">
-      <div className="text-primary/60 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
+    <article className="mx-auto max-w-6xl py-1 md:py-6">
+      <div className="text-primary/70 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
         <nav aria-label="Drobtine" className="min-w-0">
-          <ol className="flex max-h-5 flex-wrap gap-3 overflow-clip">
+          <ol className="flex min-w-0 gap-3">
             <li>
-              <Link to="/" className="text-primary hover:text-link">
+              <Link
+                to="/"
+                className="text-primary hover:text-link -my-3 inline-flex min-h-11 items-center"
+              >
                 Vidik
               </Link>
             </li>
             {crumbCategories.map((category) => (
-              <li className="flex gap-3" key={category.key}>
+              <li className="flex min-w-0 gap-3" key={category.key}>
                 <span aria-hidden>/</span>
-                <Link to={category.path} className="hover:text-link">
+                <Link
+                  to={category.path}
+                  className="hover:text-link -my-3 block min-h-11 truncate py-3 leading-5"
+                >
                   {category.name}
                 </Link>
               </li>
@@ -175,6 +187,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               modifiedAt={story.modifiedAt}
               isDeveloping={story.isDeveloping}
             />
+            <CoverageSummary articles={articles} />
           </header>
 
           <HeroImageCarousel
@@ -192,28 +205,28 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               onSourceClick={showAll}
             />
           )}
-          <BiasStrip articles={articles} />
-          <div className="hidden lg:sticky lg:top-20 lg:block xl:top-32">
+          <div className="hidden lg:sticky lg:top-28 lg:block xl:top-32">
             <BiasDistribution
               biasDistribution={getBiasDistribution(articles)}
               providers={providers}
-              minRows={3}
             />
           </div>
         </aside>
 
         <div className="flex min-w-0 flex-col gap-10">
-          {mentions.length > 0 && (
-            <SocialMentions mentions={mentions} articlesById={articlesById} />
-          )}
           <CoverageTimeline
             articles={articles}
             side={side}
             onSideChange={setSide}
+            limit={limit}
+            onMore={() => setLimit((l) => l + TIMELINE_BATCH)}
             mentionCounts={mentionCounts}
             oldestDate={oldestDate}
             newestDate={newestDate}
           />
+          {mentions.length > 0 && (
+            <SocialMentions mentions={mentions} articlesById={articlesById} />
+          )}
         </div>
       </div>
 
@@ -221,7 +234,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         <RelatedStories stories={data.related} category={primaryCategory} />
       )}
 
-      <p className="text-primary/50 mx-auto mt-16 max-w-xl text-center text-xs leading-relaxed text-pretty">
+      <p className="text-primary/65 mx-auto mt-16 max-w-xl text-center text-xs leading-relaxed text-pretty">
         Vidik je to zgodbo samodejno sestavil iz {articles.length}{" "}
         {resolvePlural({
           count: articles.length,
@@ -229,7 +242,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
           dual: "člankov",
           plural: "člankov",
         })}{" "}
-        {providers.length}{" "}
+        iz {providers.length}{" "}
         {resolvePlural({
           count: providers.length,
           singular: "medija",
@@ -283,7 +296,7 @@ function RelatedStories({
                 <span className="text-primary group-hover:text-link line-clamp-3 block text-[0.95rem] leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
                   {related.title}
                 </span>
-                <span className="text-primary/50 mt-1 block text-xs">
+                <span className="text-primary/65 mt-1 block text-xs">
                   {related.providerCount} {sourcesNoun(related.providerCount)}
                   {related.lastPublishedAt && (
                     <>
@@ -294,6 +307,13 @@ function RelatedStories({
                     </>
                   )}
                 </span>
+                {related.biasDistribution && (
+                  <BiasBar
+                    distribution={related.biasDistribution}
+                    labels="row"
+                    className="mt-2"
+                  />
+                )}
               </span>
             </Link>
           </li>
@@ -347,7 +367,8 @@ function CoverageMeta({
 
   return (
     <div className="text-primary/70 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      <div className="flex items-center">
+      {/* Below lg the logos appear grouped by side under the split. */}
+      <div className="hidden items-center lg:flex">
         {shown.map((provider) => (
           <ProviderImage
             key={provider.key}
@@ -443,7 +464,7 @@ function KeyPoints({
         ))}
       </ul>
 
-      <p className="text-primary/50 mt-4 flex items-start gap-1.5 text-[11px] leading-snug">
+      <p className="text-primary/65 mt-4 flex items-start gap-1.5 text-[11px] leading-snug">
         <Sparkles className="mt-px size-3 shrink-0" />
         Samodejni povzetek poročanja. Lahko se posodobi, ko pridejo novi članki.
       </p>
@@ -459,8 +480,13 @@ function BulletSources({
   onClick: () => void;
 }) {
   if (articles.length === 0) return null;
-  const shown = articles.slice(0, 4);
-  const hidden = articles.length - shown.length;
+  // One chip per outlet: the same outlet cited twice on a bullet is noise.
+  const byOutlet = articles.filter(
+    (a, i) =>
+      articles.findIndex((b) => b.newsProviderKey === a.newsProviderKey) === i,
+  );
+  const shown = byOutlet.slice(0, 4);
+  const hidden = byOutlet.length - shown.length;
 
   return (
     <div className="mt-1.5 flex flex-wrap items-center gap-1">
@@ -470,7 +496,8 @@ function BulletSources({
             <a
               href={`#article-${article.id}`}
               onClick={onClick}
-              className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-[11px] font-semibold transition-colors"
+              aria-label={`${article.newsProvider.name}: ${article.title}`}
+              className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 flex min-h-8 items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1 text-xs font-semibold transition-colors"
             >
               <ProviderImage
                 provider={article.newsProvider}
@@ -485,7 +512,7 @@ function BulletSources({
         </Tooltip>
       ))}
       {hidden > 0 && (
-        <span className="text-primary/50 text-[11px] font-semibold">
+        <span className="text-primary/65 text-[11px] font-semibold">
           +{hidden}
         </span>
       )}
@@ -497,6 +524,8 @@ function CoverageTimeline({
   articles,
   side,
   onSideChange,
+  limit,
+  onMore,
   mentionCounts,
   oldestDate,
   newestDate,
@@ -506,6 +535,8 @@ function CoverageTimeline({
   newestDate: Date;
   side: SideFilter;
   onSideChange: (side: SideFilter) => void;
+  limit: number;
+  onMore: () => void;
   mentionCounts: Map<number, number>;
 }) {
   const counts = new Map<SideFilter, number>([["all", articles.length]]);
@@ -513,10 +544,30 @@ function CoverageTimeline({
     const key = biasSide(article.newsProvider.biasRating);
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  const visible =
+  // A filter with one usable option isn't a choice; hide it.
+  const sidesWithArticles = (["left", "center", "right"] as const).filter(
+    (key) => (counts.get(key) ?? 0) > 0,
+  ).length;
+  const filtered =
     side === "all"
       ? articles
       : articles.filter((a) => biasSide(a.newsProvider.biasRating) === side);
+  // Big stories ran to 9,000px on phones: show the newest few, then load
+  // more in batches. A tail of one or two isn't worth a button.
+  const collapsed = filtered.length > limit + 2;
+  const visible = collapsed ? filtered.slice(0, limit) : filtered;
+  // After "Pokaži še", move focus to the first newly shown article so
+  // keyboard readers continue where the list grew, not past it.
+  const [focusFrom, setFocusFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (focusFrom === null) return;
+    const first = visible[focusFrom];
+    if (first)
+      document
+        .getElementById(`article-${first.id}`)
+        ?.focus({ preventScroll: false });
+    setFocusFrom(null);
+  }, [focusFrom, visible]);
 
   return (
     <section aria-labelledby="coverage" className="min-w-0">
@@ -528,51 +579,57 @@ function CoverageTimeline({
           >
             Kako so poročali mediji
           </h2>
-          <p className="text-primary/60 mt-1 text-sm">
+          <p className="text-primary/70 mt-1 text-sm">
             {formatSlovenianSpan(oldestDate, newestDate)} · najnovejši na vrhu
           </p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Filtriraj po pristranskosti"
-          className="bg-primary/[0.06] grid w-full grid-cols-4 rounded-lg p-1 sm:flex sm:w-auto"
-        >
-          {biasSides.map(({ key, label, dot }) => {
-            const count = counts.get(key) ?? 0;
-            const active = side === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                disabled={count === 0}
-                onClick={() => onSideChange(key)}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 md:px-3",
-                  active
-                    ? "bg-surface-light text-primary shadow-xs"
-                    : "text-primary/60 hover:text-primary",
-                )}
-              >
-                {dot && (
-                  <span
-                    className={cn("size-2 rounded-full", biasKeyToColor(dot))}
-                  />
-                )}
-                {label}
-                <span className="text-primary/40 tabular-nums">{count}</span>
-              </button>
-            );
-          })}
-        </div>
+        {sidesWithArticles >= 2 && (
+          <div
+            role="group"
+            aria-label="Filtriraj po pristranskosti"
+            className="bg-primary/[0.06] grid w-full grid-cols-4 gap-1 rounded-lg p-1 sm:flex sm:w-auto"
+          >
+            {biasSides.map(({ key, label, dot }) => {
+              const count = counts.get(key) ?? 0;
+              const active = side === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={count === 0}
+                  onClick={() => onSideChange(key)}
+                  className={cn(
+                    "flex min-h-11 min-w-0 flex-wrap items-center justify-center gap-x-1.5 rounded-md px-1 py-1 text-sm leading-tight font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-10 sm:flex-nowrap sm:px-3 md:min-h-8 md:text-xs",
+                    active
+                      ? "bg-surface-light text-primary shadow-xs"
+                      : "text-primary/70 hover:text-primary",
+                  )}
+                >
+                  {dot && (
+                    <span
+                      className={cn(
+                        "size-2 shrink-0 rounded-full",
+                        biasKeyToColor(dot),
+                      )}
+                    />
+                  )}
+                  {label}
+                  <span className="text-primary/65 basis-full text-center text-xs tabular-nums sm:basis-auto sm:text-sm">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="space-y-8">
         {groupByDay(visible).map((group) => (
           <div key={`${group.dayKey}-${group.items[0].id}`}>
-            <h3 className="text-primary/50 mb-3 text-xs font-bold tracking-wider uppercase">
+            <h3 className="text-primary/65 mb-3 text-xs font-bold tracking-wider uppercase">
               {formatSlovenianWeekdayDate(group.date)}
             </h3>
             <ol className="border-primary/10 space-y-3 sm:ml-1.5 sm:border-l sm:pl-5 md:pl-6">
@@ -595,9 +652,27 @@ function CoverageTimeline({
           </div>
         ))}
       </div>
+      {collapsed && (
+        <button
+          type="button"
+          onClick={() => {
+            setFocusFrom(visible.length);
+            onMore();
+          }}
+          className="border-primary/15 text-primary hover:bg-primary/5 focus-visible:ring-electricblue mt-6 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {filtered.length - limit > TIMELINE_BATCH
+            ? `Pokaži še ${TIMELINE_BATCH} od ${filtered.length - limit}`
+            : `Pokaži še ${filtered.length - limit}`}
+          <ChevronDown aria-hidden className="size-4" />
+        </button>
+      )}
     </section>
   );
 }
+
+const TIMELINE_PREVIEW = 8;
+const TIMELINE_BATCH = 30;
 
 function StoryArticleCard({
   article,
@@ -619,7 +694,7 @@ function StoryArticleCard({
       outletKey={article.newsProviderKey}
       source="story"
       className={cn(
-        "group bg-surface-light border-primary/10 flex scroll-mt-24 gap-3 rounded-xl border p-3.5 shadow-xs transition-all duration-200 sm:gap-4 md:p-5 xl:scroll-mt-36",
+        "group bg-surface-light border-primary/10 flex gap-3 rounded-xl border p-3.5 shadow-xs transition-all duration-200 sm:gap-4 md:p-5",
         "hover:border-primary/25 hover:shadow-vidik",
         "target:ring-electricblue/60 target:ring-2",
       )}
@@ -633,24 +708,27 @@ function StoryArticleCard({
           <span className="text-primary font-bold">
             {article.newsProvider.name}
           </span>
-          <span
-            className={cn(
-              "rounded-sm px-1.5 py-px text-[10px] font-semibold uppercase",
-              biasKeyToColor(article.newsProvider.biasRating ?? ""),
-            )}
-          >
-            {biasKeyToLabel(article.newsProvider.biasRating ?? "")}
-          </span>
+          {/* Unrated outlets get no chip: "neznano" read as a broken tag. */}
+          {article.newsProvider.biasRating && (
+            <span
+              className={cn(
+                "rounded-sm px-1.5 py-px text-[11px] font-semibold uppercase",
+                biasKeyToColor(article.newsProvider.biasRating),
+              )}
+            >
+              {biasKeyToLabel(article.newsProvider.biasRating)}
+            </span>
+          )}
           <time
             dateTime={article.publishedAt}
-            className="text-primary/50 tabular-nums"
+            className="text-primary/65 tabular-nums"
           >
             {formatSlovenianTime(publishedAt)}
           </time>
           {article.isPaywalled && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="text-primary/50">
+                <span className="text-primary/65">
                   <DollarSign className="size-3.5" />
                 </span>
               </TooltipTrigger>
@@ -658,7 +736,7 @@ function StoryArticleCard({
             </Tooltip>
           )}
           {mentionCount > 0 && (
-            <span className="text-primary/60 flex items-center gap-1">
+            <span className="text-primary/70 flex items-center gap-1">
               <MessageCircle className="size-3.5" />
               {mentionCount}
             </span>
@@ -671,13 +749,13 @@ function StoryArticleCard({
         </h4>
 
         {article.summary && (
-          <p className="text-primary/65 mt-1.5 line-clamp-2 text-sm leading-relaxed text-pretty">
+          <p className="text-primary/65 mt-1.5 line-clamp-2 hidden text-sm leading-relaxed text-pretty sm:block">
             {article.summary}
           </p>
         )}
 
         {article.author && (
-          <p className="text-primary/45 mt-2 truncate text-xs">
+          <p className="text-primary/65 mt-2 truncate text-xs">
             {article.author}
           </p>
         )}
@@ -716,7 +794,7 @@ function SocialMentions({
         >
           Na družbenih omrežjih
         </h2>
-        <span className="text-primary/50 text-sm tabular-nums">
+        <span className="text-primary/65 text-sm tabular-nums">
           {mentions.length}{" "}
           {resolvePlural({
             count: mentions.length,
@@ -754,7 +832,7 @@ function SocialMentions({
                   <p className="text-primary group-hover:text-link line-clamp-2 text-sm leading-snug font-semibold transition-colors">
                     {mention.title ?? article?.title ?? mention.url}
                   </p>
-                  <p className="text-primary/50 mt-1 truncate text-xs">
+                  <p className="text-primary/65 mt-1 truncate text-xs">
                     {[
                       mention.community && `r/${mention.community}`,
                       mention.postedAt &&
@@ -764,7 +842,7 @@ function SocialMentions({
                       .join(" · ")}
                   </p>
                   {article && (
-                    <p className="text-primary/60 mt-auto flex items-center gap-1.5 pt-2 text-xs">
+                    <p className="text-primary/70 mt-auto flex items-center gap-1.5 pt-2 text-xs">
                       <ProviderImage
                         provider={article.newsProvider}
                         className="size-3.5 rounded-full object-contain"
@@ -794,49 +872,168 @@ function SocialMentions({
   );
 }
 
-/** One-line bias summary for narrow screens, where the full chart is too tall. */
-function BiasStrip({ articles }: { articles: StoryArticle[] }) {
-  const { leftPercent, centerPercent, rightPercent, totalCount } =
-    getBiasDistribution(articles);
-  if (totalCount === 0) return null;
-  const segments = [
-    { label: "Leva", percent: leftPercent, color: biasKeyToColor("left") },
-    {
-      label: "Center",
-      percent: centerPercent,
-      color: biasKeyToColor("center"),
-    },
-    { label: "Desna", percent: rightPercent, color: biasKeyToColor("right") },
-  ];
+const OUTLETS_PER_SIDE = 6;
+
+/**
+ * Who covered it, by side: the per-outlet view the desktop sidebar shows,
+ * compacted into three logo rows for phones and tablets.
+ */
+function OutletsBySide({ articles }: { articles: StoryArticle[] }) {
+  const bySide = { left: [], center: [], right: [] } as Record<
+    "left" | "center" | "right",
+    StoryArticle["newsProvider"][]
+  >;
+  const seen = new Set<string>();
+  for (const article of articles) {
+    const side = biasSide(article.newsProvider.biasRating);
+    if (!side || seen.has(article.newsProvider.key)) continue;
+    seen.add(article.newsProvider.key);
+    bySide[side].push(article.newsProvider);
+  }
+  const rows = [
+    { key: "left", label: "Leva" },
+    { key: "center", label: "Center" },
+    { key: "right", label: "Desna" },
+  ] as const;
 
   return (
-    <section
-      aria-label="Distribucija pristranskosti"
-      className="bg-surface-light text-surface-light-text rounded-lg border border-current/10 p-4 shadow-xs lg:hidden"
-    >
-      <div className="mb-2.5 flex items-center justify-between text-sm font-bold tracking-wide uppercase">
-        Pristranskost virov
-        <BiasInfoTooltip />
+    <dl className="mt-3 grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 text-sm lg:hidden">
+      {rows.map(({ key, label }) => {
+        const outlets = bySide[key];
+        const extra = outlets.length - OUTLETS_PER_SIDE;
+        return (
+          <div key={key} className="contents">
+            <dt className="text-primary/70 font-medium">{label}</dt>
+            <dd className="flex min-h-7 min-w-0 items-center gap-1">
+              {outlets.length === 0 ? (
+                <span className="text-primary/70">—</span>
+              ) : (
+                <>
+                  {outlets.slice(0, OUTLETS_PER_SIDE).map((provider) => (
+                    <ProviderImage
+                      key={provider.key}
+                      provider={provider}
+                      loading="lazy"
+                      title={provider.name}
+                      className="border-primary/10 size-7 shrink-0 rounded-full border bg-white object-contain"
+                    />
+                  ))}
+                  {extra > 0 && (
+                    <span className="text-primary/70 pl-1 text-xs font-semibold tabular-nums">
+                      +{extra}
+                    </span>
+                  )}
+                </>
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+const SIDE_GAP_LABEL = {
+  left: "Levi mediji o tem ne poročajo.",
+  center: "Sredinski mediji o tem ne poročajo.",
+  right: "Desni mediji o tem ne poročajo.",
+} as const;
+
+/**
+ * The story's coverage split, right under the headline: the one thing a
+ * reader comes to Vidik for, so it shouldn't wait below the photo and the
+ * summary. Links down to the per-outlet list.
+ */
+function CoverageSummary({ articles }: { articles: StoryArticle[] }) {
+  const dist = getBiasDistribution(articles);
+  if (dist.totalCount === 0) return null;
+  const segments = [
+    {
+      key: "left",
+      label: "Leva",
+      percent: dist.leftPercent,
+      count: dist.leftCount,
+    },
+    {
+      key: "center",
+      label: "Center",
+      percent: dist.centerPercent,
+      count: dist.centerCount,
+    },
+    {
+      key: "right",
+      label: "Desna",
+      percent: dist.rightPercent,
+      count: dist.rightCount,
+    },
+  ] as const;
+  // A missing side only means something once several rated outlets (not
+  // just several articles from one outlet) have reported. Judged on raw
+  // counts, not rounded percentages.
+  const ratedOutlets = new Set(
+    articles
+      .filter((a) => a.newsProvider.biasRating !== null)
+      .map((a) => a.newsProvider.key),
+  ).size;
+  const missing =
+    ratedOutlets >= 3 ? segments.find((s) => s.count === 0) : undefined;
+
+  return (
+    <section aria-labelledby="coverage-split" className="mt-4">
+      {/* Percentages count articles, not outlets: say so next to the counts. */}
+      <h2
+        id="coverage-split"
+        className="text-primary/65 mb-1 text-xs font-semibold tracking-wider uppercase"
+      >
+        Delež člankov po usmeritvi medija
+      </h2>
+      <div className="mb-2 flex items-baseline justify-between gap-3 text-sm tabular-nums">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          {segments.map((segment) => (
+            <span key={segment.key} className="font-semibold">
+              <span className="text-primary/65 font-medium">
+                {segment.label}
+              </span>{" "}
+              {segment.percent} %
+            </span>
+          ))}
+        </div>
+        <span className="-my-2 shrink-0">
+          <BiasInfoTooltip />
+        </span>
       </div>
-      <div className="flex h-2.5 overflow-hidden rounded-full">
+      <div
+        aria-hidden
+        className="bg-primary/10 flex h-2.5 gap-0.5 overflow-hidden rounded-full"
+      >
         {segments.map(
           (segment) =>
             segment.percent > 0 && (
               <div
-                key={segment.label}
-                className={cn(segment.color, "h-full border-0")}
+                key={segment.key}
+                className={cn("h-full", biasSegmentClass(segment.key))}
                 style={{ width: `${segment.percent}%` }}
               />
             ),
         )}
       </div>
-      <div className="mt-2 flex justify-between text-xs font-semibold">
-        {segments.map((segment) => (
-          <span key={segment.label}>
-            <span className="text-primary/60 font-medium">{segment.label}</span>{" "}
-            {segment.percent}%
+      <OutletsBySide articles={articles} />
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+        {missing ? (
+          <span className="text-primary/75 font-medium">
+            {SIDE_GAP_LABEL[missing.key]}
           </span>
-        ))}
+        ) : (
+          <span />
+        )}
+        {ratedOutlets >= 2 && (
+          <a
+            href="#coverage"
+            className="text-link -my-2 inline-flex min-h-10 items-center font-semibold hover:underline"
+          >
+            Primerjaj vire ↓
+          </a>
+        )}
       </div>
     </section>
   );
@@ -879,23 +1076,30 @@ function ShareButtons({ save }: { save: SaveableStory }) {
       });
   };
 
+  // Desktop browsers without Web Share copy the link instead of throwing.
   const handleShare = () => {
+    if (typeof navigator.share !== "function") return handleCopy();
     navigator
       .share({ title: document.title, url: window.location.href })
       .catch((e) => {
-        console.error("Failed to share: ", e);
+        if ((e as Error)?.name !== "AbortError")
+          console.error("Failed to share: ", e);
       });
   };
 
   const buttonClassName =
-    "text-primary rounded-md border border-current/20 bg-current/10 p-2 transition-colors hover:bg-current/15 focus:ring-2 focus:ring-current/50 focus:ring-offset-1 focus:outline-none active:bg-current/20";
+    "text-primary grid size-10 place-items-center rounded-md border border-current/20 bg-current/10 transition-colors hover:bg-current/15 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:ring-offset-1 focus-visible:outline-none active:bg-current/20";
 
   return (
     <div className="ml-auto flex items-center gap-1.5 normal-case">
       <div className="relative flex flex-col items-center">
         <Tooltip>
-          <TooltipTrigger className={buttonClassName} onClick={handleCopy}>
-            <Copy className="size-3" />
+          <TooltipTrigger
+            className={buttonClassName}
+            onClick={handleCopy}
+            aria-label="Kopiraj povezavo"
+          >
+            <Copy className="size-4" aria-hidden />
           </TooltipTrigger>
           <TooltipContent>Kopiraj povezavo</TooltipContent>
         </Tooltip>
@@ -909,8 +1113,12 @@ function ShareButtons({ save }: { save: SaveableStory }) {
         </span>
       </div>
       <Tooltip>
-        <TooltipTrigger onClick={handleShare} className={buttonClassName}>
-          <Share className="size-3" />
+        <TooltipTrigger
+          onClick={handleShare}
+          className={buttonClassName}
+          aria-label="Deli"
+        >
+          <Share className="size-4" aria-hidden />
         </TooltipTrigger>
         <TooltipContent>Deli</TooltipContent>
       </Tooltip>
@@ -922,8 +1130,9 @@ function ShareButtons({ save }: { save: SaveableStory }) {
           className={cn(buttonClassName, saved && "text-link")}
         >
           <Bookmark
-            className="size-3"
+            className="size-4"
             fill={saved ? "currentColor" : "none"}
+            aria-hidden
           />
         </TooltipTrigger>
         <TooltipContent>
@@ -946,11 +1155,9 @@ function HeroImageCarousel({
   title: string;
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true }, [
-    // Hold the current image while a mouse rests on the carousel, so it
-    // doesn't flip away right before the reader clicks an arrow.
-    Autoplay({ delay: 4500, stopOnInteraction: false, stopOnMouseEnter: true }),
-  ]);
+  // No autoplay: a rotating caption swapped out the link a reader was about
+  // to tap (or had focused). Readers swipe, or use the arrows and dots.
+  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
 
   useEffect(() => {
     if (!emblaApi) return;
@@ -992,13 +1199,11 @@ function HeroImageCarousel({
   const current = carouselItems[currentIndex % carouselItems.length];
   const selectSlide = (index: number) => {
     emblaApi?.scrollTo(index);
-    emblaApi?.plugins().autoplay?.reset();
   };
 
   const step = (direction: -1 | 1) => {
     if (direction < 0) emblaApi?.scrollPrev();
     else emblaApi?.scrollNext();
-    emblaApi?.plugins().autoplay?.reset();
   };
 
   return (
@@ -1119,7 +1324,8 @@ function CarouselDots({
           aria-label={`Slika ${index + 1}`}
           onClick={() => onSelect(index)}
           className={cn(
-            "h-1.5 rounded-full bg-white transition-all",
+            // The dot stays small; the ::after gives it a finger-sized target.
+            "relative h-1.5 rounded-full bg-white transition-all after:absolute after:-inset-x-1.5 after:-inset-y-3 after:content-['']",
             index === currentIndex ? "w-4" : "w-1.5 opacity-50",
           )}
         />

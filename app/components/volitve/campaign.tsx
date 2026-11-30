@@ -138,7 +138,7 @@ function CampaignChart({
               style={{ left: `${((i + 0.5) / days.length) * 100}%` }}
             >
               {MARKERS[d.day]}
-              <span className="text-primary/50 block font-normal">
+              <span className="text-primary/70 block font-normal">
                 {dayLabel(d.day)}
               </span>
             </span>
@@ -169,7 +169,7 @@ function DuelLine({
         <span className="group-hover:text-link font-bold">
           {race.municipality}
         </span>
-        <span className="text-primary/50 text-xs tabular-nums">
+        <span className="text-primary/70 text-xs tabular-nums">
           {num(A.headlines)} : {num(B.headlines)}
         </span>
       </span>
@@ -238,7 +238,7 @@ export function Campaign({
       </p>
       <div className="mt-6 mb-4 flex flex-wrap items-end justify-between gap-3">
         <SideLegend />
-        <p className="text-primary/60 text-sm tabular-nums">
+        <p className="text-primary/70 text-sm tabular-nums">
           Skupaj {num(total)} {clankov(total)}:{" "}
           {SIDES.map((s, i) => (
             <span key={s}>
@@ -262,14 +262,14 @@ export function Campaign({
           <h3 className="text-2xl font-bold tracking-tight">
             {formatDay(`${selected}T12:00:00Z`)}
           </h3>
-          <p className="text-primary/60 mt-1 text-sm tabular-nums">
+          <p className="text-primary/70 mt-1 text-sm tabular-nums">
             {num(sum(sel))} {clankov(sum(sel))} ·{" "}
             {SIDES.map((s) => `${SIDE_LABEL[s].toLowerCase()} ${sel[s]}`).join(
               ", ",
             )}
           </p>
           {dayStories.length === 0 && dayHeadlines.length === 0 ? (
-            <p className="text-primary/55 mt-6">
+            <p className="text-primary/70 mt-6">
               Ta dan ni bilo večjih volilnih zgodb. Izberite drug stolpec.
             </p>
           ) : (
@@ -283,7 +283,7 @@ export function Campaign({
               )}
               {dayHeadlines.length > 0 && (
                 <div className="mt-6">
-                  <h4 className="text-primary/60 text-sm font-semibold">
+                  <h4 className="text-primary/70 text-sm font-semibold">
                     Naslovi o kandidatih v mestnih občinah
                   </h4>
                   <div className="divide-primary/8 mt-1 divide-y">
@@ -301,7 +301,7 @@ export function Campaign({
           <h3 className="text-xl font-bold tracking-tight">
             Dvoboji v mestnih občinah
           </h3>
-          <p className="text-primary/60 mt-1 text-sm leading-snug">
+          <p className="text-primary/70 mt-1 text-sm leading-snug">
             V koliko člankih je bil kandidat omenjen v naslovu. Izberite dvoboj
             za podrobnosti.
           </p>

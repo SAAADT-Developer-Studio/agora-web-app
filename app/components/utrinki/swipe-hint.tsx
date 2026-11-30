@@ -16,7 +16,7 @@ export function SwipeHint({ reduced }: { reduced: boolean }) {
       className="motion-safe:animate-in motion-safe:fade-in pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-start bg-[linear-gradient(to_bottom,rgba(0,0,0,0.55),rgba(0,0,0,0.35)_60%,rgba(0,0,0,0.15))] pt-[16dvh]"
       role="status"
     >
-      <div className="relative h-56 w-28" aria-hidden>
+      <div className="relative h-56 w-28 pointer-fine:hidden" aria-hidden>
         {!reduced && (
           <span
             className="absolute top-8 bottom-14 left-1/2 w-2 origin-bottom -translate-x-1/2 rounded-full bg-gradient-to-t from-white/0 via-white/70 to-white/0"
@@ -37,7 +37,13 @@ export function SwipeHint({ reduced }: { reduced: boolean }) {
         </span>
       </div>
       <p className="mt-3 rounded-full bg-black/60 px-5 py-2.5 text-center text-[16px] leading-tight font-bold text-white ring-1 ring-white/15 backdrop-blur-md">
-        {reduced ? "Puščica navzdol za naprej" : "Povleci navzgor"}
+        {/* Mouse and trackpad readers get wheel/arrow wording, not a swipe. */}
+        <span className="pointer-fine:hidden">
+          {reduced ? "Puščica navzdol za naprej" : "Povleci navzgor"}
+        </span>
+        <span className="hidden pointer-fine:inline">
+          Kolešček ali puščica navzdol
+        </span>
         <span className="block text-[13px] font-semibold text-white/70">
           za naslednjo novico
         </span>

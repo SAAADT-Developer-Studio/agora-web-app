@@ -10,7 +10,7 @@ export function Page({
   className?: string;
 }) {
   return (
-    <div className={cn("mx-auto max-w-6xl px-1 pt-1 pb-12 md:pt-6", className)}>
+    <div className={cn("mx-auto max-w-6xl pt-1 pb-12 md:pt-6", className)}>
       {children}
     </div>
   );

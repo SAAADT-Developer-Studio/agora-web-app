@@ -20,28 +20,28 @@ type BiasCategory = {
 const biasCategories: BiasCategory[] = [
   {
     key: "left",
-    barColor: "bg-red-500",
-    textColor: "text-white",
+    barColor: "bg-[#FA2D36]",
+    textColor: "text-vidikblack",
   },
   {
     key: "center-left",
-    barColor: "bg-red-300",
-    textColor: "text-gray-800",
+    barColor: "bg-[#FF6166]",
+    textColor: "text-vidikblack",
   },
   {
     key: "center",
-    barColor: "bg-gray-300",
-    textColor: "text-gray-800",
+    barColor: "bg-[#FEFFFF] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.3)]",
+    textColor: "text-vidikblack",
   },
   {
     key: "center-right",
-    barColor: "bg-blue-400",
-    textColor: "text-gray-800",
+    barColor: "bg-[#52A1FF]",
+    textColor: "text-vidikblack",
   },
   {
     key: "right",
-    barColor: "bg-blue-500",
-    textColor: "text-white",
+    barColor: "bg-[#2D7EFF]",
+    textColor: "text-vidikblack",
   },
 ];
 
@@ -82,25 +82,25 @@ export function BiasDistribution({
       )}
     >
       <h2 className="flex items-center justify-between font-bold tracking-wide uppercase">
-        Distribucija Pristranskosti
+        Kdo poroča
         <BiasInfoTooltip />
       </h2>
 
       <div className="my-6 flex items-start justify-between">
         <div>
-          <div className="text-sm font-semibold tracking-wider text-red-400 uppercase">
+          <div className="text-sm font-semibold tracking-wider text-[#d81e27] uppercase dark:text-[#ff6b72]">
             Leva
           </div>
           <div className="text-xl font-bold">{leftPercent}%</div>
         </div>
         <div>
-          <div className="dark:text-primary text-sm font-semibold tracking-wider text-gray-500 uppercase">
+          <div className="text-primary/70 text-sm font-semibold tracking-wider uppercase">
             Center
           </div>
           <div className="text-center text-xl font-bold">{centerPercent}%</div>
         </div>
         <div>
-          <div className="text-sm font-semibold tracking-wider text-blue-400 uppercase">
+          <div className="text-sm font-semibold tracking-wider text-[#1a62d6] uppercase dark:text-[#6aa5ff]">
             Desna
           </div>
           <div className="text-right text-xl font-bold">{rightPercent}%</div>

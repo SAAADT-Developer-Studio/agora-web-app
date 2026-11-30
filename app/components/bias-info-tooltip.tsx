@@ -2,11 +2,6 @@ import * as React from "react";
 import { ChevronRight, CircleQuestionMark, ExternalLink } from "lucide-react";
 import { href, Link } from "react-router";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -15,56 +10,35 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "~/components/ui/dialog";
-import { useMediaQuery } from "~/hooks/use-media-query";
 import { Button } from "~/components/ui/button";
 import { cn } from "~/lib/utils";
 
 const biasRatings = [
-  { label: "Leva", color: "bg-red-500", textColor: "text-white" },
-  { label: "C. Leva", color: "bg-red-300", textColor: "text-gray-800" },
-  { label: "Center", color: "bg-gray-300", textColor: "text-gray-800" },
-  { label: "C. Desna", color: "bg-blue-400", textColor: "text-gray-800" },
-  { label: "Desna", color: "bg-blue-500", textColor: "text-white" },
+  { label: "Leva", color: "bg-[#FA2D36]", textColor: "text-vidikblack" },
+  { label: "C. Leva", color: "bg-[#FF6166]", textColor: "text-vidikblack" },
+  {
+    label: "Center",
+    color: "bg-[#FEFFFF] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.2)]",
+    textColor: "text-vidikblack",
+  },
+  { label: "C. Desna", color: "bg-[#52A1FF]", textColor: "text-vidikblack" },
+  { label: "Desna", color: "bg-[#2D7EFF]", textColor: "text-vidikblack" },
 ];
 
 export function BiasInfoTooltip({ iconClassName }: { iconClassName?: string }) {
   const [open, setOpen] = React.useState(false);
-  const isDesktop = useMediaQuery("(min-width: 768px)");
 
   const trigger = (
     <button
       type="button"
-      className="transition-opacity hover:opacity-70"
+      // A click-to-open dialog on every device: a hover tooltip never opened
+      // on touch tablets and couldn't hold its methodology link reachably.
+      className="-m-3 grid size-10 shrink-0 place-items-center rounded-full transition-opacity hover:opacity-70 focus-visible:ring-2 focus-visible:ring-current/40 focus-visible:outline-none"
       aria-label="Razlaga ocene pristranskosti"
     >
       <CircleQuestionMark className={cn("size-4", iconClassName)} />
     </button>
   );
-
-  if (isDesktop) {
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-        <TooltipContent side="top" className="max-w-xs">
-          <div>
-            <p className="mb-2 text-sm">
-              Pristranskost ocenjujemo na podlagi študij ali analize vzorca
-              člankov
-            </p>
-            <div className="flex justify-end">
-              <Link
-                to={href("/metodologija")}
-                className="text-link text-sm hover:underline"
-                onClick={() => setOpen(false)}
-              >
-                Več o metodologiji
-              </Link>
-            </div>
-          </div>
-        </TooltipContent>
-      </Tooltip>
-    );
-  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -119,7 +93,7 @@ export function BiasInfoTooltip({ iconClassName }: { iconClassName?: string }) {
                   <div className="font-medium">
                     Analiza pristranskosti v slovenskih medijih
                   </div>
-                  <div className="text-primary/60 text-xs">
+                  <div className="text-primary/70 text-xs">
                     Caporusso et al. (2024)
                   </div>
                 </div>
@@ -136,7 +110,7 @@ export function BiasInfoTooltip({ iconClassName }: { iconClassName?: string }) {
                   <div className="font-medium">
                     Medijski pluralizem in ideološka usmeritev
                   </div>
-                  <div className="text-primary/60 text-xs">
+                  <div className="text-primary/70 text-xs">
                     Besednjak Valič et al. (2023)
                   </div>
                 </div>

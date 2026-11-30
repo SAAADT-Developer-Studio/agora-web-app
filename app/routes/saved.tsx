@@ -17,7 +17,7 @@ import {
 export function meta({ location }: Route.MetaArgs) {
   return getSeoMetas({
     title: "Shranjeno | Vidik",
-    description: "Zgodbe, ki si jih shranil na tej napravi.",
+    description: "Shranjene zgodbe na tej napravi.",
     pathname: location.pathname,
     noindex: true,
   });
@@ -71,13 +71,16 @@ export default function SavedRoute() {
   return (
     <Page className="max-w-2xl">
       <PageHeader title="Shranjeno">
-        Zgodbe, ki si jih shranil. Shranjene so samo na tej napravi.
+        Shranjene zgodbe ostanejo samo na tej napravi.
       </PageHeader>
 
       {!mounted ? (
         <div className="space-y-3" aria-hidden>
           {[0, 1, 2].map((i) => (
-            <div key={i} className="bg-primary/5 h-20 animate-pulse rounded-xl" />
+            <div
+              key={i}
+              className="bg-primary/5 h-20 animate-pulse rounded-xl"
+            />
           ))}
         </div>
       ) : ids.length === 0 ? (
@@ -88,12 +91,12 @@ export default function SavedRoute() {
           <p className="text-primary mt-4 text-lg font-semibold">
             Še nič shranjenega
           </p>
-          <p className="text-primary/60 mt-1 max-w-sm text-[15px] leading-snug">
+          <p className="text-primary/70 mt-1 max-w-sm text-[15px] leading-snug">
             Tapni zaznamek na zgodbi ali v Utrinkih in zgodba bo počakala tukaj.
           </p>
           <Link
             to="/utrinki"
-            className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0084e5] px-5 font-bold text-white transition-colors hover:bg-[#1a92ec]"
+            className="mt-5 inline-flex h-11 items-center rounded-xl bg-[#0070c4] px-5 font-bold text-white transition-colors hover:bg-[#005fa8]"
           >
             Odpri Utrinke
           </Link>
@@ -119,7 +122,7 @@ export default function SavedRoute() {
               <section key={group} aria-labelledby={`saved-${group}`}>
                 <h2
                   id={`saved-${group}`}
-                  className="text-surface-text/50 text-[12px] font-bold tracking-[0.08em] uppercase"
+                  className="text-surface-text/70 text-[12px] font-bold tracking-[0.08em] uppercase"
                 >
                   {group}
                 </h2>

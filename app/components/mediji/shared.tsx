@@ -21,7 +21,7 @@ export const BIAS_ORDER = Object.values(BiasRatingKey) as BiasRating[];
 export const BIAS_FILL: Record<BiasRating, string> = {
   left: "bg-[#FA2D36]",
   "center-left": "bg-[#FF6166]",
-  center: "bg-[#FEFFFF] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.18)]",
+  center: "bg-[#FEFFFF] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.3)]",
   "center-right": "bg-[#52A1FF]",
   right: "bg-[#2D7EFF]",
 };
@@ -144,7 +144,7 @@ export function LimitedDataNote({ className }: { className?: string }) {
     <span
       title="Članke tega medija trenutno zajemamo le delno, zato so številke nezanesljive."
       className={cn(
-        "text-primary/60 inline-flex items-center rounded-md border border-dashed border-current/30 px-1.5 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap",
+        "text-primary/70 inline-flex items-center rounded-md border border-dashed border-current/30 px-1.5 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap",
         className,
       )}
     >
@@ -263,7 +263,8 @@ export function InfoTip({
           type="button"
           aria-label={`Kaj pomeni: ${label}`}
           onClick={() => setOpen((o) => !o)}
-          className="text-primary/45 hover:text-primary inline-flex size-4 shrink-0 items-center justify-center rounded-full"
+          // 40px hit area around a 14px glyph; negative margin keeps the layout.
+          className="text-primary/65 hover:text-primary -m-3 inline-flex size-10 shrink-0 items-center justify-center rounded-full"
         >
           <Info className="size-3.5" />
         </button>

@@ -208,7 +208,7 @@ export function StoryCard({
           <span className="rounded-md bg-[#0084e5] px-2 py-0.5 text-[11px] leading-4 font-extrabold tracking-[0.6px] text-white uppercase">
             {story.categoryLabel}
           </span>
-          <span className="text-surface-text/60 text-[12px] font-semibold">
+          <span className="text-surface-text/70 text-[12px] font-semibold">
             {shortAgo(story.updatedAt, now)}
           </span>
         </p>
@@ -259,7 +259,7 @@ export function StoryCard({
           <Link
             to={story.storyPath}
             onClick={onOpenStory}
-            className="@container inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0084e5] px-2.5 py-1 text-center text-sm font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,132,229,0.7)] transition-colors hover:bg-[#1a92ec] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+            className="@container inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0070c4] px-2.5 py-1 text-center text-sm font-bold text-white shadow-[0_8px_24px_-6px_rgba(0,112,196,0.7)] transition-colors hover:bg-[#005fa8] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
           >
             <span className="leading-tight text-balance @[9rem]:text-base">
               Poglej vse vidike
@@ -317,7 +317,7 @@ export function BiasBar({
       <p
         className={cn(
           "text-[11px] font-semibold",
-          adaptive ? "text-surface-text/60" : "text-[#f3f8fe]/70",
+          adaptive ? "text-surface-text/70" : "text-[#f3f8fe]/70",
           className,
         )}
       >

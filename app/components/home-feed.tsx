@@ -47,18 +47,36 @@ export function HomeFeed({
 
   const rail = useMemo(() => railStories(articles.home, articles), [articles]);
 
+  // A story already shown in the top block or in blindspots isn't repeated
+  // in the category sections below.
+  const blindspots = articles.blindspots ?? EMPTY_BLINDSPOTS;
+  const shown = useMemo(
+    () =>
+      new Set(
+        [
+          // The five lead cards shown at every width (the sixth is lg-only).
+          ...articles.home.slice(0, 5),
+          ...blindspots.left,
+          ...blindspots.right,
+        ].map((a) => a.id),
+      ),
+    [articles.home, blindspots],
+  );
+
   return (
     <div className="grid grid-cols-1 gap-3 pb-8 sm:grid-cols-2 md:gap-5 lg:grid-cols-3">
       <UtrinkiRail stories={rail} />
-      <ElectionBanner coverage={election} />
       <HeroArticles articles={articles.home} />
+      {/* After the top stories: the temporary campaign strip shouldn't push
+          the lead stories' coverage below the first phone screen. */}
+      <ElectionBanner coverage={election} />
 
-      <Blindspots blindspots={articles.blindspots ?? EMPTY_BLINDSPOTS} />
+      <Blindspots blindspots={blindspots} />
 
       {config.categories.map((category) => (
         <CategorySection
           key={category.key}
-          articles={articles[category.key]}
+          articles={articles[category.key].filter((a) => !shown.has(a.id))}
           categoryKey={category.key}
           sideSection={sideSections[category.key] ?? undefined}
         />

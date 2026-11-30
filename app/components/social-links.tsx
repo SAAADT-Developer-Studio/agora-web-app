@@ -46,7 +46,7 @@ export function SocialLinks({
           rel="noreferrer"
           aria-label={name}
           className={cn(
-            "text-surface-text/60 hover:text-surface-text hover:bg-primary/5 grid size-9 place-items-center rounded-full transition-colors",
+            "text-surface-text/70 hover:text-surface-text hover:bg-primary/5 grid size-11 place-items-center rounded-full transition-colors",
             linkClassName,
           )}
         >

@@ -151,7 +151,7 @@ export function headers() {
 
 export default function ContactPage({}: Route.ComponentProps) {
   return (
-    <div className="mx-auto max-w-6xl px-1 pt-2 pb-32 md:pt-8">
+    <div className="mx-auto max-w-6xl pt-2 pb-12 md:pt-8">
       <div className="max-w-2xl">
         <header>
           <h1 className="text-primary text-[2.1rem] leading-[1.05] font-bold tracking-tight text-balance md:text-6xl">
@@ -167,7 +167,7 @@ export default function ContactPage({}: Route.ComponentProps) {
           <FeedbackForm />
         </div>
 
-        <p className="text-primary/60 mt-8 text-[15px]">
+        <p className="text-primary/70 mt-8 text-[15px]">
           Raje po e-pošti? Piši na{" "}
           <a
             href={`mailto:${CONTACT_EMAIL}`}
@@ -290,10 +290,10 @@ function FeedbackForm() {
               <label
                 key={k.key}
                 className={cn(
-                  "has-focus-visible:ring-primary/40 cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors duration-200 select-none has-focus-visible:ring-2",
+                  "has-focus-visible:ring-primary/40 flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-semibold transition-colors duration-200 select-none has-focus-visible:ring-2",
                   kind === k.key
                     ? "bg-primary text-primary-text"
-                    : "text-primary/60 hover:bg-primary/[0.06] hover:text-primary",
+                    : "text-primary/70 hover:bg-primary/[0.06] hover:text-primary",
                 )}
               >
                 <input
@@ -326,7 +326,7 @@ function FeedbackForm() {
           aria-errormessage={
             fieldError === "message" && error ? ids.error : undefined
           }
-          className="text-primary placeholder:text-primary/35 block min-h-52 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-lg leading-relaxed outline-none md:px-6"
+          className="text-primary placeholder:text-primary/70 block min-h-52 w-full resize-none bg-transparent px-4 pt-4 pb-2 text-lg leading-relaxed outline-none md:px-6"
         />
 
         <div className="border-primary/[0.08] border-t px-4 py-3 md:px-6">
@@ -355,13 +355,13 @@ function FeedbackForm() {
               aria-errormessage={
                 fieldError === "email" && error ? ids.error : undefined
               }
-              className="text-primary placeholder:text-primary/40 dark:aria-invalid:decoration-leftred h-11 w-full min-w-0 shrink-0 bg-transparent text-[15px] outline-none aria-invalid:underline aria-invalid:decoration-red-700 aria-invalid:decoration-wavy aria-invalid:underline-offset-4 sm:w-auto sm:flex-1"
+              className="text-primary placeholder:text-primary/70 dark:aria-invalid:decoration-leftred focus-visible:border-primary/40 h-11 w-full min-w-0 shrink-0 border-b border-transparent bg-transparent text-[15px] outline-none aria-invalid:underline aria-invalid:decoration-red-700 aria-invalid:decoration-wavy aria-invalid:underline-offset-4 sm:w-auto sm:flex-1"
             />
             <div className="flex items-center justify-between gap-4 sm:justify-end">
               {length > MESSAGE_MAX - 500 && (
                 <span
                   className={cn(
-                    "text-primary/50 text-sm tabular-nums",
+                    "text-primary/70 text-sm tabular-nums",
                     length >= MESSAGE_MAX && "dark:text-leftred text-red-700",
                   )}
                 >

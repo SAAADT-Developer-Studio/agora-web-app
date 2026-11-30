@@ -33,7 +33,7 @@ function Steps({ phase }: { phase: ElectionPhase }) {
           aria-current={i === currentIndex ? "step" : undefined}
           className={cn(
             "border-primary/12 border-l-2 py-2 pl-3 sm:border-t-2 sm:border-l-0 sm:pt-3 sm:pl-0",
-            i < currentIndex && "text-primary/45",
+            i < currentIndex && "text-primary/65",
             i === currentIndex && "border-primary",
           )}
         >
@@ -109,7 +109,7 @@ export function ElectionPage({
         <Campaign coverage={coverage} today={today} onSelectRace={showRace} />
       </section>
 
-      <section id="dvoboji" className="mt-20 scroll-mt-20 md:mt-28">
+      <section id="dvoboji" className="mt-20 md:mt-28">
         <Races coverage={coverage} selected={race} onSelect={pickTab} />
       </section>
 

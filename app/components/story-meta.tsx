@@ -2,7 +2,7 @@ import { ProviderImage } from "~/components/provider-image";
 import { getCategory, isCategoryKey } from "~/config";
 import { cn } from "~/lib/utils";
 import type { BiasDistribution } from "~/lib/services/ranking";
-import { biasKeyToColor } from "~/utils/biasKeyToColor";
+import { biasSegmentClass } from "~/utils/biasKeyToColor";
 import { RelativeTime } from "~/components/render-clock";
 
 /** "POLITIKA" → "Politika"; unknown keys fall back to the raw tag. */
@@ -77,15 +77,19 @@ export function StoryMetaLine({
       )}
     >
       <SourceStack providerKeys={providerKeys} className={stackClassName} />
-      <span className="truncate">
-        {articlesLabel(numberOfArticles)} · {sourcesLabel(providerKeys.length)}
-        {lastPublishedAt && (
-          <>
-            {" · "}
-            <RelativeTime date={lastPublishedAt} />
-          </>
-        )}
+      {/* Counts may truncate; the update time never does. Phones drop the
+          article count to make room. */}
+      <span className="min-w-0 truncate">
+        <span className="hidden sm:inline">
+          {articlesLabel(numberOfArticles)} ·{" "}
+        </span>
+        {sourcesLabel(providerKeys.length)}
       </span>
+      {lastPublishedAt && (
+        <span className="-ml-1 shrink-0 whitespace-nowrap">
+          · <RelativeTime date={lastPublishedAt} />
+        </span>
+      )}
     </span>
   );
 }
@@ -103,7 +107,9 @@ export function BiasBar({
   className,
 }: {
   distribution: BiasDistribution;
-  labels?: boolean;
+  /** `true`: each percent over its segment (wide tiles). `"row"`: all three
+   * sides on one line, readable however small a segment is. */
+  labels?: boolean | "row";
   className?: string;
 }) {
   const percents = {
@@ -120,7 +126,20 @@ export function BiasBar({
   return (
     <div className={cn("w-full", className)}>
       {/* Labels share the bar's widths and gap so each sits over its segment. */}
-      {labels && distribution.totalCount > 0 && (
+      {labels === "row" && distribution.totalCount > 0 && (
+        <div
+          aria-hidden
+          className="mb-1 flex flex-wrap gap-x-3 text-xs font-semibold whitespace-nowrap tabular-nums"
+        >
+          {sides.map((side) => (
+            <span key={side.key}>
+              <span className="opacity-70">{side.label}</span>{" "}
+              {percents[side.key]} %
+            </span>
+          ))}
+        </div>
+      )}
+      {labels === true && distribution.totalCount > 0 && (
         <div
           aria-hidden
           className="mb-1.5 flex gap-0.5 text-xs font-semibold tabular-nums"
@@ -142,7 +161,7 @@ export function BiasBar({
       <div
         role="img"
         aria-label={`Pokritost: ${label}`}
-        className="flex h-1.5 gap-0.5 overflow-hidden rounded-full"
+        className="flex h-2 gap-0.5 overflow-hidden rounded-full"
       >
         {distribution.totalCount === 0 ? (
           <div className="h-full w-full bg-current/20" />
@@ -150,7 +169,7 @@ export function BiasBar({
           visible.map((side) => (
             <div
               key={side.key}
-              className={cn("h-full border-0", biasKeyToColor(side.key))}
+              className={cn("h-full", biasSegmentClass(side.key))}
               style={{ width: `${percents[side.key]}%` }}
             />
           ))

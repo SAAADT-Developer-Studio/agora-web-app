@@ -180,7 +180,7 @@ export function CoverageExplorer({
               {o.biasRating ? (
                 <Swatch rating={o.biasRating} className="size-2" />
               ) : (
-                <span className="text-primary/50 font-medium">brez ocene</span>
+                <span className="text-primary/70 font-medium">brez ocene</span>
               )}
             </button>
           );
@@ -255,7 +255,7 @@ export function StudyList({ className }: { className?: string }) {
             rel="noopener noreferrer"
             className="group grid gap-1 py-4 sm:grid-cols-[7rem_1fr] sm:gap-6"
           >
-            <span className="text-primary/60 text-sm font-medium tabular-nums">
+            <span className="text-primary/70 text-sm font-medium tabular-nums">
               {s.authors.split(" ")[0]} {s.year}
             </span>
             <span>

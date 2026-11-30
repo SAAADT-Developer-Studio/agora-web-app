@@ -114,16 +114,16 @@ export function UtrinkiRail({ stories: pool }: { stories: RailStory[] }) {
   return (
     <nav
       aria-label="Utrinki"
-      className="col-span-full -mx-3 -mt-1 md:mx-0 md:mt-0"
+      className="col-span-full -mx-4 -mt-1 md:mx-0 md:mt-0"
     >
-      <ul className="flex snap-x scroll-px-3 gap-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:scroll-px-0 md:gap-4 md:px-0 [&::-webkit-scrollbar]:hidden">
+      <ul className="flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pt-0.5 pb-1 [scrollbar-width:none] md:scroll-px-0 md:gap-4 md:px-0 [&::-webkit-scrollbar]:hidden">
         <li className="snap-start">
           <Link
             to="/utrinki"
             prefetch="intent"
-            className="flex w-[68px] flex-col items-center gap-1.5 focus-visible:outline-none"
+            className="group flex w-[68px] flex-col items-center gap-1.5 focus-visible:outline-none"
           >
-            <span className="grid size-[64px] place-items-center rounded-full bg-[#0084e5] text-white shadow-[0_6px_16px_-6px_rgba(0,132,229,0.8)]">
+            <span className="group-focus-visible:ring-offset-surface grid size-[64px] place-items-center rounded-full bg-[#0074cc] text-white shadow-[0_6px_16px_-6px_rgba(0,132,229,0.8)] group-focus-visible:ring-2 group-focus-visible:ring-[#0084e5] group-focus-visible:ring-offset-2">
               <Play
                 className="size-6 translate-x-[1px] fill-current"
                 aria-hidden
@@ -168,8 +168,8 @@ export function UtrinkiRail({ stories: pool }: { stories: RailStory[] }) {
                 </span>
                 <span
                   className={cn(
-                    "line-clamp-2 text-center text-[11px] leading-[13px] font-semibold first-letter:uppercase",
-                    watched && "text-surface-text/55",
+                    "line-clamp-2 text-center text-xs leading-[14px] font-semibold first-letter:uppercase",
+                    watched && "text-surface-text/70",
                   )}
                 >
                   {story.title}

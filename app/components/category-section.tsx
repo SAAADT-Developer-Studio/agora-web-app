@@ -26,7 +26,7 @@ export function SectionHeading({
           {title}
         </h2>
         {description && (
-          <p className="text-primary/60 mt-1 text-sm text-pretty">
+          <p className="text-primary/70 mt-1 text-sm text-pretty">
             {description}
           </p>
         )}
@@ -56,7 +56,7 @@ export default function CategorySection({
         action={
           <Link
             to={href("/:category", { category: categoryKey })}
-            className="text-primary/60 hover:text-link group flex shrink-0 items-center gap-1 text-sm font-semibold transition-colors"
+            className="text-primary/70 hover:text-link group -my-2 flex min-h-10 shrink-0 items-center gap-1 text-sm font-semibold transition-colors"
           >
             Vse novice
             <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -64,19 +64,24 @@ export default function CategorySection({
         }
       />
       {!sideSection ? (
+        // Whole rows of the 3-column desktop grid: 6 or 3, not a ragged 5.
         articles
-          .slice(0, 6)
-          .map((article) => <Article key={article.id} {...article} />)
+          .slice(0, articles.length >= 6 ? 6 : Math.min(articles.length, 3))
+          .map((article) => (
+            <Article key={article.id} {...article} section={categoryKey} />
+          ))
       ) : (
-        <>
-          {articles.slice(0, 2).map((article) => (
-            <Article key={article.id} {...article} />
-          ))}
-          {sideSection}
-          {articles.slice(2, 4).map((article) => (
-            <Article key={article.id} {...article} />
-          ))}
-        </>
+        // Own grid so the side card sits beside the 2×2 stories on desktop
+        // (sized to them) and after them on phones, instead of splitting the
+        // section or hanging into an empty third row.
+        <div className="col-span-full grid grid-cols-1 gap-3 md:gap-5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-5 lg:col-span-2">
+            {articles.slice(0, 4).map((article) => (
+              <Article key={article.id} {...article} section={categoryKey} />
+            ))}
+          </div>
+          <div className="flex min-w-0 [&>*]:flex-1">{sideSection}</div>
+        </div>
       )}
     </section>
   );

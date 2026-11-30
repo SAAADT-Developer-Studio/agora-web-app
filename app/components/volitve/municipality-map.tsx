@@ -147,7 +147,7 @@ function RaceAnswer({
               index={i}
               firstRound={c.firstRound}
               short
-              className="text-primary/55 text-right text-sm tabular-nums"
+              className="text-primary/70 text-right text-sm tabular-nums"
             />
           </li>
         ))}
@@ -167,7 +167,7 @@ function RaceAnswer({
 function LocalAnswer({ local }: { local: LocalCoverage | undefined }) {
   if (!local || local.headlines === 0) {
     return (
-      <p className="text-primary/60 mt-3 text-sm leading-snug">
+      <p className="text-primary/70 mt-3 text-sm leading-snug">
         Mediji, ki jih spremljamo, o volitvah v tej občini v naslovih niso
         pisali.
       </p>
@@ -175,7 +175,7 @@ function LocalAnswer({ local }: { local: LocalCoverage | undefined }) {
   }
   return (
     <div className="mt-3">
-      <p className="text-primary/60 text-sm">
+      <p className="text-primary/70 text-sm">
         {num(local.headlines)} {clankov(local.headlines)} o volitvah v občini.
         Zadnji:
       </p>
@@ -289,7 +289,7 @@ export function MunicipalityFinder({
             onKeyDown={(e) => {
               if (e.key === "Enter" && matches[0]) pick(matches[0]);
             }}
-            className="bg-surface-light border-primary/15 focus:border-link placeholder:text-primary/45 h-12 w-full rounded-xl border pr-4 pl-11 text-base outline-none"
+            className="bg-surface-light border-primary/15 focus:border-link placeholder:text-primary/70 h-12 w-full rounded-xl border pr-4 pl-11 text-base outline-none"
           />
         </div>
         {matches.length > 0 && (
@@ -308,7 +308,7 @@ export function MunicipalityFinder({
           </ul>
         )}
         {q.length >= 2 && matches.length === 0 && !picked && (
-          <p className="text-primary/60 mt-3 text-sm">
+          <p className="text-primary/70 mt-3 text-sm">
             Take občine ne najdemo.
           </p>
         )}
@@ -321,7 +321,7 @@ export function MunicipalityFinder({
               onShowRace={onShowRace}
             />
           ) : (
-            <p className="text-primary/60 text-[15px] leading-snug">
+            <p className="text-primary/70 text-[15px] leading-snug">
               V prvem krogu so župana izvolili v{" "}
               {FIRST_ROUND_FACTS.decidedMunicipalities} občinah. V{" "}
               {FIRST_ROUND_FACTS.runoffMunicipalities}{" "}

@@ -1,6 +1,7 @@
 import { ErrorComponent } from "~/components/error-component";
 import type { Route } from "./+types/category";
 import { isCategoryKey, type CategoryKeyValue } from "~/config";
+import { categoryLabel } from "~/components/story-meta";
 import { data, Link } from "react-router";
 import { useMediaQuery } from "~/hooks/use-media-query";
 import HeroArticles from "~/components/hero-articles";
@@ -117,45 +118,50 @@ export default function CategoryPage({
   }
   const category = params.category;
 
-  const { data, fetchNextPage, isFetchingNextPage, hasNextPage } =
-    useInfiniteQuery({
-      queryKey: ["category", category],
-      queryFn: ({ pageParam }) =>
-        fetchCategoryData(category, pageParam ?? 0, 21),
-      getNextPageParam: (lastPage, allPages) => {
-        if (lastPage.articles.length === 21) {
-          return allPages.length * 21;
-        } else {
-          return undefined;
-        }
-      },
-      initialPageParam: 0,
-      initialData: { pages: [{ articles }], pageParams: [0] },
-      staleTime: 3 * 60 * 1000,
-    });
+  const {
+    data,
+    fetchNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    hasNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["category", category],
+    queryFn: ({ pageParam }) => fetchCategoryData(category, pageParam ?? 0, 21),
+    getNextPageParam: (lastPage, allPages) => {
+      if (lastPage.articles.length === 21) {
+        return allPages.length * 21;
+      } else {
+        return undefined;
+      }
+    },
+    initialPageParam: 0,
+    initialData: { pages: [{ articles }], pageParams: [0] },
+    staleTime: 3 * 60 * 1000,
+  });
 
   const isLarge = useMediaQuery("(min-width: 64rem)");
   const sliceEnd = isLarge ? 6 : 5;
 
   return (
-    <div className="">
-      <div className="mb-6 flex items-center gap-2 text-sm text-gray-400">
-        <Link to="/" className="hover:text-surface-text uppercase">
-          Domov
-        </Link>
-        <span className="text-surface-text">·</span>
-        <h1 className="text-surface-text uppercase">{category}</h1>
+    <div>
+      <div className="mb-5 md:mb-8">
+        <h1 className="text-primary text-[1.65rem] leading-tight font-bold tracking-tight md:text-4xl">
+          {categoryLabel(category)}
+        </h1>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-6 lg:grid-cols-3">
-        <HeroArticles articles={data.pages[0].articles.slice(0, sliceEnd)} />
+        <HeroArticles
+          articles={data.pages[0].articles.slice(0, sliceEnd)}
+          section={category}
+        />
         {data.pages[0].articles.slice(sliceEnd).map((article) => (
-          <Article key={article.id} {...article} />
+          <Article key={article.id} {...article} section={category} />
         ))}
         {data.pages
           .slice(1)
           .map((page) =>
             page.articles.map((article) => (
-              <Article key={article.id} {...article} />
+              <Article key={article.id} {...article} section={category} />
             )),
           )}
         {isFetchingNextPage &&
@@ -165,6 +171,7 @@ export default function CategoryPage({
         loadedPages={data.pages.length}
         hasNextPage={hasNextPage}
         isFetching={isFetchingNextPage}
+        failed={isFetchNextPageError}
         onLoad={fetchNextPage}
       />
     </div>
@@ -175,7 +182,7 @@ function TileSkeleton() {
   return (
     <div
       aria-hidden
-      className="border-primary/10 bg-primary/[0.05] h-[240px] rounded-xl border motion-safe:animate-pulse"
+      className="border-primary/10 bg-primary/[0.05] h-[96px] rounded-xl border motion-safe:animate-pulse sm:h-[240px]"
     />
   );
 }
@@ -187,15 +194,18 @@ function LoadMore({
   loadedPages,
   hasNextPage,
   isFetching,
+  failed,
   onLoad,
 }: {
   loadedPages: number;
   hasNextPage: boolean;
   isFetching: boolean;
+  failed: boolean;
   onLoad: () => void;
 }) {
   const sentinelRef = useRef<HTMLDivElement>(null);
-  const autoLoad = hasNextPage && loadedPages < AUTO_LOAD_PAGES;
+  // A failed page stops auto-loading so the sentinel doesn't retry in a loop.
+  const autoLoad = hasNextPage && loadedPages < AUTO_LOAD_PAGES && !failed;
 
   useEffect(() => {
     const node = sentinelRef.current;
@@ -213,7 +223,7 @@ function LoadMore({
   if (!hasNextPage) {
     if (loadedPages < 2) return null;
     return (
-      <p className="text-primary/50 mt-10 flex items-center gap-4 text-sm font-medium">
+      <p className="text-primary/70 mt-10 flex items-center gap-4 text-sm font-medium">
         <span className="bg-primary/10 h-px flex-1" />
         To so vse zgodbe
         <span className="bg-primary/10 h-px flex-1" />
@@ -226,18 +236,25 @@ function LoadMore({
   }
 
   return (
-    <div className="mt-10 flex items-center gap-4">
-      <span className="bg-primary/10 h-px flex-1" />
-      <button
-        type="button"
-        onClick={() => onLoad()}
-        disabled={isFetching}
-        className="border-primary/15 text-primary/80 hover:border-primary/30 hover:bg-primary/5 hover:text-primary focus-visible:ring-electricblue focus-visible:ring-offset-surface inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
-      >
-        {isFetching ? "Nalagam …" : "Več zgodb"}
-        <ChevronDown aria-hidden className="size-4" />
-      </button>
-      <span className="bg-primary/10 h-px flex-1" />
+    <div className="mt-10 flex flex-col items-center gap-3">
+      {failed && !isFetching && (
+        <p role="status" className="text-primary/75 text-sm">
+          Več zgodb ni bilo mogoče naložiti.
+        </p>
+      )}
+      <div className="flex w-full items-center gap-4">
+        <span className="bg-primary/10 h-px flex-1" />
+        <button
+          type="button"
+          onClick={() => onLoad()}
+          disabled={isFetching}
+          className="border-primary/15 text-primary/80 hover:border-primary/30 hover:bg-primary/5 hover:text-primary focus-visible:ring-electricblue focus-visible:ring-offset-surface inline-flex min-h-11 items-center gap-1.5 rounded-full border px-5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
+        >
+          {isFetching ? "Nalagam …" : failed ? "Poskusi znova" : "Več zgodb"}
+          <ChevronDown aria-hidden className="size-4" />
+        </button>
+        <span className="bg-primary/10 h-px flex-1" />
+      </div>
     </div>
   );
 }
@@ -248,8 +265,8 @@ export function meta({
 }: Route.MetaArgs): Route.MetaDescriptors {
   if (!isCategoryKey(params.category)) {
     return getSeoMetas({
-      title: "Kategorija ni najdena | Vidik",
-      description: "Zahtevana kategorija ne obstaja.",
+      title: "Stran ni najdena | Vidik",
+      description: "Zahtevana stran ne obstaja.",
       pathname: location.pathname,
       noindex: true,
       includeSiteSchema: false,

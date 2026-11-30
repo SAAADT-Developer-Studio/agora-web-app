@@ -192,14 +192,14 @@ function ScaleTrack({ className }: { className?: string }) {
 export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
   const sorted = [...outlets].sort(byReach);
   const unrated = sorted.filter((o) => !o.biasRating);
-  const [selectedKey, setSelectedKey] = useState<string | null>(
-    () => sorted.find((o) => o.biasRating)?.key ?? null,
-  );
+  // Nothing open until the reader picks an outlet: a pre-opened card split
+  // the first column on phones.
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const selected = outlets.find((o) => o.key === selectedKey) ?? null;
 
   return (
-    <section id="mediji" aria-label="Mediji po oceni" className="scroll-mt-6">
-      <div className="grid gap-x-5 gap-y-10 md:grid-cols-5">
+    <section id="mediji" aria-label="Mediji po oceni">
+      <div className="grid gap-x-5 gap-y-10 lg:grid-cols-5">
         {SCALE.map((s) => {
           const members = sorted.filter((o) => o.biasRating === s.key);
           return (
@@ -209,14 +209,14 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
                 <h2 className="text-primary text-lg font-bold tracking-tight">
                   {s.label}
                 </h2>
-                <span className="text-primary/50 text-sm tabular-nums">
+                <span className="text-primary/70 text-sm tabular-nums">
                   {members.length}
                 </span>
               </div>
-              <p className="text-primary/60 mb-4 text-[13px] leading-snug md:min-h-[5.2rem]">
+              <p className="text-primary/70 mb-4 text-[13px] leading-snug lg:min-h-[5.2rem]">
                 {s.description}
               </p>
-              <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-1">
+              <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
                 {members.map((o, i) => {
                   const picked = members.findIndex(
                     (m) => m.key === selectedKey,
@@ -235,7 +235,7 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
                         </div>
                       )}
                       {selected && i === rowEnd(picked, 3, members.length) && (
-                        <div className="col-span-full hidden sm:block md:hidden">
+                        <div className="col-span-full hidden sm:block lg:hidden">
                           <OutletDetail outlet={selected} />
                         </div>
                       )}
@@ -249,13 +249,13 @@ export function OutletAtlas({ outlets }: { outlets: AtlasOutlet[] }) {
       </div>
 
       {selected?.biasRating && (
-        <div className="mt-8 hidden md:block">
+        <div className="mt-8 hidden lg:block">
           <OutletDetail outlet={selected} />
         </div>
       )}
 
       {unrated.length > 0 && (
-        <p className="text-primary/60 mt-6 text-sm">
+        <p className="text-primary/70 mt-6 text-sm">
           Brez ocene: {unrated.map((o) => o.name).join(", ")}. Pri izračunu
           pokritosti zgodb ne štejejo.
         </p>
@@ -279,22 +279,24 @@ function OutletTile({
       onClick={onSelect}
       aria-pressed={selected}
       className={cn(
-        "text-primary flex min-w-0 items-center gap-2.5 rounded-xl p-2 text-left transition-[background-color,box-shadow] duration-200",
+        "text-primary flex min-w-0 items-center gap-2 rounded-xl p-1.5 text-left transition-[background-color,box-shadow] duration-200 min-[400px]:gap-2.5 min-[400px]:p-2",
         selected
           ? "bg-surface-light shadow-[0_0_0_2px_var(--color-primary)]"
           : "hover:bg-primary/5",
       )}
     >
-      <OutletLogo outlet={outlet} className="size-9" />
+      <OutletLogo outlet={outlet} className="size-7 min-[400px]:size-9" />
       <span className="min-w-0">
-        <span className="block truncate text-sm leading-tight font-semibold">
+        <span className="line-clamp-2 block text-sm leading-tight font-semibold break-words">
           {outlet.name}
         </span>
-        {outlet.owner && (
-          <span className="text-primary/55 block truncate text-xs leading-tight">
-            {outlet.owner}
-          </span>
-        )}
+        {outlet.owner &&
+          outlet.owner.trim().toLowerCase() !==
+            outlet.name.trim().toLowerCase() && (
+            <span className="text-primary/65 line-clamp-2 block text-xs leading-tight">
+              {outlet.owner}
+            </span>
+          )}
       </span>
     </button>
   );
@@ -307,14 +309,14 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
   const readers = readerPosition(outlet.votes);
 
   return (
-    <div className="bg-surface-light shadow-vidik text-primary grid gap-6 rounded-2xl p-5 md:grid-cols-[16rem_1fr_auto] md:items-center md:gap-10 md:p-7">
+    <div className="bg-surface-light shadow-vidik text-primary grid gap-6 rounded-2xl p-5 md:p-7 lg:grid-cols-[16rem_1fr_auto] lg:items-center lg:gap-10">
       <div className="flex items-center gap-4">
         <OutletLogo outlet={outlet} className="size-14 rounded-xl" />
         <div className="min-w-0">
           <div className="truncate text-xl font-bold tracking-tight">
             {outlet.name}
           </div>
-          <div className="text-primary/60 text-sm">
+          <div className="text-primary/70 text-sm">
             {[
               outlet.owner,
               outlet.reachPercent !== null
@@ -356,7 +358,7 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
           <div className="flex items-center gap-2.5">
             <VidikMarker className="size-6 shrink-0" />
             <div>
-              <dt className="text-primary/55 text-xs">Ocena Vidika</dt>
+              <dt className="text-primary/70 text-xs">Ocena Vidika</dt>
               <dd className="font-semibold">
                 {ratingLabel(outlet.biasRating)}
               </dd>
@@ -365,7 +367,7 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
           <div className="flex items-center gap-2.5">
             <ReadersMarker className="size-6 shrink-0" />
             <div>
-              <dt className="text-primary/55 text-xs">
+              <dt className="text-primary/70 text-xs">
                 Bralci ({outlet.votes.total} {glasov(outlet.votes.total)})
               </dt>
               <dd className="font-semibold first-letter:uppercase">
@@ -379,7 +381,7 @@ function OutletDetail({ outlet }: { outlet: AtlasOutlet }) {
 
       <Link
         to={outletHref(outlet.key)}
-        className="bg-primary text-primary-text inline-flex items-center justify-center gap-1.5 self-start rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-opacity duration-200 hover:opacity-85 md:self-center"
+        className="bg-primary text-primary-text inline-flex items-center justify-center gap-1.5 self-start rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-opacity duration-200 hover:opacity-85 lg:self-center"
       >
         Profil in glasovanje
         <ArrowUpRight className="size-4" />
@@ -452,7 +454,7 @@ export function ReadersVsVidik({
 
       <div className={cn(ROW_GRID, "pb-2")}>
         <span />
-        <div className="text-primary/55 flex justify-between px-3.5 text-xs font-semibold">
+        <div className="text-primary/70 flex justify-between px-3.5 text-xs font-semibold">
           <span>Levo</span>
           <span>Center</span>
           <span>Desno</span>
@@ -497,7 +499,7 @@ export function ReadersVsVidik({
                   />
                 </div>
               </div>
-              <p className="text-primary/60 col-start-2 px-3.5 text-xs leading-tight sm:col-start-auto sm:px-0">
+              <p className="text-primary/70 col-start-2 px-3.5 text-xs leading-tight sm:col-start-auto sm:px-0">
                 Bralci:{" "}
                 <strong className="text-primary">
                   {nearestLabel(readers)}
@@ -511,7 +513,7 @@ export function ReadersVsVidik({
         })}
       </ul>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-primary/55 text-xs">
+        <p className="text-primary/70 text-xs">
           Upoštevani so mediji z vsaj {MIN_VOTES_FOR_VERDICT} glasovi.
         </p>
         {all.length > CHART_PREVIEW && (

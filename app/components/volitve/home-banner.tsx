@@ -184,13 +184,13 @@ function Featured({ duel, finding }: { duel: Duel; finding: React.ReactNode }) {
               result={duel.result}
               index={i}
               firstRound={duel.firstRound[i]}
-              className="text-primary/55 mt-0.5 block text-sm tabular-nums"
+              className="text-primary/70 mt-0.5 block text-sm tabular-nums"
             />
           </span>
         ))}
       </span>
       <Mirror duel={duel} max={maxOf(duel)} className="mt-4 h-3.5" />
-      <span className="text-primary/55 mt-2 grid grid-cols-2 gap-6 text-xs tabular-nums">
+      <span className="text-primary/70 mt-2 grid grid-cols-2 gap-6 text-xs tabular-nums">
         {[0, 1].map((i) => (
           <span key={i} className={cn(i === 0 && "text-right")}>
             {duel.sides ? (
@@ -222,14 +222,14 @@ function Name({ duel, index }: { duel: Duel; index: 0 | 1 }) {
       className={cn(
         "flex min-w-0 items-center gap-1 text-sm sm:text-[15px]",
         index === 0 && "flex-row-reverse",
-        result && !won && "text-primary/55",
+        result && !won && "text-primary/70",
         won && "font-semibold",
       )}
     >
       {won && <Check className="text-vidikgreen size-4 shrink-0" />}
-      <span className="truncate">{duel.surnames[index]}</span>
+      <span className="min-w-0 break-words">{duel.surnames[index]}</span>
       {share !== undefined && (
-        <span className="text-primary/55 hidden shrink-0 text-xs font-normal tabular-nums lg:inline">
+        <span className="text-primary/70 hidden shrink-0 text-xs font-normal tabular-nums lg:inline">
           {pctFine(share)}
         </span>
       )}
@@ -245,9 +245,9 @@ function Row({ duel }: { duel: Duel }) {
       <Link
         to={`${PAGE}#${duel.slug}`}
         prefetch="intent"
-        className="group hover:bg-primary/[0.04] grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(4rem,6rem)_minmax(0,1fr)] items-center gap-x-2 rounded-lg px-2 py-2.5 transition-colors sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(5rem,10rem)_minmax(0,1fr)] sm:gap-x-3"
+        className="group hover:bg-primary/[0.04] grid grid-cols-[minmax(0,1fr)_minmax(3rem,4rem)_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2.5 transition-colors sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(5rem,10rem)_minmax(0,1fr)] sm:gap-x-3"
       >
-        <span className="group-hover:text-link truncate text-sm font-bold transition-colors sm:text-base">
+        <span className="group-hover:text-link col-span-full truncate text-sm font-bold transition-colors sm:col-span-1 sm:text-base">
           {duel.municipality}
         </span>
         <Name duel={duel} index={0} />
@@ -264,7 +264,7 @@ function Row({ duel }: { duel: Duel }) {
 
 function Legend() {
   return (
-    <span className="text-primary/55 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+    <span className="text-primary/70 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       {SIDES.map((s) => (
         <span key={s} className="inline-flex items-center gap-1.5">
           <span className={cn("size-2 rounded-full", SIDE_FILL[s])} />
@@ -329,12 +329,12 @@ export function ElectionBanner({
         <Link
           to={PAGE}
           prefetch="intent"
-          className="group flex min-w-0 flex-1 flex-col py-1 md:flex-row md:items-baseline md:gap-3"
+          className="group flex min-w-0 flex-1 flex-col py-1 lg:flex-row lg:items-baseline lg:gap-3"
         >
           <span className="group-hover:text-link shrink-0 font-bold transition-colors md:text-lg">
             Lokalne volitve 2026
           </span>
-          <span className="text-primary/60 line-clamp-2 text-sm leading-snug md:truncate">
+          <span className="text-primary/70 truncate text-sm leading-snug">
             {STATUS[phase]}
           </span>
         </Link>
@@ -351,7 +351,7 @@ export function ElectionBanner({
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-controls={panelId}
-          className="hover:bg-primary/[0.06] text-primary/80 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors"
+          className="hover:bg-primary/[0.06] text-primary/80 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold transition-colors"
         >
           <span className="hidden sm:inline">
             {open ? "Skrij dvoboje" : "Dvoboji"}

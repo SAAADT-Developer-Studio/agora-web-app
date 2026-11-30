@@ -83,11 +83,11 @@ export function OutletVoting({
                     <CircleCheck className="size-4 shrink-0 md:size-5" />
                   ))}
               </span>
-              <span className="text-primary/55 mt-0.5 text-[11px] tabular-nums md:text-xs">
+              <span className="text-primary/70 mt-0.5 text-[11px] tabular-nums md:text-xs">
                 {outlet.votes.byRating[value]} glasov
               </span>
               {outlet.biasRating === value && (
-                <span className="text-primary/55 mt-1 text-[10px] leading-tight md:text-[11px]">
+                <span className="text-primary/70 mt-1 text-[10px] leading-tight md:text-[11px]">
                   naša ocena
                 </span>
               )}
@@ -162,7 +162,7 @@ export function OutletCoverage({
       <h2 className="text-primary text-xl font-bold tracking-tight md:text-2xl">
         Kako poroča
       </h2>
-      <p className="text-primary/60 mt-1 text-sm">Zadnjih {windowDays} dni.</p>
+      <p className="text-primary/70 mt-1 text-sm">Zadnjih {windowDays} dni.</p>
 
       <dl className="mt-3 grid border-y border-current/10 sm:grid-cols-3 sm:divide-x sm:divide-current/10">
         <Stat
@@ -224,7 +224,7 @@ function OutletRow({ outlet, note }: { outlet: RelatedOutlet; note?: string }) {
         <BiasChip rating={outlet.biasRating} />
       </span>
       {note && (
-        <span className="text-primary/60 text-sm tabular-nums">{note}</span>
+        <span className="text-primary/70 text-sm tabular-nums">{note}</span>
       )}
     </Link>
   );
@@ -281,7 +281,7 @@ export function OutletSidebar({
             </p>
           </>
         ) : (
-          <p className="text-primary/60 text-sm">
+          <p className="text-primary/70 text-sm">
             Medij ni vključen v merjenje MOSS.
           </p>
         )}

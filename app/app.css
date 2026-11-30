@@ -5,7 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: "Source Sans Pro", "Inter", system-ui, sans-serif;
+  /* Inter is the font we load; listing a font we don't ship first made the
+     site's face depend on what each reader had installed. */
+  --font-sans: "Inter", system-ui, sans-serif;
 
   --color-surface: oklch(0.98 0 0 / 1);
   --color-surface-light: oklch(1 0 0);
@@ -24,9 +26,9 @@
   --color-leftred: oklch(0.756 0.203 23.7);
   --color-centerwhite: oklch(1 0 0);
   --color-electricblue: oklch(0.6 0.18 248.1);
-  /* Blue for text (links, hovered titles). Light mode uses electricblue;
-     dark mode needs a lighter, softer tint to stay legible on gray. */
-  --color-link: oklch(0.6 0.18 248.1);
+  /* Blue for text (links, hovered titles). Darker than electricblue in light
+     mode so small text clears 4.5:1; dark mode uses a lighter tint. */
+  --color-link: oklch(0.5 0.17 252);
 
   --color-vidikwhite: oklch(0.978 0.009 247.5);
   --color-vidikblack: oklch(0.258 0 0);
@@ -74,6 +76,12 @@
 
   --color-border: oklch(40.54% 0.00005 271.152);
   --color-ring: oklch(0.439 0 0);
+}
+
+/* In-page anchors land below the sticky header (56px bar + 44px category
+   row) instead of under it. */
+html {
+  scroll-padding-top: 7rem;
 }
 
 html,

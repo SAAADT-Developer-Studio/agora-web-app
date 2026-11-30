@@ -74,7 +74,7 @@ const ON_SERVER: Row[] = [
 
 export default function PrivacyPolicyPage({}: Route.ComponentProps) {
   return (
-    <div className="mx-auto max-w-6xl px-1 pt-2 pb-32 md:pt-8">
+    <div className="mx-auto max-w-6xl pt-2 pb-12 md:pt-8">
       <header className="max-w-3xl">
         <h1 className="text-primary text-[2.1rem] leading-[1.05] font-bold tracking-tight text-balance md:text-6xl">
           Politika zasebnosti
@@ -83,7 +83,7 @@ export default function PrivacyPolicyPage({}: Route.ComponentProps) {
           Za branje Vidika ne potrebuješ računa. Tu je vse, kar se ob obisku
           shrani, kje in zakaj.
         </p>
-        <p className="text-primary/55 mt-4 text-sm">
+        <p className="text-primary/70 mt-4 text-sm">
           Nazadnje posodobljeno {formatSlovenianLongDate(LAST_UPDATED)}
         </p>
       </header>

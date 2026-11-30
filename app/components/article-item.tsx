@@ -30,7 +30,7 @@ export function ArticleItem({ article }: { article: Article }) {
     <>
       <ArticleItemDesktop
         article={formattedArticle}
-        className="hidden scroll-mt-32 md:block"
+        className="hidden md:block"
       />
       <ArticleItemMobile
         article={formattedArticle}
