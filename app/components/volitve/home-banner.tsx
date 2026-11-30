@@ -1,6 +1,6 @@
 import { Suspense, useId } from "react";
 import { Await, Link, href } from "react-router";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { useLocalStorage } from "~/hooks/use-local-storage";
 import { SIDE_FILL } from "~/components/mediji/shared";
 import { useClientNow } from "~/components/render-clock";
@@ -11,13 +11,22 @@ import {
   RUNOFF_MUNICIPALITIES,
   electionPhase,
   type ElectionPhase,
+  type RunoffResult,
 } from "~/lib/elections/lokalne2026";
 import type {
   ElectionCoverage,
   SideCounts,
 } from "~/lib/services/electionCoverage";
 import { SkewSentence, biggestSkew } from "./race";
-import { SIDES, SIDE_LABEL, clankov, num, pct, sum } from "./shared";
+import {
+  CandidateNote,
+  SIDES,
+  SIDE_LABEL,
+  clankov,
+  num,
+  pctFine,
+  sum,
+} from "./shared";
 
 const PAGE = href("/lokalne-volitve-2026");
 
@@ -29,7 +38,7 @@ export function useElectionPromoted() {
 const STATUS: Record<ElectionPhase, string> = {
   before: `Drugi krog za župana v nedeljo, 29. novembra, v ${RUNOFF_MUNICIPALITIES.length} občinah`,
   voting: `Danes drugi krog za župana v ${RUNOFF_MUNICIPALITIES.length} občinah, volišča do 19. ure`,
-  counting: "Volišča so zaprta, glasovi se štejejo",
+  counting: "Znani so neuradni izidi drugega kroga",
   official: "Drugi krog županskih volitev je končan",
 };
 
@@ -44,6 +53,7 @@ type Duel = {
   names: [string, string];
   surnames: [string, string];
   firstRound: [number | null, number | null];
+  result: RunoffResult | null;
   /** Null until coverage arrives. */
   sides: [Side, Side] | null;
 };
@@ -58,6 +68,7 @@ function toDuels(coverage: ElectionCoverage | null): Duel[] {
       names: [A.name, B.name],
       surnames: [A.short, B.short],
       firstRound: [A.firstRound, B.firstRound],
+      result: race.result,
       sides: covered
         ? [
             {
@@ -169,11 +180,12 @@ function Featured({ duel, finding }: { duel: Duel; finding: React.ReactNode }) {
             <span className="block text-[17px] leading-tight font-semibold">
               {name}
             </span>
-            <span className="text-primary/55 mt-0.5 block text-sm tabular-nums">
-              {duel.firstRound[i] !== null
-                ? `${pct(duel.firstRound[i]!)} v prvem krogu`
-                : " "}
-            </span>
+            <CandidateNote
+              result={duel.result}
+              index={i}
+              firstRound={duel.firstRound[i]}
+              className="text-primary/55 mt-0.5 block text-sm tabular-nums"
+            />
           </span>
         ))}
       </span>
@@ -200,6 +212,31 @@ function Featured({ duel, finding }: { duel: Duel; finding: React.ReactNode }) {
   );
 }
 
+/** A surname in a row; once the runoff is decided, the winner is marked. */
+function Name({ duel, index }: { duel: Duel; index: 0 | 1 }) {
+  const result = duel.result;
+  const won = result?.winner === index;
+  const share = result?.shares?.[index];
+  return (
+    <span
+      className={cn(
+        "flex min-w-0 items-center gap-1 text-sm sm:text-[15px]",
+        index === 0 && "flex-row-reverse",
+        result && !won && "text-primary/55",
+        won && "font-semibold",
+      )}
+    >
+      {won && <Check className="text-vidikgreen size-4 shrink-0" />}
+      <span className="truncate">{duel.surnames[index]}</span>
+      {share !== undefined && (
+        <span className="text-primary/55 hidden shrink-0 text-xs font-normal tabular-nums lg:inline">
+          {pctFine(share)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Row({ duel }: { duel: Duel }) {
   const total = duel.sides ? duel.sides[0].total + duel.sides[1].total : null;
   const thin = total !== null && total < THIN;
@@ -213,17 +250,13 @@ function Row({ duel }: { duel: Duel }) {
         <span className="group-hover:text-link truncate text-sm font-bold transition-colors sm:text-base">
           {duel.municipality}
         </span>
-        <span className="truncate text-right text-sm sm:text-[15px]">
-          {duel.surnames[0]}
-        </span>
+        <Name duel={duel} index={0} />
         <Mirror
           duel={duel}
           max={maxOf(duel)}
           className={cn(thin && "opacity-40")}
         />
-        <span className="truncate text-sm sm:text-[15px]">
-          {duel.surnames[1]}
-        </span>
+        <Name duel={duel} index={1} />
       </Link>
     </li>
   );

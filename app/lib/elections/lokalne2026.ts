@@ -3,6 +3,10 @@
  * Sources: Državna volilna komisija (via RTV SLO / STA, 16–20 Nov 2026).
  * First-round shares are only filled in where an outlet reported the final
  * count; partial election-night figures are left out on purpose.
+ *
+ * Runoff results (29 Nov) are unofficial, from RTV SLO, STA/Mladina and
+ * Ptujinfo on election night with 99 % or more of ballots counted. Shares are
+ * left out where outlets only gave rounded figures (Kranj).
  */
 
 export const FIRST_ROUND = "2026-11-15";
@@ -34,6 +38,13 @@ export type Candidate = {
   firstRound: number | null;
 };
 
+export type RunoffResult = {
+  /** Index into `candidates`. */
+  winner: 0 | 1;
+  /** Unofficial shares, 0..1, in `candidates` order. */
+  shares: [number, number] | null;
+};
+
 export type Race = {
   slug: string;
   municipality: string;
@@ -47,6 +58,8 @@ export type Race = {
    * shared with someone outside the race does not count.
    */
   context: string;
+  /** Unofficial runoff result; null until polls close. */
+  result: RunoffResult | null;
 };
 
 const ELECTION_WORDS = "volit|volil|župan|krog|kandidat|soočen";
@@ -71,6 +84,7 @@ export const RACES: Race[] = [
       },
     ],
     context: `Ljubljan|${ELECTION_WORDS}`,
+    result: { winner: 1, shares: [0.4855, 0.5145] },
   },
   {
     slug: "maribor",
@@ -90,6 +104,7 @@ export const RACES: Race[] = [
       },
     ],
     context: `Maribor|${ELECTION_WORDS}`,
+    result: { winner: 0, shares: [0.5205, 0.4795] },
   },
   {
     slug: "koper",
@@ -104,6 +119,7 @@ export const RACES: Race[] = [
       },
     ],
     context: `Koper|Kopr|${ELECTION_WORDS}`,
+    result: { winner: 0, shares: [0.6538, 0.3462] },
   },
   {
     slug: "kranj",
@@ -119,6 +135,8 @@ export const RACES: Race[] = [
     ],
     // Both surnames are common; only count headlines that name the town.
     context: "Kranj",
+    // Dolenc "nekaj več kot 59 odstotkov" (STA); no exact figure yet.
+    result: { winner: 1, shares: null },
   },
   {
     slug: "nova-gorica",
@@ -133,6 +151,7 @@ export const RACES: Race[] = [
       },
     ],
     context: `Goric|Gorišk|${ELECTION_WORDS}`,
+    result: { winner: 1, shares: [0.4798, 0.5202] },
   },
   {
     slug: "ptuj",
@@ -147,6 +166,7 @@ export const RACES: Race[] = [
       { name: "Janko Širec", short: "Širec", match: "Širec", firstRound: null },
     ],
     context: `Ptuj|${ELECTION_WORDS}`,
+    result: { winner: 0, shares: [0.6033, 0.3967] },
   },
 ];
 
@@ -263,6 +283,11 @@ export const FIRST_ROUND_FACTS = {
   /** "skoraj 54 od 100 volivcev" (RTV SLO). */
   turnoutApprox: 0.54,
 };
+
+/** Runoff result for a race, by slug. */
+export function raceResult(slug: string): RunoffResult | null {
+  return RACES.find((r) => r.slug === slug)?.result ?? null;
+}
 
 export type ElectionPhase = "before" | "voting" | "counting" | "official";
 

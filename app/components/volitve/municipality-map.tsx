@@ -11,6 +11,7 @@ import {
   FIRST_ROUND_FACTS,
   RUNOFF_MUNICIPALITIES,
   normalizeName,
+  raceResult,
   type ElectionPhase,
 } from "~/lib/elections/lokalne2026";
 import {
@@ -18,7 +19,7 @@ import {
   MAP_WIDTH,
   MUNICIPALITY_SHAPES,
 } from "~/lib/elections/sloveniaMap";
-import { HeadlineRow, clankov, num, pct } from "./shared";
+import { CandidateNote, HeadlineRow, clankov, num } from "./shared";
 
 const RUNOFF = new Set<string>(RUNOFF_MUNICIPALITIES);
 const ALL_NAMES = MUNICIPALITY_SHAPES.map((m) => m.name);
@@ -135,17 +136,19 @@ function RaceAnswer({
   return (
     <div>
       <ul className="mt-3 grid gap-1.5">
-        {race.candidates.map((c) => (
+        {race.candidates.map((c, i) => (
           <li
             key={c.name}
             className="flex items-baseline justify-between gap-3"
           >
             <span className="font-semibold">{c.name}</span>
-            {c.firstRound !== null && (
-              <span className="text-primary/55 text-sm tabular-nums">
-                {pct(c.firstRound)} v 1. krogu
-              </span>
-            )}
+            <CandidateNote
+              result={raceResult(race.slug)}
+              index={i}
+              firstRound={c.firstRound}
+              short
+              className="text-primary/55 text-right text-sm tabular-nums"
+            />
           </li>
         ))}
       </ul>
@@ -208,7 +211,7 @@ function Answer({
         <p className="mt-1 flex items-start gap-1.5 font-semibold">
           <Check className="text-vidikgreen mt-0.5 size-5 shrink-0" />
           {after
-            ? "Župana so izbirali v drugem krogu."
+            ? "Župana ste izbirali v drugem krogu."
             : phase === "voting"
               ? "Danes volite župana v drugem krogu."
               : "V nedeljo volite župana v drugem krogu."}
@@ -241,6 +244,7 @@ export function MunicipalityFinder({
   phase: ElectionPhase;
   onShowRace: (slug: string) => void;
 }) {
+  const after = phase === "counting" || phase === "official";
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const inputId = useId();
@@ -268,7 +272,7 @@ export function MunicipalityFinder({
     <div className="grid gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-12">
       <div className="min-w-0">
         <label htmlFor={inputId} className="text-2xl font-bold tracking-tight">
-          Ali v vaši občini volite?
+          {after ? "Kako je bilo v vaši občini?" : "Ali v vaši občini volite?"}
         </label>
         <p className="text-primary/65 mt-1 text-[15px] leading-snug">
           Vpišite občino ali jo izberite na zemljevidu.
@@ -320,8 +324,10 @@ export function MunicipalityFinder({
             <p className="text-primary/60 text-[15px] leading-snug">
               V prvem krogu so župana izvolili v{" "}
               {FIRST_ROUND_FACTS.decidedMunicipalities} občinah. V{" "}
-              {FIRST_ROUND_FACTS.runoffMunicipalities} se v drugem krogu
-              pomerita dva kandidata z največ glasovi.
+              {FIRST_ROUND_FACTS.runoffMunicipalities}{" "}
+              {after
+                ? "sta se v drugem krogu pomerila kandidata z največ glasovi."
+                : "se v drugem krogu pomerita dva kandidata z največ glasovi."}
             </p>
           )}
         </div>
