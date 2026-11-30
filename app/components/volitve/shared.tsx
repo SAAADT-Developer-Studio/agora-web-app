@@ -96,7 +96,7 @@ export function CandidateNote({
         </span>
       )}
       {round1 && (
-        <span className="text-primary/45 block text-xs">{round1}</span>
+        <span className="text-primary/65 block text-xs">{round1}</span>
       )}
     </span>
   );

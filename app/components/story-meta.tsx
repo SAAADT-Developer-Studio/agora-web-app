@@ -77,19 +77,19 @@ export function StoryMetaLine({
       )}
     >
       <SourceStack providerKeys={providerKeys} className={stackClassName} />
-      <span className="truncate">
-        {/* Phones drop the article count so the update time fits. */}
+      {/* Counts may truncate; the update time never does. Phones drop the
+          article count to make room. */}
+      <span className="min-w-0 truncate">
         <span className="hidden sm:inline">
           {articlesLabel(numberOfArticles)} ·{" "}
         </span>
         {sourcesLabel(providerKeys.length)}
-        {lastPublishedAt && (
-          <>
-            {" · "}
-            <RelativeTime date={lastPublishedAt} />
-          </>
-        )}
       </span>
+      {lastPublishedAt && (
+        <span className="-ml-1 shrink-0 whitespace-nowrap">
+          · <RelativeTime date={lastPublishedAt} />
+        </span>
+      )}
     </span>
   );
 }

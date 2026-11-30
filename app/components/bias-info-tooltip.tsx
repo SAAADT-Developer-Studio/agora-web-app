@@ -33,7 +33,7 @@ export function BiasInfoTooltip({ iconClassName }: { iconClassName?: string }) {
       type="button"
       // A click-to-open dialog on every device: a hover tooltip never opened
       // on touch tablets and couldn't hold its methodology link reachably.
-      className="-m-3 grid size-10 place-items-center rounded-full transition-opacity hover:opacity-70 focus-visible:ring-2 focus-visible:ring-current/40 focus-visible:outline-none"
+      className="-m-3 grid size-10 shrink-0 place-items-center rounded-full transition-opacity hover:opacity-70 focus-visible:ring-2 focus-visible:ring-current/40 focus-visible:outline-none"
       aria-label="Razlaga ocene pristranskosti"
     >
       <CircleQuestionMark className={cn("size-4", iconClassName)} />

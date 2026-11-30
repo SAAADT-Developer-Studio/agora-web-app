@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   ArrowUpRight,
   Bookmark,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -110,9 +111,15 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
     .slice(0, 1)
     .flatMap((key) => config.categories.filter((c) => c.key === key));
   const [side, setSide] = useState<SideFilter>("all");
-  // Render the unfiltered timeline before the browser follows an #article-
-  // anchor, so a linked article hidden by the bias filter exists to scroll to.
-  const showAll = () => flushSync(() => setSide("all"));
+  const [expanded, setExpanded] = useState(false);
+  // Render the full, unfiltered timeline before the browser follows an
+  // #article- anchor, so a linked article hidden by the filter or the
+  // collapsed list exists to scroll to.
+  const showAll = () =>
+    flushSync(() => {
+      setSide("all");
+      setExpanded(true);
+    });
 
   const articlesById = new Map(articles.map((a) => [a.id, a]));
   const providers = uniqueProviders(articles);
@@ -131,7 +138,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
     <article className="mx-auto max-w-6xl py-1 md:py-6">
       <div className="text-primary/60 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
         <nav aria-label="Drobtine" className="min-w-0">
-          <ol className="flex gap-3">
+          <ol className="flex min-w-0 gap-3">
             <li>
               <Link
                 to="/"
@@ -141,11 +148,11 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               </Link>
             </li>
             {crumbCategories.map((category) => (
-              <li className="flex gap-3" key={category.key}>
+              <li className="flex min-w-0 gap-3" key={category.key}>
                 <span aria-hidden>/</span>
                 <Link
                   to={category.path}
-                  className="hover:text-link -my-3 inline-flex min-h-11 items-center"
+                  className="hover:text-link -my-3 block min-h-11 truncate py-3 leading-5"
                 >
                   {category.name}
                 </Link>
@@ -211,6 +218,8 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             articles={articles}
             side={side}
             onSideChange={setSide}
+            expanded={expanded}
+            onExpand={() => setExpanded(true)}
             mentionCounts={mentionCounts}
             oldestDate={oldestDate}
             newestDate={newestDate}
@@ -501,6 +510,8 @@ function CoverageTimeline({
   articles,
   side,
   onSideChange,
+  expanded,
+  onExpand,
   mentionCounts,
   oldestDate,
   newestDate,
@@ -510,6 +521,8 @@ function CoverageTimeline({
   newestDate: Date;
   side: SideFilter;
   onSideChange: (side: SideFilter) => void;
+  expanded: boolean;
+  onExpand: () => void;
   mentionCounts: Map<number, number>;
 }) {
   const counts = new Map<SideFilter, number>([["all", articles.length]]);
@@ -517,10 +530,13 @@ function CoverageTimeline({
     const key = biasSide(article.newsProvider.biasRating);
     if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  const visible =
+  const filtered =
     side === "all"
       ? articles
       : articles.filter((a) => biasSide(a.newsProvider.biasRating) === side);
+  // Big stories ran to 9,000px on phones: show the newest few, then a button.
+  const collapsed = !expanded && filtered.length > TIMELINE_PREVIEW + 2;
+  const visible = collapsed ? filtered.slice(0, TIMELINE_PREVIEW) : filtered;
 
   return (
     <section aria-labelledby="coverage" className="min-w-0">
@@ -603,9 +619,21 @@ function CoverageTimeline({
           </div>
         ))}
       </div>
+      {collapsed && (
+        <button
+          type="button"
+          onClick={onExpand}
+          className="border-primary/15 text-primary hover:bg-primary/5 focus-visible:ring-electricblue mt-6 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          Pokaži še {filtered.length - TIMELINE_PREVIEW}
+          <ChevronDown aria-hidden className="size-4" />
+        </button>
+      )}
     </section>
   );
 }
+
+const TIMELINE_PREVIEW = 8;
 
 function StoryArticleCard({
   article,
@@ -682,7 +710,7 @@ function StoryArticleCard({
         </h4>
 
         {article.summary && (
-          <p className="text-primary/65 mt-1.5 line-clamp-2 text-sm leading-relaxed text-pretty">
+          <p className="text-primary/65 mt-1.5 line-clamp-2 hidden text-sm leading-relaxed text-pretty sm:block">
             {article.summary}
           </p>
         )}

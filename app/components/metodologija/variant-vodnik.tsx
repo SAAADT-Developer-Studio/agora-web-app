@@ -61,7 +61,7 @@ export function VariantVodnik({ data }: { data: MethodologyData | null }) {
           jo spregleda.
         </p>
         <p className="text-primary/55 mt-4 text-sm">
-          Nazadnje posodobljeno {formatSlovenianLongDate(LAST_UPDATED)}
+          Nazadnje posodobljeno: {formatSlovenianLongDate(LAST_UPDATED)}
         </p>
       </header>
 

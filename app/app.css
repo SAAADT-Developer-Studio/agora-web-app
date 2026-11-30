@@ -5,7 +5,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-  --font-sans: "Source Sans Pro", "Inter", system-ui, sans-serif;
+  /* Inter is the font we load; listing a font we don't ship first made the
+     site's face depend on what each reader had installed. */
+  --font-sans: "Inter", system-ui, sans-serif;
 
   --color-surface: oklch(0.98 0 0 / 1);
   --color-surface-light: oklch(1 0 0);

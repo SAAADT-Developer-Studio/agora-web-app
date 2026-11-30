@@ -973,7 +973,7 @@ function Shell({
   onNext?: () => void;
 }) {
   return (
-    <div className="bg-surface text-surface-text relative min-h-0 flex-1 overflow-hidden [font-family:'Source_Sans_3','Source_Sans_Pro',Inter,system-ui,sans-serif] md:bg-[#111]">
+    <div className="bg-surface text-surface-text relative min-h-0 flex-1 overflow-hidden md:bg-[#111]">
       {backdrop && (
         <img
           key={backdrop}

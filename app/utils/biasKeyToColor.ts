@@ -2,13 +2,14 @@ import type { BiasRating } from "~/enums/biasRatingKey";
 
 export function biasKeyToColor(biasKey: string, withOpacity = false): string {
   const biasMapOpaque = {
-    left: "bg-[#FA2D36] text-vidikwhite",
+    // Dark text on every fill: white on the brand red/blue measured ~3.6:1.
+    left: "bg-[#FA2D36] text-vidikblack",
     // Dark text on the two lighter fills: white measured ~2.5:1 there.
     "center-left": "bg-[#FF6166] text-vidikblack",
     center:
       "bg-[#FEFFFF] text-black shadow-[inset_0_0_0_1px_rgb(0_0_0/0.3)] dark:shadow-none",
     "center-right": "bg-[#52A1FF] text-vidikblack",
-    right: "bg-[#2D7EFF] text-vidikwhite",
+    right: "bg-[#2D7EFF] text-vidikblack",
   } satisfies Record<BiasRating, string>;
 
   const biasMapWithOpacity = {
