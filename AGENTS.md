@@ -74,6 +74,19 @@ pnpm run db:pull      # sync schema from production DB
 pnpm run db:studio    # drizzle studio (needs DB_URL)
 ```
 
+## Delivering a feature
+
+Unless the user says otherwise, finish every feature or fix by opening a PR and giving the user its preview URL. Don't wait to be asked.
+
+Cloudflare Workers Builds deploys each PR branch to `https://<branch>-agora-web-app.marko-gartnar777.workers.dev`, where `<branch>` is the branch name with `/` replaced by `-`. For example, `t3/update-local-elections` deploys to `t3-update-local-elections-agora-web-app…`. The build only starts after the push, so the URL returns 404 until it finishes. The exact link is in the "Workers Builds" check summary:
+
+```bash
+gh api repos/SAAADT-Developer-Studio/agora-web-app/commits/<sha>/check-runs \
+  --jq '.check_runs[] | select(.name|test("Workers")) | .output.summary'
+```
+
+Link to the page the change affects, not just the root, and say whether you saw it load.
+
 ## What not to do
 
 - Don't add migrations, edit `app/drizzle/schema.ts` by hand, or run `drizzle-kit push` — schema changes belong in the scraper repo.
