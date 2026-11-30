@@ -99,7 +99,7 @@ function MenuBody({ onClose }: { onClose: () => void }) {
     : MENU_CATEGORIES;
   return (
     <>
-      <div className="flex-1 overflow-y-auto px-5 pb-6">
+      <div className="flex-1 overflow-y-auto px-5 pb-16">
         <p
           className="text-surface-text/55 pt-1 text-[13px]"
           suppressHydrationWarning
@@ -155,18 +155,18 @@ function MenuBody({ onClose }: { onClose: () => void }) {
           <BiasSpectrum className="mt-3" />
         </Link>
 
-        <div className="text-surface-text/65 mt-6 flex flex-col gap-2 text-sm">
+        <div className="text-surface-text/70 mt-6 flex flex-col text-[15px]">
           <Link
             to={href("/metodologija")}
             onClick={onClose}
-            className="hover:text-surface-text"
+            className="hover:text-surface-text flex min-h-11 items-center"
           >
             Kako ocenjujemo medije
           </Link>
           <Link
             to={href("/kontakt")}
             onClick={onClose}
-            className="hover:text-surface-text"
+            className="hover:text-surface-text flex min-h-11 items-center"
           >
             Kontakt in podpora
           </Link>

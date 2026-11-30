@@ -30,7 +30,7 @@ export default function ArticleBig({
         fetchPriority="high"
         loading="eager"
         decoding="async"
-        className={tileImageClassName}
+        className={cn(tileImageClassName, "object-[center_30%]")}
       />
       <div
         aria-hidden

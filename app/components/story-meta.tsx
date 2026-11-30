@@ -129,7 +129,7 @@ export function BiasBar({
       {labels === "row" && distribution.totalCount > 0 && (
         <div
           aria-hidden
-          className="mb-1 flex justify-between gap-2 text-xs font-semibold whitespace-nowrap tabular-nums"
+          className="mb-1 flex flex-wrap gap-x-3 text-xs font-semibold whitespace-nowrap tabular-nums"
         >
           {sides.map((side) => (
             <span key={side.key}>

@@ -265,8 +265,8 @@ export function meta({
 }: Route.MetaArgs): Route.MetaDescriptors {
   if (!isCategoryKey(params.category)) {
     return getSeoMetas({
-      title: "Kategorija ni najdena | Vidik",
-      description: "Zahtevana kategorija ne obstaja.",
+      title: "Stran ni najdena | Vidik",
+      description: "Zahtevana stran ne obstaja.",
       pathname: location.pathname,
       noindex: true,
       includeSiteSchema: false,

@@ -227,7 +227,7 @@ function Name({ duel, index }: { duel: Duel; index: 0 | 1 }) {
       )}
     >
       {won && <Check className="text-vidikgreen size-4 shrink-0" />}
-      <span className="truncate">{duel.surnames[index]}</span>
+      <span className="min-w-0 break-words">{duel.surnames[index]}</span>
       {share !== undefined && (
         <span className="text-primary/55 hidden shrink-0 text-xs font-normal tabular-nums lg:inline">
           {pctFine(share)}
@@ -245,9 +245,9 @@ function Row({ duel }: { duel: Duel }) {
       <Link
         to={`${PAGE}#${duel.slug}`}
         prefetch="intent"
-        className="group hover:bg-primary/[0.04] grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(4rem,6rem)_minmax(0,1fr)] items-center gap-x-2 rounded-lg px-2 py-2.5 transition-colors sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(5rem,10rem)_minmax(0,1fr)] sm:gap-x-3"
+        className="group hover:bg-primary/[0.04] grid grid-cols-[minmax(0,1fr)_minmax(3rem,4rem)_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2.5 transition-colors sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(5rem,10rem)_minmax(0,1fr)] sm:gap-x-3"
       >
-        <span className="group-hover:text-link truncate text-sm font-bold transition-colors sm:text-base">
+        <span className="group-hover:text-link col-span-full truncate text-sm font-bold transition-colors sm:col-span-1 sm:text-base">
           {duel.municipality}
         </span>
         <Name duel={duel} index={0} />

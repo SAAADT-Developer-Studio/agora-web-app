@@ -291,7 +291,7 @@ function OutletTile({
           {outlet.name}
         </span>
         {outlet.owner && (
-          <span className="text-primary/65 block truncate text-xs leading-tight">
+          <span className="text-primary/65 line-clamp-2 block text-xs leading-tight">
             {outlet.owner}
           </span>
         )}
