@@ -20,13 +20,16 @@ import fallbackArticleImage from "~/assets/fallback.png";
 import redditIcon from "~/assets/reddit.svg";
 import { BiasDistribution } from "~/components/bias-distribution";
 import { BiasInfoTooltip } from "~/components/bias-info-tooltip";
+import {
+  NextStories,
+  StoryMeta,
+  trackRelatedStoryClick,
+  UtrinkiLink,
+} from "~/components/story-next-stories";
 import { Icon } from "~/components/icon";
 import { ProviderImage } from "~/components/provider-image";
 import { PublisherArticleLink } from "~/components/publisher-article-link";
-import {
-  useSavedStories,
-  type SaveableStory,
-} from "~/hooks/use-saved-stories";
+import { useSavedStories, type SaveableStory } from "~/hooks/use-saved-stories";
 import { RelativeTime, useClientNow } from "~/components/render-clock";
 import {
   Tooltip,
@@ -92,6 +95,11 @@ export type StoryPageData = {
 
 type SideFilter = "all" | BiasSide;
 
+/** Related stories shown beside the summary; the rest go under the coverage. */
+const NEXT_STORIES = 3;
+/** Articles the timeline shows on narrow screens before "Prikaži vse". */
+const COLLAPSED_ARTICLES = 5;
+
 /** `dot` is the bias rating whose colour marks the filter chip. */
 const biasSides: { key: SideFilter; label: string; dot: string | null }[] = [
   { key: "all", label: "Vsi", dot: null },
@@ -112,9 +120,28 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
     .slice(0, 3)
     .flatMap((key) => config.categories.filter((c) => c.key === key));
   const [side, setSide] = useState<SideFilter>("all");
-  // Render the unfiltered timeline before the browser follows an #article-
-  // anchor, so a linked article hidden by the bias filter exists to scroll to.
-  const showAll = () => flushSync(() => setSide("all"));
+  const [expanded, setExpanded] = useState(false);
+  // Render the full, unfiltered timeline before the browser follows an
+  // #article- anchor, so a linked article hidden by the bias filter or the
+  // collapsed mobile list exists to scroll to.
+  const showAll = () =>
+    flushSync(() => {
+      setSide("all");
+      setExpanded(true);
+    });
+  // Same for a shared link that already carries the anchor.
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!/^#article-\d+$/.test(hash)) return;
+    setExpanded(true);
+    // The browser already tried (and missed) the hidden card; scroll once
+    // the expanded list has rendered.
+    requestAnimationFrame(() =>
+      document.getElementById(hash.slice(1))?.scrollIntoView(),
+    );
+  }, []);
+  const nextStories = data.related.slice(0, NEXT_STORIES);
+  const moreStories = data.related.slice(NEXT_STORIES);
 
   const articlesById = new Map(articles.map((a) => [a.id, a]));
   const providers = uniqueProviders(articles);
@@ -193,6 +220,11 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             />
           )}
           <BiasStrip articles={articles} />
+          <NextStories
+            stories={nextStories}
+            storyId={story.id}
+            category={primaryCategory}
+          />
           <div className="hidden lg:sticky lg:top-20 lg:block xl:top-32">
             <BiasDistribution
               biasDistribution={getBiasDistribution(articles)}
@@ -210,6 +242,14 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             articles={articles}
             side={side}
             onSideChange={setSide}
+            expanded={expanded}
+            onExpand={() => {
+              setExpanded(true);
+              window.posthog?.capture("story_timeline_expand", {
+                story_id: story.id,
+                article_count: articles.length,
+              });
+            }}
             mentionCounts={mentionCounts}
             oldestDate={oldestDate}
             newestDate={newestDate}
@@ -217,8 +257,12 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         </div>
       </div>
 
-      {data.related.length > 0 && (
-        <RelatedStories stories={data.related} category={primaryCategory} />
+      {moreStories.length > 0 && (
+        <RelatedStories
+          stories={moreStories}
+          storyId={story.id}
+          category={primaryCategory}
+        />
       )}
 
       <p className="text-primary/50 mx-auto mt-16 max-w-xl text-center text-xs leading-relaxed text-pretty">
@@ -246,11 +290,14 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
  * next click, crawlers a path from every story to the fresh ones. */
 function RelatedStories({
   stories,
+  storyId,
   category,
 }: {
   stories: RelatedStory[];
+  storyId: number;
   category: StoryPageData["primaryCategory"];
 }) {
+  const utrinkiStart = stories.find((s) => s.storyId !== null)?.storyId;
   return (
     <section aria-labelledby="related-stories" className="mt-16">
       <div className="border-primary/10 mb-5 flex items-baseline justify-between gap-4 border-t pt-6">
@@ -268,9 +315,20 @@ function RelatedStories({
         </Link>
       </div>
       <ul className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-        {stories.map((related) => (
+        {stories.map((related, index) => (
           <li key={related.to}>
-            <Link to={related.to} className="group flex gap-3">
+            <Link
+              to={related.to}
+              className="group flex gap-3"
+              onClick={() =>
+                trackRelatedStoryClick({
+                  module: "more_stories",
+                  position: NEXT_STORIES + index,
+                  fromStoryId: storyId,
+                  toStoryId: related.storyId,
+                })
+              }
+            >
               {related.image ? (
                 <img
                   src={related.image}
@@ -283,33 +341,23 @@ function RelatedStories({
                 <span className="text-primary group-hover:text-link line-clamp-3 block text-[0.95rem] leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
                   {related.title}
                 </span>
-                <span className="text-primary/50 mt-1 block text-xs">
-                  {related.providerCount} {sourcesNoun(related.providerCount)}
-                  {related.lastPublishedAt && (
-                    <>
-                      {" · "}
-                      <time dateTime={related.lastPublishedAt}>
-                        <RelativeTime date={related.lastPublishedAt} />
-                      </time>
-                    </>
-                  )}
-                </span>
+                <StoryMeta story={related} />
               </span>
             </Link>
           </li>
         ))}
       </ul>
+      {utrinkiStart != null && (
+        <div className="mt-8 flex justify-center">
+          <UtrinkiLink
+            storyId={utrinkiStart}
+            fromStoryId={storyId}
+            module="more_stories"
+          />
+        </div>
+      )}
     </section>
   );
-}
-
-/** 1 vir, 2 vira, 3–4 viri, 5+ virov (by the last two digits). */
-function sourcesNoun(count: number) {
-  const mod = count % 100;
-  if (mod === 1) return "vir";
-  if (mod === 2) return "vira";
-  if (mod === 3 || mod === 4) return "viri";
-  return "virov";
 }
 
 function uniqueProviders(articles: StoryArticle[]) {
@@ -497,6 +545,8 @@ function CoverageTimeline({
   articles,
   side,
   onSideChange,
+  expanded,
+  onExpand,
   mentionCounts,
   oldestDate,
   newestDate,
@@ -506,6 +556,8 @@ function CoverageTimeline({
   newestDate: Date;
   side: SideFilter;
   onSideChange: (side: SideFilter) => void;
+  expanded: boolean;
+  onExpand: () => void;
   mentionCounts: Map<number, number>;
 }) {
   const counts = new Map<SideFilter, number>([["all", articles.length]]);
@@ -517,6 +569,11 @@ function CoverageTimeline({
     side === "all"
       ? articles
       : articles.filter((a) => biasSide(a.newsProvider.biasRating) === side);
+  // Below lg the list is trimmed with CSS only, so the server still renders
+  // every article (crawlers, anchors) and "Več zgodb" moves into reach.
+  // Not worth it when only a couple would be hidden.
+  const collapsed = !expanded && visible.length > COLLAPSED_ARTICLES + 2;
+  let shownBefore = 0;
 
   return (
     <section aria-labelledby="coverage" className="min-w-0">
@@ -570,31 +627,58 @@ function CoverageTimeline({
       </div>
 
       <div className="space-y-8">
-        {groupByDay(visible).map((group) => (
-          <div key={`${group.dayKey}-${group.items[0].id}`}>
-            <h3 className="text-primary/50 mb-3 text-xs font-bold tracking-wider uppercase">
-              {formatSlovenianWeekdayDate(group.date)}
-            </h3>
-            <ol className="border-primary/10 space-y-3 sm:ml-1.5 sm:border-l sm:pl-5 md:pl-6">
-              {group.items.map((article) => (
-                <li key={article.id} className="relative">
-                  <span
-                    aria-hidden
+        {groupByDay(visible).map((group) => {
+          const offset = shownBefore;
+          shownBefore += group.items.length;
+          return (
+            <div
+              key={`${group.dayKey}-${group.items[0].id}`}
+              className={cn(
+                collapsed && offset >= COLLAPSED_ARTICLES && "max-lg:hidden",
+              )}
+            >
+              <h3 className="text-primary/50 mb-3 text-xs font-bold tracking-wider uppercase">
+                {formatSlovenianWeekdayDate(group.date)}
+              </h3>
+              <ol className="border-primary/10 space-y-3 sm:ml-1.5 sm:border-l sm:pl-5 md:pl-6">
+                {group.items.map((article, index) => (
+                  <li
+                    key={article.id}
                     className={cn(
-                      "ring-surface absolute top-6 -left-[25px] hidden size-2.5 rounded-full ring-4 sm:block md:-left-[29px]",
-                      biasKeyToColor(article.newsProvider.biasRating ?? ""),
+                      "relative",
+                      collapsed &&
+                        offset + index >= COLLAPSED_ARTICLES &&
+                        "max-lg:hidden",
                     )}
-                  />
-                  <StoryArticleCard
-                    article={article}
-                    mentionCount={mentionCounts.get(article.id) ?? 0}
-                  />
-                </li>
-              ))}
-            </ol>
-          </div>
-        ))}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "ring-surface absolute top-6 -left-[25px] hidden size-2.5 rounded-full ring-4 sm:block md:-left-[29px]",
+                        biasKeyToColor(article.newsProvider.biasRating ?? ""),
+                      )}
+                    />
+                    <StoryArticleCard
+                      article={article}
+                      mentionCount={mentionCounts.get(article.id) ?? 0}
+                    />
+                  </li>
+                ))}
+              </ol>
+            </div>
+          );
+        })}
       </div>
+
+      {collapsed && (
+        <button
+          type="button"
+          onClick={onExpand}
+          className="border-primary/15 text-primary hover:bg-primary/[0.04] mt-5 w-full rounded-lg border py-2.5 text-sm font-semibold transition-colors lg:hidden"
+        >
+          Prikaži vse članke ({visible.length})
+        </button>
+      )}
     </section>
   );
 }
@@ -921,10 +1005,7 @@ function ShareButtons({ save }: { save: SaveableStory }) {
           aria-label={saved ? "Odstrani iz shranjenih" : "Shrani zgodbo"}
           className={cn(buttonClassName, saved && "text-link")}
         >
-          <Bookmark
-            className="size-3"
-            fill={saved ? "currentColor" : "none"}
-          />
+          <Bookmark className="size-3" fill={saved ? "currentColor" : "none"} />
         </TooltipTrigger>
         <TooltipContent>
           {saved ? "Odstrani iz shranjenih" : "Shrani zgodbo"}

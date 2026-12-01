@@ -83,6 +83,8 @@ export function primaryStoryCategory(
 
 export type RelatedStory = {
   to: string;
+  /** Parsed from `to`; opens the Utrinki reel on this story. */
+  storyId: number | null;
   title: string;
   image: string | null;
   numberOfArticles: number;
@@ -108,8 +110,10 @@ export function pickRelatedStories(
       if (!item.to || seen.has(item.to)) continue;
       seen.add(item.to);
       const image = item.image?.src;
+      const idMatch = /^\/zgodba\/(\d+)$/.exec(item.to);
       picked.push({
         to: item.to,
+        storyId: idMatch ? Number(idMatch[1]) : null,
         title: item.title,
         // The hero falls back to a bundled asset; only real photos are worth a thumbnail.
         image: image && /^https?:\/\//.test(image) ? image : null,

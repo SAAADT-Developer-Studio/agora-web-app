@@ -132,6 +132,7 @@ describe("pickRelatedStories", () => {
     expect(related.map((r) => r.to)).toEqual(["/zgodba/2", "/zgodba/4"]);
     expect(related[1].image).toBeNull();
     expect(related[0].providerCount).toBe(2);
+    expect(related.map((r) => r.storyId)).toEqual([2, 4]);
   });
 
   it("stops at the limit", () => {
