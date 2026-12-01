@@ -32,8 +32,9 @@ const DEVELOPING_WINDOW_MS = 3 * 60 * 60 * 1000;
 
 const STORY_WINDOW_MS = STORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
-/** Links in the "more stories" block under every story. */
-const RELATED_STORIES = 6;
+/** Other stories linked from every story: the first few beside the summary
+ * ("Naslednja zgodba"), the rest under the coverage ("Več zgodb"). */
+const RELATED_STORIES = 9;
 
 /**
  * 301 to a story's own URL, keeping the query string (campaign tags on shared
