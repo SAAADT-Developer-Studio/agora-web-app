@@ -10,8 +10,10 @@ import {
   DECIDED_URBAN,
   FIRST_ROUND_FACTS,
   RUNOFF_MUNICIPALITIES,
+  RUNOFF_TURNOUT_APPROX,
   normalizeName,
   raceResult,
+  runoffWinner,
   type ElectionPhase,
 } from "~/lib/elections/lokalne2026";
 import {
@@ -19,7 +21,14 @@ import {
   MAP_WIDTH,
   MUNICIPALITY_SHAPES,
 } from "~/lib/elections/sloveniaMap";
-import { CandidateNote, HeadlineRow, clankov, num } from "./shared";
+import {
+  CandidateNote,
+  HeadlineRow,
+  clankov,
+  num,
+  pct,
+  pctFine,
+} from "./shared";
 
 const RUNOFF = new Set<string>(RUNOFF_MUNICIPALITIES);
 const ALL_NAMES = MUNICIPALITY_SHAPES.map((m) => m.name);
@@ -164,6 +173,26 @@ function RaceAnswer({
   );
 }
 
+function LocalWinner({ name }: { name: string }) {
+  const winner = runoffWinner(name);
+  if (!winner) return null;
+  return (
+    <p className="mt-3 flex items-baseline justify-between gap-3">
+      <span>
+        <span className="text-primary/55 block text-xs">
+          Novi župan oz. županja (neuradno)
+        </span>
+        <span className="font-semibold">{winner.mayor}</span>
+      </span>
+      {winner.share !== null && (
+        <span className="text-primary/55 text-sm tabular-nums">
+          {pctFine(winner.share)}
+        </span>
+      )}
+    </p>
+  );
+}
+
 function LocalAnswer({ local }: { local: LocalCoverage | undefined }) {
   if (!local || local.headlines === 0) {
     return (
@@ -225,6 +254,7 @@ function Answer({
         </p>
       )}
       {race && <RaceAnswer race={race} onShowRace={onShowRace} />}
+      {runoff && !race && after && <LocalWinner name={name} />}
       {runoff && !race && (
         <LocalAnswer
           local={coverage.local.find((l) => l.municipality === name)}
@@ -326,7 +356,7 @@ export function MunicipalityFinder({
               {FIRST_ROUND_FACTS.decidedMunicipalities} občinah. V{" "}
               {FIRST_ROUND_FACTS.runoffMunicipalities}{" "}
               {after
-                ? "sta se v drugem krogu pomerila kandidata z največ glasovi."
+                ? `sta se v drugem krogu pomerila kandidata z največ glasovi. Volilo je dobrih ${pct(RUNOFF_TURNOUT_APPROX)} upravičencev.`
                 : "se v drugem krogu pomerita dva kandidata z največ glasovi."}
             </p>
           )}

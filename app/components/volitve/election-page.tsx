@@ -19,7 +19,8 @@ const STEPS: { date: string; label: string; key: string }[] = [
 const CURRENT_STEP: Record<ElectionPhase, string> = {
   before: "silence",
   voting: "r2",
-  counting: "post",
+  // Postal ballots were counted on 30 Nov; what is left is the official result.
+  counting: "official",
   official: "official",
 };
 
@@ -87,7 +88,7 @@ export function ElectionPage({
         <p className="text-primary/75 mt-4 max-w-2xl text-lg leading-snug">
           {phaseLine(phase)}{" "}
           {phase === "counting" || phase === "official"
-            ? "Kdo je zmagal v mestnih občinah in kako so o kandidatih pisali levi, sredinski in desni mediji."
+            ? "Kdo je zmagal v vaši občini in mestnih občinah ter kako so o kandidatih pisali levi, sredinski in desni mediji."
             : "Kje volite, kdo se pomeri v mestnih občinah in kako o kandidatih pišejo levi, sredinski in desni mediji."}
         </p>
         {phase !== "before" && <ResultsLink className="mt-3" />}

@@ -5,8 +5,12 @@
  * count; partial election-night figures are left out on purpose.
  *
  * Runoff results (29 Nov) are unofficial, from RTV SLO, STA/Mladina and
- * Ptujinfo on election night with 99 % or more of ballots counted. Shares are
- * left out where outlets only gave rounded figures (Kranj).
+ * Ptujinfo on election night with 99 % or more of ballots counted. First-round
+ * shares the first pass left out come from the STA results table published
+ * with the runoff results (Tax-Fin-Lex, 29 Nov).
+ *
+ * Winners in the other 39 runoff municipalities and runoff turnout: STA via
+ * Metropolitan.si and NaDlani.si (29–30 Nov), unofficial.
  */
 
 export const FIRST_ROUND = "2026-11-15";
@@ -100,7 +104,7 @@ export const RACES: Race[] = [
         name: "Bor Greiner",
         short: "Greiner",
         match: "Greiner",
-        firstRound: null,
+        firstRound: 0.2285,
       },
     ],
     context: `Maribor|${ELECTION_WORDS}`,
@@ -115,7 +119,7 @@ export const RACES: Race[] = [
         name: "Nik Popovič",
         short: "Popovič",
         match: "Nik(om|a|u)? Popovi[čc]",
-        firstRound: null,
+        firstRound: 0.3166,
       },
     ],
     context: `Koper|Kopr|${ELECTION_WORDS}`,
@@ -125,29 +129,38 @@ export const RACES: Race[] = [
     slug: "kranj",
     municipality: "Kranj",
     candidates: [
-      { name: "Janez Černe", short: "Černe", match: "Černe", firstRound: null },
+      {
+        name: "Janez Černe",
+        short: "Černe",
+        match: "Černe",
+        firstRound: 0.2818,
+      },
       {
         name: "Irena Dolenc",
         short: "Dolenc",
         match: "Dolenc",
-        firstRound: null,
+        firstRound: 0.2527,
       },
     ],
     // Both surnames are common; only count headlines that name the town.
     context: "Kranj",
-    // Dolenc "nekaj več kot 59 odstotkov" (STA); no exact figure yet.
-    result: { winner: 1, shares: null },
+    result: { winner: 1, shares: [0.4069, 0.5931] },
   },
   {
     slug: "nova-gorica",
     municipality: "Nova Gorica",
     candidates: [
-      { name: "Samo Turel", short: "Turel", match: "Turel", firstRound: null },
+      {
+        name: "Samo Turel",
+        short: "Turel",
+        match: "Turel",
+        firstRound: 0.3347,
+      },
       {
         name: "Bogdan Česnik",
         short: "Česnik",
         match: "Česnik",
-        firstRound: null,
+        firstRound: 0.2371,
       },
     ],
     context: `Goric|Gorišk|${ELECTION_WORDS}`,
@@ -161,9 +174,14 @@ export const RACES: Race[] = [
         name: "Nuška Gajšek",
         short: "Gajšek",
         match: "Gajšek",
-        firstRound: null,
+        firstRound: 0.4493,
       },
-      { name: "Janko Širec", short: "Širec", match: "Širec", firstRound: null },
+      {
+        name: "Janko Širec",
+        short: "Širec",
+        match: "Širec",
+        firstRound: 0.245,
+      },
     ],
     context: `Ptuj|${ELECTION_WORDS}`,
     result: { winner: 0, shares: [0.6033, 0.3967] },
@@ -269,6 +287,63 @@ export const LOCAL_MATCH: Partial<Record<RunoffMunicipality, string>> = {
   Zavrč: "Zavrč",
   Žužemberk: "Žužemberk",
 };
+
+/**
+ * Unofficial runoff winners outside the six urban races (those are in RACES).
+ * `share` is the winner's share at 20:40 on election night; null where not all
+ * ballots had been counted by then.
+ */
+export const RUNOFF_WINNERS: Partial<
+  Record<RunoffMunicipality, { mayor: string; share: number | null }>
+> = {
+  Bohinj: { mayor: "Tomaž Medja", share: 0.7294 },
+  Bovec: { mayor: "Damir Čopi", share: 0.5294 },
+  Cerknica: { mayor: "Marko Rupar", share: 0.5332 },
+  Cerkno: { mayor: "Urška Lahajnar", share: 0.6631 },
+  Črenšovci: { mayor: "Vera Markoja", share: 0.5205 },
+  Divača: { mayor: "Ivan Kovačič", share: null },
+  "Dolenjske Toplice": { mayor: "Tanja Strniša", share: null },
+  Gorišnica: { mayor: "Borut Kolar", share: 0.5814 },
+  Grad: { mayor: "Silvo Šarkanj", share: null },
+  Horjul: { mayor: "Anže Gabrovšek", share: 0.6481 },
+  Hrastnik: { mayor: "Marko Funkl", share: 0.5487 },
+  Idrija: { mayor: "Matevž Straus", share: 0.6053 },
+  Izola: { mayor: "Daniel Radešić", share: null },
+  Kamnik: { mayor: "Matej Slapar", share: null },
+  Kidričevo: { mayor: "Damjan Napast", share: 0.5978 },
+  Kobarid: { mayor: "Marko Matajurc", share: 0.5183 },
+  Komen: { mayor: "Erik Modic", share: 0.5921 },
+  "Kostanjevica na Krki": { mayor: "Alen Lenič", share: 0.6037 },
+  Lendava: { mayor: "Janez Magyar", share: null },
+  Litija: { mayor: "Iztok Izlakar", share: null },
+  Ljubno: { mayor: "Ivica Orešnik", share: 0.5922 },
+  Makole: { mayor: "Boštjan Plaznik", share: 0.6337 },
+  Moravče: { mayor: "Nataša Lipovec", share: 0.5521 },
+  "Moravske Toplice": { mayor: "Tomaž Gregorec", share: 0.5457 },
+  Postojna: { mayor: "Igor Marentič", share: 0.6271 },
+  Radovljica: { mayor: "Uroš Mencinger", share: null },
+  "Renče - Vogrsko": { mayor: "Andraž Furlan", share: null },
+  Rogatec: { mayor: "Vlado Pušaver", share: 0.5385 },
+  Ruše: { mayor: "Urška Repolusk", share: 0.5319 },
+  "Selnica ob Dravi": { mayor: "Vlasta Krmelj", share: 0.5447 },
+  Sevnica: { mayor: "Mitja Udovč", share: 0.5354 },
+  "Slovenske Konjice": { mayor: "Irena Vozlič Stjepčević", share: 0.575 },
+  "Sveti Jurij v Slovenskih goricah": { mayor: "Simona Bauman", share: 0.5971 },
+  "Šempeter - Vrtojba": { mayor: "Dejan Koglot", share: 0.5427 },
+  Šentilj: { mayor: "Petra Pucko", share: 0.5816 },
+  "Šmartno ob Paki": { mayor: "Peter Rosenstein", share: 0.6159 },
+  Tišina: { mayor: "Simon Detellbach", share: 0.5827 },
+  Zavrč: { mayor: "Slavko Pravdič", share: 0.581 },
+  Žužemberk: { mayor: "Franc Škufca", share: null },
+};
+
+/** Unofficial runoff winner in a smaller municipality, by name. */
+export function runoffWinner(municipality: string) {
+  return Object.entries(RUNOFF_WINNERS).find(([m]) => m === municipality)?.[1];
+}
+
+/** "Dobrih 47 odstotkov" (RTV SLO); 47,67 % at 20:40 (STA). */
+export const RUNOFF_TURNOUT_APPROX = 0.47;
 
 /** Urban municipalities that elected a mayor in the first round. */
 export const DECIDED_URBAN: { municipality: string; mayor: string }[] = [
