@@ -388,7 +388,7 @@ export function phaseLine(phase: ElectionPhase) {
     case "voting":
       return "Danes poteka drugi krog. Volišča so odprta do 19. ure.";
     case "counting":
-      return `Znani so neuradni izidi. Glasovnice po pošti so občinske komisije preštele 30. novembra, uradni izid bo znan do ${formatDayGenitive(`${OFFICIAL_RESULT_BY}T12:00:00+01:00`)}.`;
+      return `Drugi krog je končan in znani so vsi župani. Glasovnice po pošti so občinske komisije preštele 30. novembra, uradni izid bo znan do ${formatDayGenitive(`${OFFICIAL_RESULT_BY}T12:00:00+01:00`)}.`;
     case "official":
       return "Drugi krog je končan in izidi so uradni.";
   }
