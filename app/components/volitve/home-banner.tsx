@@ -36,7 +36,7 @@ export function useElectionPromoted() {
   return useClientNow() < Date.parse(PROMOTE_UNTIL);
 }
 
-const STATUS: Record<ElectionPhase, string> = {
+export const STATUS: Record<ElectionPhase, string> = {
   before: `Drugi krog za župana v nedeljo, 29. novembra, v ${RUNOFF_MUNICIPALITIES.length} občinah`,
   voting: `Danes drugi krog za župana v ${RUNOFF_MUNICIPALITIES.length} občinah, volišča do 19. ure`,
   counting: `Drugi krog je končan, znani so vsi župani v ${FIRST_ROUND_FACTS.decidedMunicipalities + RUNOFF_MUNICIPALITIES.length} občinah`,
