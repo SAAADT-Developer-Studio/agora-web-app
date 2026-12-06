@@ -88,9 +88,7 @@ const LETTER_CLASS: Record<string, string> = {
 export function highlightPattern(words: string[]): RegExp | null {
   if (words.length === 0) return null;
   const stems = words.map((word) =>
-    [...stemWord(foldWord(word))]
-      .map((char) => LETTER_CLASS[char] ?? char)
-      .join(""),
+    stemWord(foldWord(word)).replace(/[cszd]/g, (char) => LETTER_CLASS[char]),
   );
   return new RegExp(
     `(?<![\\p{L}\\p{N}])((?:${stems.join("|")})[\\p{L}\\p{N}]*)`,
