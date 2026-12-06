@@ -38,13 +38,13 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const query = (new URL(request.url).searchParams.get("q") ?? "")
-    .trim()
-    .slice(0, SEARCH_QUERY_MAX);
+  const params = new URL(request.url).searchParams;
+  const query = (params.get("q") ?? "").trim().slice(0, SEARCH_QUERY_MAX);
+  const newest = params.get(SORT_PARAM) === SORT_NEWEST;
   const cached = { "Cache-Control": "public, max-age=300, s-maxage=1800" };
   if (searchWords(query).length === 0) {
     return data(
-      { query, results: [] as Result[], error: false },
+      { query, newest, results: [] as Result[], error: false },
       { headers: cached },
     );
   }
@@ -64,7 +64,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           })
       : null;
     const hits = await measurer.time("searchStories", () =>
-      searchStories(db, query, embedding),
+      searchStories(db, query, embedding, newest),
     );
     const stories = await measurer.time("hydrateSearch", () =>
       hydrateUtrinkiStories(
@@ -86,13 +86,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       };
     });
     return data(
-      { query, results, error: false },
+      { query, newest, results, error: false },
       { headers: measurer.appendServerTimingHeaders(new Headers(cached)) },
     );
   } catch (error) {
     console.error("search failed", error);
     return data(
-      { query, results: [] as Result[], error: true },
+      { query, newest, results: [] as Result[], error: true },
       { headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -290,9 +290,49 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
 /** Pause after the last keystroke before searching. */
 const TYPE_DEBOUNCE_MS = 300;
 
-function searchHref(text: string) {
-  const q = text.trim();
-  return q ? `/iskanje?q=${encodeURIComponent(q)}` : "/iskanje";
+const SORT_PARAM = "razvrsti";
+const SORT_NEWEST = "najnovejse";
+
+function searchHref(text: string, newest: boolean) {
+  const params = new URLSearchParams();
+  if (text.trim()) params.set("q", text.trim());
+  if (newest) params.set(SORT_PARAM, SORT_NEWEST);
+  const search = params.toString();
+  return search ? `/iskanje?${search}` : "/iskanje";
+}
+
+function SortToggle({ query, newest }: { query: string; newest: boolean }) {
+  const options = [
+    { label: "Najbolj ustrezno", value: false },
+    { label: "Najnovejše", value: true },
+  ];
+  return (
+    <nav
+      aria-label="Razvrsti zadetke"
+      className="bg-primary/[0.06] flex shrink-0 rounded-full p-0.5 text-[13px] font-semibold"
+    >
+      {options.map((option) => {
+        const active = option.value === newest;
+        return (
+          <Link
+            key={option.label}
+            to={searchHref(query, option.value)}
+            replace
+            preventScrollReset
+            aria-current={active ? "true" : undefined}
+            className={cn(
+              "rounded-full px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-[#0084e5] focus-visible:outline-none",
+              active
+                ? "bg-surface-light text-primary shadow-xs"
+                : "text-primary/60 hover:text-primary",
+            )}
+          >
+            {option.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
 }
 
 function ResultsSkeleton() {
@@ -315,7 +355,7 @@ function ResultsSkeleton() {
 }
 
 export default function SearchRoute({ loaderData }: Route.ComponentProps) {
-  const { query, results, error } = loaderData;
+  const { query, newest, results, error } = loaderData;
   const navigation = useNavigation();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
@@ -336,10 +376,13 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
     const timer = setTimeout(() => {
       if (q === sent.current.trim()) return;
       sent.current = q;
-      void navigate(searchHref(q), { replace: true, preventScrollReset: true });
+      void navigate(searchHref(q, newest), {
+        replace: true,
+        preventScrollReset: true,
+      });
     }, TYPE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [text, navigate]);
+  }, [text, newest, navigate]);
 
   // Loading, or typed text the debounce is about to search: show it at once.
   const typed = text.trim();
@@ -379,6 +422,9 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
             <Search className="size-6" aria-hidden />
           )}
         </span>
+        {newest && (
+          <input type="hidden" name={SORT_PARAM} value={SORT_NEWEST} />
+        )}
         <input
           id="search-q"
           name="q"
@@ -428,13 +474,16 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
           </Notice>
         ) : (
           <>
-            <p
-              className="text-primary/60 mb-4 px-1 text-sm font-semibold"
-              aria-live="polite"
-            >
-              {results.length} {storyWord} za{" "}
-              <span className="text-primary">»{query}«</span>
-            </p>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
+              <p
+                className="text-primary/60 text-sm font-semibold"
+                aria-live="polite"
+              >
+                {results.length} {storyWord} za{" "}
+                <span className="text-primary">»{query}«</span>
+              </p>
+              <SortToggle query={query} newest={newest} />
+            </div>
             <div className="search-rise">
               <LeadResult story={lead} words={words} />
             </div>

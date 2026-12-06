@@ -26,6 +26,8 @@ const PER_SIDE = 80;
 const VECTOR_LIMIT = 40;
 const RRF_K = 60;
 const STORY_LIMIT = 24;
+/** Relevance halves for a story whose latest article is this old. */
+const RECENCY_HALF_SECONDS = 30 * 24 * 60 * 60;
 /** Nearest neighbours further than this are noise, not "related". */
 const MAX_COSINE_DISTANCE = 0.62;
 
@@ -134,6 +136,8 @@ export async function searchStories(
   db: Database,
   query: string,
   embedding: number[] | null,
+  /** Newest matching stories first (by latest article) instead of best match. */
+  newest = false,
 ): Promise<StoryHit[]> {
   const tsQuery = prefixTsQuery(query);
   if (!tsQuery && !embedding) return [];
@@ -202,9 +206,15 @@ export async function searchStories(
       select p.story_id, array_agg(p.id order by p.score desc) as article_ids
       from placed p
       join story s on s.id = p.story_id
-      group by p.story_id, s.title
-      order by coalesce(sum(p.score) filter (where p.n <= 3), 0)
-        + case when ${titleMatch} then ${2 / (RRF_K + 1)}::float8 else 0 end desc
+      group by p.story_id, s.title, s.last_article_published_at
+      order by ${
+        newest
+          ? sql`s.last_article_published_at desc`
+          : // News goes stale: a month-old story counts half as much.
+            sql`(coalesce(sum(p.score) filter (where p.n <= 3), 0)
+        + case when ${titleMatch} then ${2 / (RRF_K + 1)}::float8 else 0 end)
+        / (1 + extract(epoch from now() - s.last_article_published_at) / ${RECENCY_HALF_SECONDS}) desc`
+      }
       limit ${STORY_LIMIT}`);
   return result.rows.map((row) => ({
     storyId: row.story_id,
