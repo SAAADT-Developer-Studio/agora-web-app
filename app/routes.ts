@@ -34,6 +34,7 @@ export default [
     route("utrinki", "./routes/api/utrinki.ts"),
     route("utrinki/vsecki/:storyId", "./routes/api/utrinki-likes.ts"),
     route("shranjeno", "./routes/api/saved-stories.ts"),
+    route("referendum", "./routes/api/referendum.ts"),
     route("populate-cache", "./routes/api/populate-cache.ts"),
     route("votes", "./routes/api/post-vote.ts"),
     route("votes/:providerKey/:userId", "./routes/api/get-vote.ts"),

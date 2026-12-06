@@ -56,3 +56,9 @@ export function providerStoriesCacheKey(providerKey: string): CacheKey {
 
 /** `/lokalne-volitve-2026` coverage. Bump the version when `ElectionCoverage` changes shape. */
 export const ELECTION_CACHE_KEY = "data:volitve:lokalne-2026:v3" as CacheKey;
+
+/** ZIURS referendum: DVK live figures (60 s) and coverage (15 min). */
+export const REFERENDUM_RESULTS_CACHE_KEY =
+  "data:referendum:ziurs:results:v1" as CacheKey;
+export const REFERENDUM_COVERAGE_CACHE_KEY =
+  "data:referendum:ziurs:coverage:v1" as CacheKey;
