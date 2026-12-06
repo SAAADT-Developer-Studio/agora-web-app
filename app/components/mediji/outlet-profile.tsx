@@ -1,8 +1,12 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router";
+import { href, Link } from "react-router";
 import { CircleCheck } from "lucide-react";
 import type { BiasRating } from "~/enums/biasRatingKey";
 import type { MediaOutlet } from "~/lib/services/mediaLandscape";
+import type { ProviderRecentStory } from "~/lib/services/providerStories";
+import { RelativeTime } from "~/components/render-clock";
+import { sourcesLabel } from "~/components/story-meta";
+import { isCategoryKey } from "~/config";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
 import { biasKeyToLabel } from "~/utils/biasKeyToLabel";
@@ -193,9 +197,19 @@ export function OutletCoverage({
                 key={c.key}
                 className="grid grid-cols-[120px_minmax(0,1fr)_44px] items-center gap-3 text-sm"
               >
-                <span className="text-primary font-semibold">
-                  {categoryLabel(c.key)}
-                </span>
+                {isCategoryKey(c.key) ? (
+                  <Link
+                    to={href("/:category", { category: c.key })}
+                    prefetch="intent"
+                    className="text-primary hover:text-link font-semibold transition-colors"
+                  >
+                    {categoryLabel(c.key)}
+                  </Link>
+                ) : (
+                  <span className="text-primary font-semibold">
+                    {categoryLabel(c.key)}
+                  </span>
+                )}
                 <MeterBar value={c.share} />
                 <span className="text-primary/70 text-right tabular-nums">
                   {formatPercent(c.share)}
@@ -205,6 +219,61 @@ export function OutletCoverage({
           </ul>
         </>
       )}
+    </section>
+  );
+}
+
+/** Recent multi-source stories this outlet covered — connects `/medij/*` into live `/zgodba/*`. */
+export function OutletRecentStories({
+  outletName,
+  stories,
+}: {
+  outletName: string;
+  stories: readonly ProviderRecentStory[];
+}) {
+  if (stories.length === 0) return null;
+  return (
+    <section aria-labelledby="outlet-recent-stories">
+      <h2
+        id="outlet-recent-stories"
+        className="text-primary text-xl font-bold tracking-tight md:text-2xl"
+      >
+        Zadnje zgodbe, o katerih poroča {outletName}
+      </h2>
+      <p className="text-primary/60 mt-1 text-sm">
+        Primerjajte, kako o istih temah poročajo drugi slovenski mediji.
+      </p>
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+        {stories.map((story) => (
+          <li key={story.id}>
+            <Link
+              to={story.to}
+              prefetch="intent"
+              className="group bg-surface-light border-primary/10 hover:border-primary/25 hover:shadow-vidik flex h-full gap-3 rounded-xl border p-3 shadow-xs transition-all"
+            >
+              {story.imageUrl && (
+                <img
+                  src={story.imageUrl}
+                  alt=""
+                  loading="lazy"
+                  className="bg-primary/5 aspect-[4/3] w-20 shrink-0 self-start rounded-md object-cover"
+                />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="text-primary group-hover:text-link line-clamp-3 block text-sm leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
+                  {story.title}
+                </span>
+                <span className="text-primary/55 mt-1.5 block text-xs">
+                  {sourcesLabel(story.providerCount)} ·{" "}
+                  <time dateTime={story.lastPublishedAt}>
+                    <RelativeTime date={story.lastPublishedAt} />
+                  </time>
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

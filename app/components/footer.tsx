@@ -5,6 +5,7 @@ import { SocialLinks } from "~/components/social-links";
 import { formatSlovenianYear } from "~/lib/date";
 
 const LINKS = [
+  { name: "Spregledane zgodbe", to: href("/spregledano") },
   { name: "Mediji", to: href("/mediji") },
   { name: "Kako ocenjujemo medije", to: href("/metodologija") },
   { name: "Kontakt in podpora", to: href("/kontakt") },
@@ -42,6 +43,14 @@ export default function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <a
+                  href="/rss.xml"
+                  className="text-surface-text/70 hover:text-surface-text block py-2 transition-colors md:py-0"
+                >
+                  RSS
+                </a>
+              </li>
             </ul>
           </nav>
         </div>

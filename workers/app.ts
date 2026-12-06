@@ -5,6 +5,10 @@ import { getDb } from "~/lib/db";
 import { Measurer } from "~/lib/measurer";
 import { pageCacheKey, shouldStorePageCache } from "~/lib/pageCache";
 import { withUnindexedRobots } from "~/lib/seo/unindexed";
+import {
+  indexNowKeyFromEnv,
+  matchIndexNowKeyResponse,
+} from "~/lib/seo/indexnow";
 import { clanekRolloutFromEnv } from "~/lib/clanekRollout";
 
 const loadServerBuild = () => import("virtual:react-router/server-build");
@@ -18,6 +22,13 @@ export default {
     const cache = await caches.open("custom:vidik-page-cache");
 
     const url = new URL(request.url);
+    if (request.method === "GET") {
+      const indexNowResponse = matchIndexNowKeyResponse(
+        url.pathname,
+        indexNowKeyFromEnv(env),
+      );
+      if (indexNowResponse) return indexNowResponse;
+    }
     // Likes include the current reader's state.
     const privateLikes = url.pathname
       .toLowerCase()

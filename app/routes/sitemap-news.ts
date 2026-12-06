@@ -3,6 +3,7 @@ import { xml } from "remix-utils/responses";
 import { sql } from "drizzle-orm";
 import type { Route } from "./+types/sitemap-news";
 import { newsSitemapXml } from "~/lib/seo/sitemap";
+import { cleanSeoText } from "~/lib/seo/story";
 import { SITE_NAME, SITE_URL } from "~/lib/seo";
 import { getAppContext } from "~/lib/appContext";
 import { story, storyArticle, storySummary } from "~/drizzle/schema";
@@ -36,6 +37,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     FROM ${story}
     WHERE ${story.createdAt} > now() - make_interval(hours => ${NEWS_WINDOW_HOURS})
       AND ${story}."merged_into_story_id" IS NULL
+      AND btrim(${story.title}) <> ''
       AND EXISTS (
         SELECT 1 FROM ${storyArticle} WHERE ${storyArticle.storyId} = ${story.id}
       )
@@ -45,14 +47,20 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   const origin = new URL(SITE_URL);
   const body = newsSitemapXml(
-    rows.rows.map((row) => ({
-      loc: new URL(
-        href("/zgodba/:storyId", { storyId: String(row.id) }),
-        origin,
-      ),
-      title: row.title.replaceAll("&quot;", '"'),
-      publicationDate: new Date(row.created_at),
-    })),
+    rows.rows.flatMap((row) => {
+      const title = cleanSeoText(row.title);
+      if (!title) return [];
+      return [
+        {
+          loc: new URL(
+            href("/zgodba/:storyId", { storyId: String(row.id) }),
+            origin,
+          ),
+          title,
+          publicationDate: new Date(row.created_at),
+        },
+      ];
+    }),
     { name: SITE_NAME, language: "sl" },
   );
 

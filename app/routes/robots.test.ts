@@ -59,6 +59,7 @@ describe("indexable utrinki", () => {
     expect(groups.map((group) => group.agent)).toEqual([
       "*",
       "GPTBot",
+      "OAI-SearchBot",
       "ChatGPT-User",
       "ClaudeBot",
       "anthropic-ai",

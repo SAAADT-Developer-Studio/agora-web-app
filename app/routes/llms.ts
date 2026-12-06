@@ -36,10 +36,13 @@ Slovenian (\`lang="sl"\`).
 ## Primary pages
 
 - [Domov](${SITE_URL}/): Latest clustered Slovenian news across all categories
+- [Utrinki](${SITE_URL}/utrinki): Swipeable brief of top Slovenian stories
+- [Spregledane zgodbe](${SITE_URL}/spregledano): Stories covered predominantly by one side of the political spectrum
 - [Mediji](${SITE_URL}/mediji): Directory of covered Slovenian news outlets and bias ratings
 - [Metodologija](${SITE_URL}/metodologija): How Vidik rates media bias
 - [Kontakt](${SITE_URL}/kontakt): Contact and feedback
 - [Politika zasebnosti](${SITE_URL}/politika-zasebnosti): Privacy policy
+- [RSS vir](${SITE_URL}/rss.xml): RSS 2.0 feed of top ranked stories
 
 ## Categories
 
