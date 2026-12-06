@@ -4,12 +4,7 @@ import CategorySection from "~/components/category-section";
 import HeroArticles from "~/components/hero-articles";
 import { UtrinkiRail, railStories } from "~/components/utrinki-rail";
 import { VotingCard } from "~/components/voting-card";
-import {
-  CivicRailItems,
-  CivicStrip,
-  CivicSwitcher,
-  useCivicVariant,
-} from "~/components/volitve/civic-strip";
+import { CivicStrip } from "~/components/volitve/civic-strip";
 import type { ElectionCoverage } from "~/lib/services/electionCoverage";
 import { config, defineCategoryMap } from "~/config";
 import type { ArticlesByCategory, ArticleType } from "~/lib/services/ranking";
@@ -29,10 +24,11 @@ export type HomeFeedArticles = ArticlesByCategory & {
 export function HomeFeed({
   articles,
   randomProviders,
+  election,
 }: {
   articles: HomeFeedArticles;
   randomProviders: Promise<RandomProvider[]>;
-  /** Temporary: 2026 local elections strip. */
+  /** Temporary: 2026 local elections runoff panel. */
   election: Promise<ElectionCoverage | null>;
 }) {
   // Explicit null for categories without a side card — adding a CategoryKey
@@ -49,18 +45,13 @@ export function HomeFeed({
     okolje: null,
   });
 
-  const [variant, setVariant] = useCivicVariant();
   const rail = useMemo(() => railStories(articles.home, articles), [articles]);
 
   return (
     <div className="grid grid-cols-1 gap-3 pb-8 sm:grid-cols-2 md:gap-5 lg:grid-cols-3">
       <h1 className="sr-only">Slovenske novice iz vseh vidikov</h1>
-      <UtrinkiRail
-        stories={rail}
-        leading={variant === "utrinki" ? <CivicRailItems /> : null}
-      />
-      <CivicStrip variant={variant} />
-      <CivicSwitcher variant={variant} onChange={setVariant} />
+      <UtrinkiRail stories={rail} />
+      <CivicStrip election={election} />
       <HeroArticles articles={articles.home} />
 
       <Blindspots blindspots={articles.blindspots ?? EMPTY_BLINDSPOTS} />

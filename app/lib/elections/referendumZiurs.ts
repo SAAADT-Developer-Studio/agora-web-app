@@ -26,3 +26,8 @@ export function referendumPhase(now: number): ReferendumPhase {
   if (now < Date.parse(POLLS_CLOSE)) return "voting";
   return "counting";
 }
+
+/** DVK's live feed; files hold only `datum` until data is published. */
+export const DVK_DATA_URL = "https://volitve.dvk-rs.si/referendum-ziurs/data";
+/** Referendum coverage is counted from this day on (request filed 9 Oct). */
+export const COVERAGE_SINCE = "2026-10-01";

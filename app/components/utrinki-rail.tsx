@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import { Play } from "lucide-react";
 import { config } from "~/config";
@@ -101,14 +101,7 @@ function ringGradient(bias: RailStory["bias"]) {
  * Row of story circles at the top of the home page. The first
  * circle opens the reel; each story opens the reel on that story.
  */
-export function UtrinkiRail({
-  stories: pool,
-  leading,
-}: {
-  stories: RailStory[];
-  /** Extra circles right after the play button. */
-  leading?: ReactNode;
-}) {
+export function UtrinkiRail({ stories: pool }: { stories: RailStory[] }) {
   const [seenRaw] = useLocalStorage<unknown>(UTRINKI_KEYS.seen, EMPTY_MAP);
   const [hiddenRaw] = useLocalStorage<unknown>(UTRINKI_KEYS.hidden, EMPTY_MAP);
   const seen = useMemo(() => sanitizeSeen(seenRaw), [seenRaw]);
@@ -123,7 +116,7 @@ export function UtrinkiRail({
       aria-label="Utrinki"
       className="col-span-full -mx-3 -mt-1 md:mx-0 md:mt-0"
     >
-      <ul className="flex snap-x scroll-px-3 justify-center-safe gap-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:scroll-px-0 md:gap-4 md:px-0 [&::-webkit-scrollbar]:hidden">
+      <ul className="flex justify-center-safe snap-x scroll-px-3 gap-3 overflow-x-auto px-3 pb-1 [scrollbar-width:none] md:scroll-px-0 md:gap-4 md:px-0 [&::-webkit-scrollbar]:hidden">
         <li className="snap-start">
           <Link
             to="/utrinki"
@@ -139,7 +132,6 @@ export function UtrinkiRail({
             <span className="text-[12px] leading-tight font-bold">Utrinki</span>
           </Link>
         </li>
-        {leading}
         {stories.map((story) => {
           const watched = isDeprioritized(
             story.updatedAt ?? "",

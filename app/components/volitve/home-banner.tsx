@@ -1,7 +1,5 @@
-import { Suspense, useId } from "react";
-import { Await, Link, href } from "react-router";
-import { ArrowRight, Check, ChevronDown } from "lucide-react";
-import { useLocalStorage } from "~/hooks/use-local-storage";
+import { Link, href } from "react-router";
+import { Check } from "lucide-react";
 import { SIDE_FILL } from "~/components/mediji/shared";
 import { useClientNow } from "~/components/render-clock";
 import { cn } from "~/lib/utils";
@@ -10,7 +8,6 @@ import {
   RACES,
   FIRST_ROUND_FACTS,
   RUNOFF_MUNICIPALITIES,
-  electionPhase,
   type ElectionPhase,
   type RunoffResult,
 } from "~/lib/elections/lokalne2026";
@@ -279,7 +276,7 @@ function Legend() {
   );
 }
 
-function Duels({ coverage }: { coverage: ElectionCoverage | null }) {
+export function Duels({ coverage }: { coverage: ElectionCoverage | null }) {
   const duels = toDuels(coverage);
   const [featured, ...rest] = duels;
   const skew = coverage ? biggestSkew(coverage.races) : null;
@@ -302,92 +299,5 @@ function Duels({ coverage }: { coverage: ElectionCoverage | null }) {
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * Home-page entry to the 2026 local elections: a one-line bar that expands
- * in place to the six urban runoffs. The open state is remembered per
- * browser. Coverage streams in, so the bars fill once it lands.
- */
-export function ElectionBanner({
-  coverage,
-}: {
-  coverage: Promise<ElectionCoverage | null>;
-}) {
-  const now = useClientNow();
-  const [open, setOpen] = useLocalStorage("vidik:volitve-2026:open", false);
-  const panelId = useId();
-  if (now >= Date.parse(PROMOTE_UNTIL)) return null;
-  const phase = electionPhase(new Date(now));
-
-  return (
-    <section
-      aria-label="Lokalne volitve 2026"
-    >
-      <div className="flex items-center gap-3 py-2 pr-2 pl-4 md:pl-5">
-        <Link
-          to={PAGE}
-          prefetch="intent"
-          className="group flex min-w-0 flex-1 flex-col py-1 md:flex-row md:items-baseline md:gap-3"
-        >
-          <span className="group-hover:text-link shrink-0 font-bold transition-colors md:text-lg">
-            Lokalne volitve 2026
-          </span>
-          <span className="text-primary/60 line-clamp-2 text-sm leading-snug md:truncate">
-            {STATUS[phase]}
-          </span>
-        </Link>
-        <Link
-          to={PAGE}
-          prefetch="intent"
-          className="text-link hidden shrink-0 items-center gap-1 px-2 text-sm font-semibold whitespace-nowrap hover:underline sm:inline-flex"
-        >
-          Vse o volitvah
-          <ArrowRight className="size-4" />
-        </Link>
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-controls={panelId}
-          className="hover:bg-primary/[0.06] text-primary/80 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold transition-colors"
-        >
-          <span className="hidden sm:inline">
-            {open ? "Skrij dvoboje" : "Dvoboji"}
-          </span>
-          <span className="sr-only sm:hidden">
-            {open ? "Skrij dvoboje" : "Pokaži dvoboje"}
-          </span>
-          <ChevronDown
-            className={cn(
-              "size-4 transition-transform duration-300",
-              open && "rotate-180",
-            )}
-          />
-        </button>
-      </div>
-      <div
-        id={panelId}
-        inert={!open}
-        className={cn(
-          "grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
-          open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
-        )}
-      >
-        <div className="min-h-0 overflow-hidden">
-          <div className="border-primary/10 border-t">
-            <Suspense fallback={<Duels coverage={null} />}>
-              <Await
-                resolve={coverage}
-                errorElement={<Duels coverage={null} />}
-              >
-                {(resolved) => <Duels coverage={resolved} />}
-              </Await>
-            </Suspense>
-          </div>
-        </div>
-      </div>
-    </section>
   );
 }
