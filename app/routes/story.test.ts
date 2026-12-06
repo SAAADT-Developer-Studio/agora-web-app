@@ -169,4 +169,31 @@ describe("story loader", () => {
     expect((await thrownResponse("2147483648")).status).toBe(404);
     expect(findFirst).not.toHaveBeenCalled();
   });
+
+  it("caps serialized articles on mega-stories while keeping total counts accurate", async () => {
+    const manyArticles = Array.from({ length: 85 }, (_, index) => ({
+      article_articleId: {
+        ...liveStory.storyArticles[0].article_articleId,
+        id: index + 1,
+        title: `Članek ${index + 1}`,
+        url: `https://example.si/${index + 1}`,
+        publishedAt: new Date(
+          Date.parse("2026-12-01T12:00:00.000Z") - index * 60_000,
+        ).toISOString(),
+        newsProviderKey: `outlet-${index % 5}`,
+        newsProvider: {
+          ...liveStory.storyArticles[0].article_articleId.newsProvider,
+          key: `outlet-${index % 5}`,
+          name: `Medij ${index % 5}`,
+          rank: index % 5,
+        },
+      },
+    }));
+    findFirst.mockResolvedValue({ ...liveStory, storyArticles: manyArticles });
+
+    const result = await load("7");
+    expect(result.data.totalArticleCount).toBe(85);
+    expect(result.data.articles.length).toBe(60);
+    expect(result.data.allProviders.length).toBe(5);
+  });
 });

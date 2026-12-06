@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest";
 import type { ArticleType } from "~/lib/services/ranking";
 import {
   absoluteImages,
+  capStoryArticles,
+  cleanSeoText,
+  coverageVerdict,
   pickRelatedStories,
   primaryStoryCategory,
+  selectRepresentativeSources,
+  storyArticleBody,
   storyDescription,
   truncateAtWord,
 } from "./story";
+import { itemListJsonLd } from "./jsonLd";
 import { newsSitemapXml } from "./sitemap";
 
 describe("truncateAtWord", () => {
@@ -69,6 +75,127 @@ describe("storyDescription", () => {
     expect(description.length).toBeLessThanOrEqual(200);
     expect(description.endsWith("…")).toBe(true);
   });
+
+  it("includes the second bullet instead of dropping it when bullet 1 is short", () => {
+    const description = storyDescription({
+      title: "Umrl je Ivo Mohorič",
+      bullets: [
+        "Umrl je Ivo Mohorič, priznani slovenski zdravnik in psihoterapevt.",
+        "Mohorič se je po končanem študiju medicine posvetil tudi različnim oblikam zdravljenja, vključno s psihoterapijo, hipnozo in akupunkturo.",
+      ],
+      providers: ["Lokalec", "Siol"],
+    });
+    expect(description).toContain("posvetil tudi različnim oblikam");
+    expect(description.length).toBeLessThanOrEqual(200);
+    expect(description.length).toBeGreaterThan(150);
+  });
+
+  it("falls back to article summaries when story bullets are empty", () => {
+    const description = storyDescription({
+      title: "Prva bolezen, ki jo povzroča plastika\u200b",
+      bullets: [],
+      articleSummaries: [
+        "Znanstveniki so odkrili novo bolezen, imenovano plastikoza, ki jo povzroča mikroplastika in ne virusi ali bakterije.",
+      ],
+      providers: ["Dnevnik"],
+    });
+    expect(description).toContain("plastikoza");
+    expect(description).not.toContain("Poročanje o temi");
+    expect(description).not.toContain("\u200b");
+  });
+});
+
+describe("cleanSeoText", () => {
+  it("strips zero-width characters and decodes entities without changing case", () => {
+    expect(
+      cleanSeoText("  golob &quot;18-krat&quot; obveščen\u200b\uFEFF  "),
+    ).toBe('golob "18-krat" obveščen');
+  });
+});
+
+describe("storyArticleBody", () => {
+  it("falls back to unique article summaries when bullets are absent", () => {
+    expect(
+      storyArticleBody({
+        bullets: [],
+        articleSummaries: [
+          "Povzetek ena\u200b",
+          "Povzetek ena",
+          "Povzetek dva",
+          null,
+        ],
+      }),
+    ).toBe("Povzetek ena\nPovzetek dva");
+  });
+});
+
+describe("selectRepresentativeSources", () => {
+  it("picks one newest article per publisher first, then fills up to limit", () => {
+    const items = [
+      { id: 1, newsProviderKey: "a" },
+      { id: 2, newsProviderKey: "a" },
+      { id: 3, newsProviderKey: "b" },
+      { id: 4, newsProviderKey: "c" },
+      { id: 5, newsProviderKey: "b" },
+    ];
+    expect(selectRepresentativeSources(items, 4).map((x) => x.id)).toEqual([
+      1, 3, 4, 2,
+    ]);
+  });
+});
+
+describe("capStoryArticles", () => {
+  it("keeps the cap plus referenced bullet anchor articles", () => {
+    const items = Array.from({ length: 10 }, (_, i) => ({ id: i + 1 }));
+    expect(
+      capStoryArticles(items, new Set([2, 9]), 4).map((x) => x.id),
+    ).toEqual([1, 2, 3, 4, 9]);
+  });
+});
+
+describe("coverageVerdict", () => {
+  it("calls out blindspots and balanced coverage", () => {
+    expect(
+      coverageVerdict({
+        leftPercent: 83,
+        centerPercent: 17,
+        rightPercent: 0,
+        ratedCount: 6,
+        providerCount: 6,
+        providerNames: ["Delo", "Dnevnik", "24ur"],
+      }),
+    ).toContain("Spregledano na desni");
+
+    expect(
+      coverageVerdict({
+        leftPercent: 50,
+        centerPercent: 25,
+        rightPercent: 25,
+        ratedCount: 4,
+        providerCount: 4,
+        providerNames: ["Delo", "Siol", "Reporter", "24ur"],
+      }),
+    ).toBe(
+      "O zgodbi poroča 4 medijev: 50 % levih, 25 % sredinskih in 25 % desnih (Delo, Siol, Reporter, 24ur).",
+    );
+  });
+});
+
+describe("itemListJsonLd", () => {
+  it("emits an ordered ItemList with absolute URLs", () => {
+    const ld = itemListJsonLd({
+      name: "Politika",
+      url: "https://vidik.si/politika",
+      items: [{ name: "Zgodba 1\u200b", path: "/zgodba/1" }],
+    });
+    expect(ld["@type"]).toBe("ItemList");
+    expect(ld.itemListElement[0]).toEqual({
+      "@type": "ListItem",
+      position: 1,
+      name: "Zgodba 1",
+      url: "https://vidik.si/zgodba/1",
+    });
+  });
 });
 
 describe("primaryStoryCategory", () => {
@@ -113,7 +240,7 @@ function listing(id: number, extra: Partial<ArticleType> = {}): ArticleType {
     providerKeys: ["a", "b"],
     to: `/zgodba/${id}`,
     ...extra,
-  } as ArticleType;
+  };
 }
 
 describe("pickRelatedStories", () => {
@@ -138,6 +265,14 @@ describe("pickRelatedStories", () => {
   it("stops at the limit", () => {
     const lists = [[1, 2, 3, 4, 5].map((id) => listing(id))];
     expect(pickRelatedStories(lists, 9, 2)).toHaveLength(2);
+  });
+
+  it("diversifies the lead related story deterministically by storyId to avoid A<->B loops", () => {
+    const pool = [10, 11, 12, 13, 14, 15].map((id) => listing(id));
+    const forA = pickRelatedStories([pool], 10, 3, { diversify: true });
+    const forB = pickRelatedStories([pool], 11, 3, { diversify: true });
+    expect(forA[0].storyId).not.toBe(forB[0].storyId);
+    expect(forA).toHaveLength(3);
   });
 });
 

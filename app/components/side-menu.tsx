@@ -157,6 +157,14 @@ function MenuBody({ onClose }: { onClose: () => void }) {
 
         <div className="text-surface-text/65 mt-6 flex flex-col gap-2 text-sm">
           <Link
+            to={href("/spregledano")}
+            prefetch="intent"
+            onClick={onClose}
+            className="hover:text-surface-text font-medium"
+          >
+            Spregledane zgodbe
+          </Link>
+          <Link
             to={href("/metodologija")}
             onClick={onClose}
             className="hover:text-surface-text"

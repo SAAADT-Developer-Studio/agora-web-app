@@ -18,6 +18,7 @@ export async function loader({}: Route.LoaderArgs) {
       { type: "disallow", value: "/api/" },
       { type: "disallow", value: "/dev/" },
       ...aiCrawler("GPTBot"),
+      ...aiCrawler("OAI-SearchBot"),
       ...aiCrawler("ChatGPT-User"),
       ...aiCrawler("ClaudeBot"),
       ...aiCrawler("anthropic-ai"),

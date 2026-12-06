@@ -49,6 +49,7 @@ export function BiasDistribution({
   biasDistribution: { leftPercent, centerPercent, rightPercent },
   providers,
   minRows = 0,
+  verdict,
   className,
 }: {
   biasDistribution: {
@@ -61,6 +62,8 @@ export function BiasDistribution({
   })[];
   /** Reserve height for this many badges per column so sparse charts don't look squat. */
   minRows?: number;
+  /** Optional natural-language summary of the coverage split. */
+  verdict?: string | null;
   className?: string;
 }) {
   const providersByBias = biasCategories.map((category) => ({
@@ -85,6 +88,12 @@ export function BiasDistribution({
         Distribucija Pristranskosti
         <BiasInfoTooltip />
       </h2>
+
+      {verdict && (
+        <p className="text-primary/70 mt-2.5 text-xs leading-relaxed text-pretty">
+          {verdict}
+        </p>
+      )}
 
       <div className="my-6 flex items-start justify-between">
         <div>

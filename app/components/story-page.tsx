@@ -3,7 +3,7 @@ import Autoplay from "embla-carousel-autoplay";
 import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { Link, useNavigate } from "react-router";
+import { href, Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
   ArrowUpRight,
@@ -12,10 +12,15 @@ import {
   ChevronRight,
   Copy,
   DollarSign,
+  Facebook,
   MessageCircle,
   Share,
   Sparkles,
 } from "lucide-react";
+import { XIcon } from "~/components/social-links";
+import { SITE_URL } from "~/lib/seo";
+import { coverageVerdict, type RelatedStory } from "~/lib/seo/story";
+import type { BiasDistribution as BiasDistributionStats } from "~/lib/services/ranking";
 import fallbackArticleImage from "~/assets/fallback.png";
 import redditIcon from "~/assets/reddit.svg";
 import { BiasDistribution } from "~/components/bias-distribution";
@@ -53,7 +58,6 @@ import { biasSide, type BiasSide } from "~/utils/biasSide";
 import type { StoryMention } from "~/utils/socialPost";
 import type { StoryBullet } from "~/utils/storySummary";
 import { config, isCategoryKey, type CategoryKeyValue } from "~/config";
-import type { RelatedStory } from "~/lib/seo/story";
 import { timeDiffInSlovenian } from "~/utils/timeDiffInSlovenian";
 
 export type StoryArticle = {
@@ -69,6 +73,10 @@ export type StoryArticle = {
   newsProvider: InferSelectModel<typeof newsProvider>;
 };
 
+export type StoryProviderSummary = InferSelectModel<typeof newsProvider> & {
+  articleCount: number;
+};
+
 export type StoryPageData = {
   story: {
     id: number;
@@ -81,8 +89,15 @@ export type StoryPageData = {
     /** ISO. Latest of publication, coverage, or a summary rewrite. */
     modifiedAt: string;
   };
-  /** Newest first. */
+  /** Newest first (capped on mega-stories so HTML stays fast for crawlers). */
   articles: StoryArticle[];
+  /** Total member articles before any mega-story render cap. */
+  totalArticleCount: number;
+  oldestArticleAt: string;
+  newestArticleAt: string;
+  /** Precomputed across all members (even when mega-story timeline is capped). */
+  biasDistribution: BiasDistributionStats;
+  allProviders: StoryProviderSummary[];
   mentions: StoryMention[];
   uniqueCategories: string[];
   /** The category most members list first; the breadcrumb and "more stories" link to it. */
@@ -98,7 +113,7 @@ type SideFilter = "all" | BiasSide;
 /** Related stories shown beside the summary; the rest go under the coverage. */
 const NEXT_STORIES = 3;
 /** Articles the timeline shows on narrow screens before "Prikaži vse". */
-const COLLAPSED_ARTICLES = 5;
+const COLLAPSED_ARTICLES = 4;
 
 /** `dot` is the bias rating whose colour marks the filter chip. */
 const biasSides: { key: SideFilter; label: string; dot: string | null }[] = [
@@ -144,10 +159,58 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
   const moreStories = data.related.slice(NEXT_STORIES);
 
   const articlesById = new Map(articles.map((a) => [a.id, a]));
-  const providers = uniqueProviders(articles);
+  const providers =
+    data.allProviders?.length > 0
+      ? data.allProviders
+      : uniqueProviders(articles);
+  const totalArticleCount = data.totalArticleCount ?? articles.length;
+  const biasStats = data.biasDistribution ?? getBiasDistribution(articles);
+  const verdict = coverageVerdict({
+    leftPercent: biasStats.leftPercent,
+    centerPercent: biasStats.centerPercent,
+    rightPercent: biasStats.rightPercent,
+    ratedCount: biasStats.totalCount,
+    providerCount: providers.length,
+    providerNames: providers.map((p) => p.name),
+  });
+  const fallbackSummaryArticle =
+    story.bullets.length === 0
+      ? (articles.find((a) => a.summary && a.summary.trim().length > 0) ?? null)
+      : null;
+
   const times = articles.map((a) => Date.parse(a.publishedAt));
-  const oldestDate = new Date(Math.min(...times));
-  const newestDate = new Date(Math.max(...times));
+  const oldestDate = data.oldestArticleAt
+    ? new Date(data.oldestArticleAt)
+    : new Date(Math.min(...times));
+  const newestDate = data.newestArticleAt
+    ? new Date(data.newestArticleAt)
+    : new Date(Math.max(...times));
+
+  const canonicalUrl = `${SITE_URL}/zgodba/${story.id}`;
+  const isBlindspot =
+    providers.length >= 2 &&
+    biasStats.totalCount >= 2 &&
+    ((biasStats.leftPercent >= 65 && biasStats.rightPercent === 0) ||
+      (biasStats.rightPercent >= 65 && biasStats.leftPercent === 0));
+
+  useEffect(() => {
+    window.posthog?.capture("story_view", {
+      story_id: story.id,
+      story_category: primaryCategory?.key ?? null,
+      provider_count: providers.length,
+      article_count: totalArticleCount,
+      has_summary: story.bullets.length > 0 || fallbackSummaryArticle !== null,
+      is_blindspot: isBlindspot,
+    });
+  }, [
+    story.id,
+    primaryCategory?.key,
+    providers.length,
+    totalArticleCount,
+    story.bullets.length,
+    fallbackSummaryArticle,
+    isBlindspot,
+  ]);
 
   const mentionCounts = new Map<number, number>();
   for (const mention of mentions) {
@@ -177,6 +240,9 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
           </ol>
         </nav>
         <ShareButtons
+          storyTitle={story.title}
+          canonicalUrl={canonicalUrl}
+          categoryKey={primaryCategory?.key ?? null}
           save={{
             id: story.id,
             title: story.title,
@@ -198,7 +264,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
 
             <CoverageMeta
               providers={providers}
-              articleCount={articles.length}
+              articleCount={totalArticleCount}
               modifiedAt={story.modifiedAt}
               isDeveloping={story.isDeveloping}
             />
@@ -212,14 +278,27 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         </div>
 
         <aside className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          {story.bullets.length > 0 && (
+          {story.bullets.length > 0 ? (
             <KeyPoints
               bullets={story.bullets}
               articlesById={articlesById}
               onSourceClick={showAll}
+              storyId={story.id}
+              storyTitle={story.title}
+              canonicalUrl={canonicalUrl}
+              categoryKey={primaryCategory?.key ?? null}
             />
-          )}
-          <BiasStrip articles={articles} />
+          ) : fallbackSummaryArticle ? (
+            <FallbackSummary
+              article={fallbackSummaryArticle}
+              onSourceClick={showAll}
+              storyId={story.id}
+              storyTitle={story.title}
+              canonicalUrl={canonicalUrl}
+              categoryKey={primaryCategory?.key ?? null}
+            />
+          ) : null}
+          <BiasStrip biasStats={biasStats} verdict={verdict} />
           <NextStories
             stories={nextStories}
             storyId={story.id}
@@ -227,8 +306,9 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
           />
           <div className="hidden lg:sticky lg:top-20 lg:block xl:top-32">
             <BiasDistribution
-              biasDistribution={getBiasDistribution(articles)}
+              biasDistribution={biasStats}
               providers={providers}
+              verdict={verdict}
               minRows={3}
             />
           </div>
@@ -240,6 +320,8 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
           )}
           <CoverageTimeline
             articles={articles}
+            totalArticleCount={totalArticleCount}
+            storyCategory={primaryCategory?.key ?? null}
             side={side}
             onSideChange={setSide}
             expanded={expanded}
@@ -247,7 +329,10 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               setExpanded(true);
               window.posthog?.capture("story_timeline_expand", {
                 story_id: story.id,
-                article_count: articles.length,
+                article_count: totalArticleCount,
+                ...(primaryCategory?.key
+                  ? { story_category: primaryCategory.key }
+                  : {}),
               });
             }}
             mentionCounts={mentionCounts}
@@ -266,9 +351,9 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
       )}
 
       <p className="text-primary/50 mx-auto mt-16 max-w-xl text-center text-xs leading-relaxed text-pretty">
-        Vidik je to zgodbo samodejno sestavil iz {articles.length}{" "}
+        Vidik je to zgodbo samodejno sestavil iz {totalArticleCount}{" "}
         {resolvePlural({
-          count: articles.length,
+          count: totalArticleCount,
           singular: "članka",
           dual: "člankov",
           plural: "člankov",
@@ -326,6 +411,7 @@ function RelatedStories({
                   position: NEXT_STORIES + index,
                   fromStoryId: storyId,
                   toStoryId: related.storyId,
+                  fromCategory: category?.key ?? null,
                 })
               }
             >
@@ -353,6 +439,7 @@ function RelatedStories({
             storyId={utrinkiStart}
             fromStoryId={storyId}
             module="more_stories"
+            fromCategory={category?.key ?? null}
           />
         </div>
       )}
@@ -397,11 +484,18 @@ function CoverageMeta({
     <div className="text-primary/70 mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
       <div className="flex items-center">
         {shown.map((provider) => (
-          <ProviderImage
+          <Link
             key={provider.key}
-            provider={provider}
-            className="border-surface bg-surface-light -ml-2 size-7 rounded-full border-2 object-contain first:ml-0"
-          />
+            to={href("/medij/:providerKey", { providerKey: provider.key })}
+            prefetch="intent"
+            title={provider.name}
+            className="-ml-2 first:ml-0"
+          >
+            <ProviderImage
+              provider={provider}
+              className="border-surface bg-surface-light size-7 rounded-full border-2 object-contain"
+            />
+          </Link>
         ))}
         {hidden > 0 && (
           <span className="border-surface bg-primary text-primary-text -ml-2 flex size-7 items-center justify-center rounded-full border-2 text-[10px] font-bold">
@@ -454,10 +548,18 @@ function KeyPoints({
   bullets,
   articlesById,
   onSourceClick,
+  storyId,
+  storyTitle,
+  canonicalUrl,
+  categoryKey,
 }: {
   bullets: StoryBullet[];
   articlesById: Map<number, StoryArticle>;
   onSourceClick: () => void;
+  storyId: number;
+  storyTitle: string;
+  canonicalUrl: string;
+  categoryKey: string | null;
 }) {
   return (
     <section
@@ -495,7 +597,176 @@ function KeyPoints({
         <Sparkles className="mt-px size-3 shrink-0" />
         Samodejni povzetek poročanja. Lahko se posodobi, ko pridejo novi članki.
       </p>
+
+      <InlineShareStrip
+        storyId={storyId}
+        storyTitle={storyTitle}
+        canonicalUrl={canonicalUrl}
+        categoryKey={categoryKey}
+      />
     </section>
+  );
+}
+
+/** Lead-article summary when no multi-article story_summary exists yet. */
+function FallbackSummary({
+  article,
+  onSourceClick,
+  storyId,
+  storyTitle,
+  canonicalUrl,
+  categoryKey,
+}: {
+  article: StoryArticle;
+  onSourceClick: () => void;
+  storyId: number;
+  storyTitle: string;
+  canonicalUrl: string;
+  categoryKey: string | null;
+}) {
+  return (
+    <section
+      aria-labelledby="key-points"
+      className="bg-surface-light text-surface-light-text rounded-lg border border-current/10 p-4 shadow-xs"
+    >
+      <h2 id="key-points" className="mb-3 font-bold tracking-wide uppercase">
+        Na kratko
+      </h2>
+      <p className="text-primary text-[0.95rem] leading-snug text-pretty">
+        {article.summary}
+      </p>
+      <div className="mt-2.5 flex items-center gap-2">
+        <a
+          href={`#article-${article.id}`}
+          onClick={onSourceClick}
+          className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 inline-flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-[11px] font-semibold transition-colors"
+        >
+          <ProviderImage
+            provider={article.newsProvider}
+            className="size-4 rounded-full object-contain"
+          />
+          {article.newsProvider.name}
+        </a>
+      </div>
+      <InlineShareStrip
+        storyId={storyId}
+        storyTitle={storyTitle}
+        canonicalUrl={canonicalUrl}
+        categoryKey={categoryKey}
+      />
+    </section>
+  );
+}
+
+function trackStoryShare(
+  storyId: number,
+  method: "native" | "copy" | "facebook" | "x" | "reddit",
+  categoryKey: string | null,
+) {
+  window.posthog?.capture("story_share", {
+    story_id: storyId,
+    method,
+    ...(categoryKey ? { story_category: categoryKey } : {}),
+  });
+}
+
+async function copyStoryUrl(
+  url: string,
+  storyId: number,
+  categoryKey: string | null,
+) {
+  trackStoryShare(storyId, "copy", categoryKey);
+  try {
+    await navigator.clipboard.writeText(url);
+    toast.success("Povezava je kopirana.");
+    return true;
+  } catch {
+    toast.error("Povezave ni bilo mogoče kopirati.");
+    return false;
+  }
+}
+
+async function nativeOrCopyShare(
+  title: string,
+  url: string,
+  storyId: number,
+  categoryKey: string | null,
+) {
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, url });
+      trackStoryShare(storyId, "native", categoryKey);
+      return;
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+    }
+  }
+  await copyStoryUrl(url, storyId, categoryKey);
+}
+
+/** One-tap share strip below the summary so readers can share right after reading. */
+function InlineShareStrip({
+  storyId,
+  storyTitle,
+  canonicalUrl,
+  categoryKey,
+}: {
+  storyId: number;
+  storyTitle: string;
+  canonicalUrl: string;
+  categoryKey: string | null;
+}) {
+  const encodedUrl = encodeURIComponent(canonicalUrl);
+  const encodedTitle = encodeURIComponent(storyTitle);
+  const pillClass =
+    "text-primary/70 hover:text-primary border-primary/10 bg-primary/[0.03] hover:bg-primary/[0.08] inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors";
+
+  return (
+    <div className="border-primary/10 mt-4 flex flex-wrap items-center gap-1.5 border-t pt-3">
+      <span className="text-primary/55 mr-1 text-xs font-semibold">Deli:</span>
+      <button
+        type="button"
+        onClick={() =>
+          void nativeOrCopyShare(storyTitle, canonicalUrl, storyId, categoryKey)
+        }
+        className={pillClass}
+      >
+        <Share className="size-3.5" aria-hidden />
+        Deli
+      </button>
+      <a
+        href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Deli na Facebooku"
+        onClick={() => trackStoryShare(storyId, "facebook", categoryKey)}
+        className={pillClass}
+      >
+        <Facebook className="size-3.5" aria-hidden />
+        <span className="sr-only sm:not-sr-only">Facebook</span>
+      </a>
+      <a
+        href={`https://x.com/intent/tweet?url=${encodedUrl}&text=${encodedTitle}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Deli na X"
+        onClick={() => trackStoryShare(storyId, "x", categoryKey)}
+        className={pillClass}
+      >
+        <XIcon className="size-3" aria-hidden />
+      </a>
+      <a
+        href={`https://www.reddit.com/submit?url=${encodedUrl}&title=${encodedTitle}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Deli na Redditu"
+        onClick={() => trackStoryShare(storyId, "reddit", categoryKey)}
+        className={pillClass}
+      >
+        <Icon href={redditIcon} className="size-3.5" />
+        <span className="sr-only sm:not-sr-only">Reddit</span>
+      </a>
+    </div>
   );
 }
 
@@ -543,6 +814,8 @@ function BulletSources({
 
 function CoverageTimeline({
   articles,
+  totalArticleCount,
+  storyCategory,
   side,
   onSideChange,
   expanded,
@@ -552,6 +825,8 @@ function CoverageTimeline({
   newestDate,
 }: {
   articles: StoryArticle[];
+  totalArticleCount: number;
+  storyCategory: string | null;
   oldestDate: Date;
   newestDate: Date;
   side: SideFilter;
@@ -571,8 +846,7 @@ function CoverageTimeline({
       : articles.filter((a) => biasSide(a.newsProvider.biasRating) === side);
   // Below lg the list is trimmed with CSS only, so the server still renders
   // every article (crawlers, anchors) and "Več zgodb" moves into reach.
-  // Not worth it when only a couple would be hidden.
-  const collapsed = !expanded && visible.length > COLLAPSED_ARTICLES + 2;
+  const collapsed = !expanded && visible.length > COLLAPSED_ARTICLES + 1;
   let shownBefore = 0;
 
   return (
@@ -661,6 +935,7 @@ function CoverageTimeline({
                     <StoryArticleCard
                       article={article}
                       mentionCount={mentionCounts.get(article.id) ?? 0}
+                      storyCategory={storyCategory}
                     />
                   </li>
                 ))}
@@ -679,6 +954,13 @@ function CoverageTimeline({
           Prikaži vse članke ({visible.length})
         </button>
       )}
+
+      {totalArticleCount > articles.length && (
+        <p className="text-primary/50 mt-4 text-xs">
+          Prikazanih je zadnjih {articles.length} od {totalArticleCount}{" "}
+          člankov v tej zgodbi.
+        </p>
+      )}
     </section>
   );
 }
@@ -686,9 +968,11 @@ function CoverageTimeline({
 function StoryArticleCard({
   article,
   mentionCount,
+  storyCategory,
 }: {
   article: StoryArticle;
   mentionCount: number;
+  storyCategory: string | null;
 }) {
   const publishedAt = new Date(article.publishedAt);
   const image = article.imageUrls?.find(
@@ -702,6 +986,7 @@ function StoryArticleCard({
       articleId={article.id}
       outletKey={article.newsProviderKey}
       source="story"
+      storyCategory={storyCategory}
       className={cn(
         "group bg-surface-light border-primary/10 flex scroll-mt-24 gap-3 rounded-xl border p-3.5 shadow-xs transition-all duration-200 sm:gap-4 md:p-5 xl:scroll-mt-36",
         "hover:border-primary/25 hover:shadow-vidik",
@@ -879,9 +1164,14 @@ function SocialMentions({
 }
 
 /** One-line bias summary for narrow screens, where the full chart is too tall. */
-function BiasStrip({ articles }: { articles: StoryArticle[] }) {
-  const { leftPercent, centerPercent, rightPercent, totalCount } =
-    getBiasDistribution(articles);
+function BiasStrip({
+  biasStats,
+  verdict,
+}: {
+  biasStats: BiasDistributionStats;
+  verdict: string | null;
+}) {
+  const { leftPercent, centerPercent, rightPercent, totalCount } = biasStats;
   if (totalCount === 0) return null;
   const segments = [
     { label: "Leva", percent: leftPercent, color: biasKeyToColor("left") },
@@ -922,11 +1212,26 @@ function BiasStrip({ articles }: { articles: StoryArticle[] }) {
           </span>
         ))}
       </div>
+      {verdict && (
+        <p className="text-primary/70 mt-2.5 text-xs leading-relaxed text-pretty">
+          {verdict}
+        </p>
+      )}
     </section>
   );
 }
 
-function ShareButtons({ save }: { save: SaveableStory }) {
+function ShareButtons({
+  save,
+  storyTitle,
+  canonicalUrl,
+  categoryKey,
+}: {
+  save: SaveableStory;
+  storyTitle: string;
+  canonicalUrl: string;
+  categoryKey: string | null;
+}) {
   const [hasCopied, setHasCopied] = useState(false);
   const savedStories = useSavedStories();
   const saved = savedStories.isSaved(save.id);
@@ -937,6 +1242,7 @@ function ShareButtons({ save }: { save: SaveableStory }) {
     window.posthog?.capture("story_save", {
       story_id: save.id,
       saved: nowSaved,
+      ...(categoryKey ? { story_category: categoryKey } : {}),
     });
     toast(
       nowSaved ? "Shranjeno." : "Odstranjeno iz shranjenih.",
@@ -952,34 +1258,30 @@ function ShareButtons({ save }: { save: SaveableStory }) {
   };
 
   const handleCopy = () => {
-    navigator.clipboard
-      .writeText(window.location.href)
-      .then(() => {
-        setHasCopied(true);
-        setTimeout(() => setHasCopied(false), 3000);
-      })
-      .catch((e) => {
-        console.error("Failed to copy: ", e);
-      });
+    void copyStoryUrl(canonicalUrl, save.id, categoryKey).then((ok) => {
+      if (!ok) return;
+      setHasCopied(true);
+      setTimeout(() => setHasCopied(false), 3000);
+    });
   };
 
   const handleShare = () => {
-    navigator
-      .share({ title: document.title, url: window.location.href })
-      .catch((e) => {
-        console.error("Failed to share: ", e);
-      });
+    void nativeOrCopyShare(storyTitle, canonicalUrl, save.id, categoryKey);
   };
 
   const buttonClassName =
-    "text-primary rounded-md border border-current/20 bg-current/10 p-2 transition-colors hover:bg-current/15 focus:ring-2 focus:ring-current/50 focus:ring-offset-1 focus:outline-none active:bg-current/20";
+    "text-primary grid size-8 place-items-center rounded-md border border-current/20 bg-current/10 transition-colors hover:bg-current/15 focus:ring-2 focus:ring-current/50 focus:ring-offset-1 focus:outline-none active:bg-current/20";
 
   return (
     <div className="ml-auto flex items-center gap-1.5 normal-case">
       <div className="relative flex flex-col items-center">
         <Tooltip>
-          <TooltipTrigger className={buttonClassName} onClick={handleCopy}>
-            <Copy className="size-3" />
+          <TooltipTrigger
+            className={buttonClassName}
+            aria-label="Kopiraj povezavo"
+            onClick={handleCopy}
+          >
+            <Copy className="size-3.5" />
           </TooltipTrigger>
           <TooltipContent>Kopiraj povezavo</TooltipContent>
         </Tooltip>
@@ -993,8 +1295,12 @@ function ShareButtons({ save }: { save: SaveableStory }) {
         </span>
       </div>
       <Tooltip>
-        <TooltipTrigger onClick={handleShare} className={buttonClassName}>
-          <Share className="size-3" />
+        <TooltipTrigger
+          onClick={handleShare}
+          aria-label="Deli zgodbo"
+          className={buttonClassName}
+        >
+          <Share className="size-3.5" />
         </TooltipTrigger>
         <TooltipContent>Deli</TooltipContent>
       </Tooltip>
@@ -1005,7 +1311,10 @@ function ShareButtons({ save }: { save: SaveableStory }) {
           aria-label={saved ? "Odstrani iz shranjenih" : "Shrani zgodbo"}
           className={cn(buttonClassName, saved && "text-link")}
         >
-          <Bookmark className="size-3" fill={saved ? "currentColor" : "none"} />
+          <Bookmark
+            className="size-3.5"
+            fill={saved ? "currentColor" : "none"}
+          />
         </TooltipTrigger>
         <TooltipContent>
           {saved ? "Odstrani iz shranjenih" : "Shrani zgodbo"}

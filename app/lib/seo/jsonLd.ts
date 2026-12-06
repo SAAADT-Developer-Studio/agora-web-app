@@ -1,11 +1,13 @@
 import {
   FACEBOOK_URL,
+  INSTAGRAM_URL,
   ORGANIZATION_LOGO_URL,
   SITE_DESCRIPTION,
   SITE_NAME,
   SITE_URL,
   TWITTER_URL,
 } from "./constants";
+import { cleanSeoText } from "./story";
 
 export function organizationJsonLd() {
   return {
@@ -19,7 +21,7 @@ export function organizationJsonLd() {
       width: 512,
       height: 512,
     },
-    sameAs: [TWITTER_URL, FACEBOOK_URL],
+    sameAs: [TWITTER_URL, FACEBOOK_URL, INSTAGRAM_URL],
     description: SITE_DESCRIPTION,
   };
 }
@@ -89,18 +91,23 @@ export function newsArticleJsonLd({
     providerUrl?: string;
   }>;
 }) {
+  const cleanHeadline = cleanSeoText(headline);
+  const cleanDescription = cleanSeoText(description);
   const imageList = images?.length ? images : image ? [image] : undefined;
+  const wordCount = articleBody
+    ? articleBody.trim().split(/\s+/).filter(Boolean).length
+    : undefined;
   return {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     "@id": `${url}#article`,
     url,
     headline:
-      headline.length > HEADLINE_MAX
-        ? `${headline.slice(0, HEADLINE_MAX - 1).trimEnd()}…`
-        : headline,
-    name: headline,
-    description,
+      cleanHeadline.length > HEADLINE_MAX
+        ? `${cleanHeadline.slice(0, HEADLINE_MAX - 1).trimEnd()}…`
+        : cleanHeadline,
+    name: cleanHeadline,
+    description: cleanDescription,
     image: imageList,
     thumbnailUrl: imageList?.[0],
     mainEntityOfPage: {
@@ -113,6 +120,7 @@ export function newsArticleJsonLd({
     isAccessibleForFree: true,
     articleSection: section,
     articleBody,
+    wordCount,
     keywords: keywords?.length ? keywords.join(", ") : undefined,
     author: {
       "@type": "Organization",
@@ -130,7 +138,7 @@ export function newsArticleJsonLd({
     },
     citation: sources.map((source) => ({
       "@type": "NewsArticle",
-      headline: source.title,
+      headline: cleanSeoText(source.title),
       url: source.url,
       datePublished: source.publishedAt,
       author: {
@@ -208,6 +216,31 @@ export function faqPageJsonLd(
         "@type": "Answer",
         text: faq.answer,
       },
+    })),
+  };
+}
+
+/** Ordered list of story links on collection pages (home, categories, blindspots, outlets). */
+export function itemListJsonLd({
+  name,
+  url,
+  items,
+}: {
+  name: string;
+  url: string;
+  items: Array<{ name: string; path: string }>;
+}) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: cleanSeoText(name),
+    url,
+    numberOfItems: items.length,
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: cleanSeoText(item.name),
+      url: new URL(item.path, SITE_URL).href,
     })),
   };
 }

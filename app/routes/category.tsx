@@ -6,8 +6,9 @@ import { useMediaQuery } from "~/hooks/use-media-query";
 import HeroArticles from "~/components/hero-articles";
 import { Article } from "~/components/article";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, GalleryVerticalEnd } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { utrinkiCategoryHref } from "~/lib/utrinki/model";
 import type { Database } from "~/lib/db";
 import { getMaxAge } from "~/utils/getMaxAge";
 import type { ArticleType } from "~/lib/services/ranking";
@@ -26,6 +27,7 @@ import {
   CATEGORY_SEO,
   collectionPageJsonLd,
   getSeoMetas,
+  itemListJsonLd,
   SITE_URL,
 } from "~/lib/seo";
 
@@ -137,15 +139,39 @@ export default function CategoryPage({
   const isLarge = useMediaQuery("(min-width: 64rem)");
   const sliceEnd = isLarge ? 6 : 5;
 
+  const seo = CATEGORY_SEO[category];
+  const categoryTitle = seo.title.replace(" | Vidik", "");
+
   return (
     <div className="">
-      <div className="mb-6 flex items-center gap-2 text-sm text-gray-400">
-        <Link to="/" className="hover:text-surface-text uppercase">
-          Domov
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6">
+        <div className="min-w-0">
+          <nav
+            aria-label="Drobtine"
+            className="text-primary/55 mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wider uppercase"
+          >
+            <Link to="/" className="hover:text-link">
+              Domov
+            </Link>
+            <span aria-hidden>·</span>
+            <span className="text-primary/80">{categoryTitle}</span>
+          </nav>
+          <h1 className="text-primary text-2xl font-bold tracking-tight md:text-3xl">
+            {categoryTitle}
+          </h1>
+          <p className="text-primary/65 mt-1 max-w-2xl text-sm text-pretty">
+            {seo.description}
+          </p>
+        </div>
+        <Link
+          to={utrinkiCategoryHref(category)}
+          prefetch="intent"
+          className="border-primary/15 text-primary hover:bg-primary/5 inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
+        >
+          <GalleryVerticalEnd className="size-3.5" aria-hidden />
+          Prelistaj v Utrinkih
         </Link>
-        <span className="text-surface-text">·</span>
-        <h1 className="text-surface-text uppercase">{category}</h1>
-      </div>
+      </header>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-6 lg:grid-cols-3">
         <HeroArticles articles={data.pages[0].articles.slice(0, sliceEnd)} />
         {data.pages[0].articles.slice(sliceEnd).map((article) => (
@@ -243,6 +269,7 @@ function LoadMore({
 }
 
 export function meta({
+  loaderData,
   params,
   location,
 }: Route.MetaArgs): Route.MetaDescriptors {
@@ -257,7 +284,13 @@ export function meta({
   }
 
   const seo = CATEGORY_SEO[params.category];
+  const categoryName = seo.title.replace(" | Vidik", "");
   const url = new URL(location.pathname || "/", SITE_URL).href;
+  const listedStoryItems = (loaderData?.articles ?? [])
+    .flatMap((story) =>
+      story.to ? [{ name: story.title, path: story.to }] : [],
+    )
+    .slice(0, 20);
 
   return getSeoMetas({
     title: seo.title,
@@ -271,9 +304,18 @@ export function meta({
         description: seo.description,
         url,
       }),
+      ...(listedStoryItems.length > 0
+        ? [
+            itemListJsonLd({
+              name: `${categoryName} — aktualne zgodbe`,
+              url,
+              items: listedStoryItems,
+            }),
+          ]
+        : []),
       breadcrumbJsonLd([
         { name: "Domov", path: "/" },
-        { name: seo.title.replace(" | Vidik", ""), path: location.pathname },
+        { name: categoryName, path: location.pathname },
       ]),
     ],
   });

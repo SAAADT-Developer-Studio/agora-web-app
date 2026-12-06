@@ -26,7 +26,12 @@ import {
   type ArticleType,
 } from "~/lib/services/ranking";
 import { storyRowUpdatedAt } from "~/lib/storyUpdatedAt";
-import { BLINDSPOTS_PER_SIDE, type BlindspotSide } from "~/utils/blindspots";
+import {
+  BLINDSPOTS_PAGE_PER_SIDE,
+  BLINDSPOTS_PER_SIDE,
+  type Blindspots,
+  type BlindspotSide,
+} from "~/utils/blindspots";
 
 const CATEGORY_PRIORITY = defineCategoryMap({
   politika: 6,
@@ -781,4 +786,39 @@ export async function fetchHomeArticlesData({
       }),
     },
   };
+}
+
+/** Dedicated `/spregledano` hub: expanded left- and right-skewed story lists. */
+export async function fetchBlindspotsData({
+  db,
+  count = BLINDSPOTS_PAGE_PER_SIDE,
+  storyRankOrder = false,
+  rankSession,
+}: {
+  db: Database;
+  count?: number;
+  storyRankOrder?: boolean;
+  rankSession?: ObservedRankSession;
+}): Promise<Blindspots> {
+  const session = rankSession ?? createObservedRankSession();
+  const observedRunId = await resolveObservedStoryRankRun(
+    db,
+    storyRankOrder,
+    session,
+  );
+  const left = await getStoryHomeArticles({
+    db,
+    count,
+    side: "left",
+    observedRunId,
+    rankSession: session,
+  });
+  const right = await getStoryHomeArticles({
+    db,
+    count,
+    side: "right",
+    observedRunId,
+    rankSession: session,
+  });
+  return { left, right };
 }

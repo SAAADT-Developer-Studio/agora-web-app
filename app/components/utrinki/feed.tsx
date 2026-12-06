@@ -190,6 +190,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
   const dwell = useRef<{
     id: number;
     category: string;
+    storyCategory: string | null;
     started: number;
   } | null>(null);
 
@@ -494,6 +495,9 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
       story_id: current.id,
       dwell_bucket: dwellBucket(Date.now() - current.started),
       category: current.category,
+      ...(current.storyCategory
+        ? { story_category: current.storyCategory }
+        : {}),
     });
     dwell.current = null;
   };
@@ -537,6 +541,7 @@ export function UtrinkiFeed({ page }: { page: UtrinkiPage }) {
       dwell.current = {
         id: story.id,
         category: page.category,
+        storyCategory: story.category,
         started: Date.now(),
       };
     }

@@ -12,19 +12,21 @@ export function trackRelatedStoryClick(props: {
   position: number;
   fromStoryId: number;
   toStoryId: number | null;
+  fromCategory?: string | null;
 }) {
   window.posthog?.capture("related_story_click", {
     module: props.module,
     position: props.position,
     from_story_id: props.fromStoryId,
     to_story_id: props.toStoryId,
+    ...(props.fromCategory ? { story_category: props.fromCategory } : {}),
   });
 }
 
 /**
  * The next click, placed beside the summary so readers who land on a story
- * meet it before the coverage list rather than after it: one large card, a
- * couple of plain links, and a way into the Utrinki reel.
+ * meet it before the coverage list rather than after it: one lead card, a
+ * direct entry into the Utrinki reel, and a couple of compact links.
  */
 export function NextStories({
   stories,
@@ -33,7 +35,7 @@ export function NextStories({
 }: {
   stories: RelatedStory[];
   storyId: number;
-  category: { name: string; path: string } | null;
+  category: { key?: string; name: string; path: string } | null;
 }) {
   const [first, ...rest] = stories;
   if (!first) return null;
@@ -43,19 +45,31 @@ export function NextStories({
       aria-labelledby="next-stories"
       className="bg-surface-light text-surface-light-text rounded-lg border border-current/10 p-4 shadow-xs"
     >
-      <h2 id="next-stories" className="mb-3 font-bold tracking-wide uppercase">
-        Naslednja zgodba
-      </h2>
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 id="next-stories" className="font-bold tracking-wide uppercase">
+          Naslednja zgodba
+        </h2>
+        <Link
+          to={category?.path ?? "/"}
+          className="text-link flex shrink-0 items-center gap-1 text-xs font-semibold hover:underline"
+        >
+          {category ? category.name : "Vse zgodbe"}
+          <ArrowRight className="size-3" />
+        </Link>
+      </div>
 
+      {/* Horizontal on phones so the card + Utrinki CTA sit higher in the viewport;
+          16:9 lead image in the wider desktop sidebar. */}
       <Link
         to={first.to}
-        className="group block"
+        className="group flex gap-3 lg:block"
         onClick={() =>
           trackRelatedStoryClick({
             module: "next_up",
             position: 0,
             fromStoryId: storyId,
             toStoryId: first.storyId,
+            fromCategory: category?.key ?? null,
           })
         }
       >
@@ -64,14 +78,27 @@ export function NextStories({
             src={first.image}
             alt=""
             loading="lazy"
-            className="bg-primary/5 mb-3 aspect-[16/9] w-full rounded-md object-cover"
+            className="bg-primary/5 aspect-[4/3] w-24 shrink-0 self-start rounded-md object-cover lg:mb-3 lg:aspect-[16/9] lg:w-full"
           />
         )}
-        <span className="text-primary group-hover:text-link line-clamp-3 block text-base leading-snug font-bold text-pretty transition-colors first-letter:uppercase">
-          {first.title}
+        <span className="min-w-0 flex-1 lg:block">
+          <span className="text-primary group-hover:text-link line-clamp-3 block text-[0.95rem] leading-snug font-bold text-pretty transition-colors first-letter:uppercase lg:text-base">
+            {first.title}
+          </span>
+          <StoryMeta story={first} />
         </span>
-        <StoryMeta story={first} />
       </Link>
+
+      {first.storyId !== null && (
+        <div className="mt-3.5">
+          <UtrinkiLink
+            storyId={first.storyId}
+            fromStoryId={storyId}
+            module="next_up"
+            fromCategory={category?.key ?? null}
+          />
+        </div>
+      )}
 
       {rest.length > 0 && (
         <ul className="border-primary/10 mt-4 space-y-3 border-t pt-4">
@@ -86,6 +113,7 @@ export function NextStories({
                     position: index + 1,
                     fromStoryId: storyId,
                     toStoryId: story.storyId,
+                    fromCategory: category?.key ?? null,
                   })
                 }
               >
@@ -108,23 +136,6 @@ export function NextStories({
           ))}
         </ul>
       )}
-
-      <div className="mt-4 flex flex-col gap-2">
-        {first.storyId !== null && (
-          <UtrinkiLink
-            storyId={first.storyId}
-            fromStoryId={storyId}
-            module="next_up"
-          />
-        )}
-        <Link
-          to={category?.path ?? "/"}
-          className="text-link flex items-center gap-1 self-start text-sm font-semibold hover:underline"
-        >
-          {category ? `Vse iz rubrike ${category.name}` : "Vse zgodbe"}
-          <ArrowRight className="size-3.5" />
-        </Link>
-      </div>
     </section>
   );
 }
@@ -134,10 +145,12 @@ export function UtrinkiLink({
   storyId,
   fromStoryId,
   module,
+  fromCategory,
 }: {
   storyId: number;
   fromStoryId: number;
   module: RecirculationModule;
+  fromCategory?: string | null;
 }) {
   return (
     <Link
@@ -147,6 +160,7 @@ export function UtrinkiLink({
           module,
           from_story_id: fromStoryId,
           to_story_id: storyId,
+          ...(fromCategory ? { story_category: fromCategory } : {}),
         })
       }
       className="bg-primary text-primary-text flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-opacity hover:opacity-90"

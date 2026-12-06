@@ -8,6 +8,7 @@ import {
   TWITTER_HANDLE,
 } from "./constants";
 import { organizationJsonLd, websiteJsonLd } from "./jsonLd";
+import { cleanSeoText } from "./story";
 
 export {
   SITE_URL,
@@ -29,6 +30,7 @@ export {
   collectionPageJsonLd,
   newsMediaOrganizationJsonLd,
   faqPageJsonLd,
+  itemListJsonLd,
 } from "./jsonLd";
 
 type SeoInput = {
@@ -74,6 +76,8 @@ export function getSeoMetas({
   jsonLd = [],
   robots,
 }: SeoInput): MetaDescriptor[] {
+  const cleanTitle = cleanSeoText(title);
+  const cleanDescription = cleanSeoText(description);
   const url = new URL(pathname || "/", SITE_URL).href;
   // Crawlers need absolute URLs: resolve site paths, drop data URIs.
   const ogImage = !image
@@ -85,9 +89,9 @@ export function getSeoMetas({
         : DEFAULT_OG_IMAGE;
 
   const metas: MetaDescriptor[] = [
-    { title },
+    { title: cleanTitle },
 
-    { name: "description", content: description },
+    { name: "description", content: cleanDescription },
     ...(keywords ? [{ name: "keywords", content: keywords }] : []),
 
     {
@@ -102,8 +106,8 @@ export function getSeoMetas({
     { tagName: "link", rel: "canonical", href: url },
 
     { property: "og:url", content: url },
-    { property: "og:title", content: title },
-    { property: "og:description", content: description },
+    { property: "og:title", content: cleanTitle },
+    { property: "og:description", content: cleanDescription },
     { property: "og:type", content: ogType },
     { property: "og:image", content: ogImage },
     { property: "og:image:secure_url", content: ogImage },
@@ -114,7 +118,7 @@ export function getSeoMetas({
           { property: "og:image:height", content: "630" },
         ]
       : []),
-    { property: "og:image:alt", content: title },
+    { property: "og:image:alt", content: cleanTitle },
     { property: "og:locale", content: locale },
     { property: "og:site_name", content: siteName },
     ...(ogType === "article" && publishedTime
@@ -152,10 +156,10 @@ export function getSeoMetas({
     },
     { name: "twitter:site", content: twitterHandle },
     { name: "twitter:creator", content: twitterHandle },
-    { name: "twitter:title", content: title },
-    { name: "twitter:description", content: description },
+    { name: "twitter:title", content: cleanTitle },
+    { name: "twitter:description", content: cleanDescription },
     { name: "twitter:image", content: ogImage },
-    { name: "twitter:image:alt", content: title },
+    { name: "twitter:image:alt", content: cleanTitle },
 
     { name: "application-name", content: siteName },
     { name: "apple-mobile-web-app-title", content: siteName },

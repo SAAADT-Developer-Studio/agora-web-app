@@ -18,12 +18,14 @@ export function PublisherArticleLink({
   articleId,
   outletKey,
   source,
+  storyCategory,
   ...props
 }: {
   href: string;
   articleId: number;
   outletKey: string;
   source: "story" | "utrinki" | "legacy_article" | "local_elections";
+  storyCategory?: string | null;
   id?: string;
   className?: string;
   children: ReactNode;
@@ -34,6 +36,7 @@ export function PublisherArticleLink({
       article_id: articleId,
       article_url: href,
       source,
+      ...(storyCategory ? { story_category: storyCategory } : {}),
     });
   }
 

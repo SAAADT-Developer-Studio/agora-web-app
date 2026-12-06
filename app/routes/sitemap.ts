@@ -10,8 +10,22 @@ import { LAST_UPDATED as PRIVACY_LAST_UPDATED } from "~/routes/privacy-policy";
 import { LAST_UPDATED as METHODOLOGY_LAST_UPDATED } from "~/components/metodologija/content";
 import { getAppContext } from "~/lib/appContext";
 import { META_CACHE_KEY } from "~/lib/kvCache/keys";
-import { story, storyArticle } from "~/drizzle/schema";
+import { article, story, storyArticle, storySummary } from "~/drizzle/schema";
 import { recentStoriesFilter } from "~/lib/services/storyRanking";
+
+/**
+ * Every story in the last 3 days enters the sitemap so fresh breaking and
+ * niche local stories are discovered during their Day 0–1 peak window.
+ * Beyond 3 days (days 4–14), keep only multi-source or summarized stories to
+ * focus crawl budget on pages with differentiated aggregation value.
+ */
+export const SITEMAP_FRESH_DAYS = 3;
+
+export function storySitemapPriority(providerCount: number): number {
+  if (providerCount >= 4) return 0.9;
+  if (providerCount >= 2) return 0.8;
+  return 0.6;
+}
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { kvCache, db } = getAppContext(context);
@@ -24,6 +38,10 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   sitemap.append(new URL(href("/"), origin), { lastmod, priority: 1.0 });
   sitemap.append(new URL(href("/utrinki"), origin), {
+    lastmod,
+    priority: 0.8,
+  });
+  sitemap.append(new URL(href("/spregledano"), origin), {
     lastmod,
     priority: 0.8,
   });
@@ -70,27 +88,64 @@ export async function loader({ context }: Route.LoaderArgs) {
     );
   }
 
-  // Same window the home and category listings rank from. Merged stories
-  // 301 to the story that absorbed them, so they stay out.
+  // Same 14-day window the home and category listings rank from, pruned past
+  // SITEMAP_FRESH_DAYS to multi-source or summarized stories and ordered
+  // multi-source + newest first so crawlers prioritize highest-value stories.
   const stories = await db.execute<{
     id: number;
-    last_article_published_at: string;
+    last_modified: string;
+    provider_count: number;
   }>(sql`
-    SELECT ${story.id} AS id, ${story.lastArticlePublishedAt} AS last_article_published_at
-    FROM ${story}
-    WHERE ${recentStoriesFilter}
-      AND ${story}."merged_into_story_id" IS NULL
-      AND EXISTS (
-        SELECT 1 FROM ${storyArticle} WHERE ${storyArticle.storyId} = ${story.id}
-      )
+    WITH recent AS (
+      SELECT
+        ${story.id} AS id,
+        ${story.lastArticlePublishedAt} AS last_article_published_at
+      FROM ${story}
+      WHERE ${recentStoriesFilter}
+        AND ${story}."merged_into_story_id" IS NULL
+        AND btrim(${story.title}) <> ''
+    ),
+    coverage AS (
+      SELECT
+        ${storyArticle.storyId} AS story_id,
+        count(DISTINCT ${article.newsProviderKey})::int AS provider_count
+      FROM recent
+      JOIN ${storyArticle} ON ${storyArticle.storyId} = recent.id
+      JOIN ${article} ON ${article.id} = ${storyArticle.articleId}
+      GROUP BY ${storyArticle.storyId}
+    ),
+    summaries AS (
+      SELECT
+        ${storySummary.storyId} AS story_id,
+        max(${storySummary.createdAt}) AS summary_at
+      FROM recent
+      JOIN ${storySummary} ON ${storySummary.storyId} = recent.id
+      GROUP BY ${storySummary.storyId}
+    )
+    SELECT
+      recent.id AS id,
+      GREATEST(
+        recent.last_article_published_at,
+        COALESCE(summaries.summary_at, recent.last_article_published_at)
+      ) AS last_modified,
+      coverage.provider_count AS provider_count
+    FROM recent
+    JOIN coverage ON coverage.story_id = recent.id
+    LEFT JOIN summaries ON summaries.story_id = recent.id
+    WHERE recent.last_article_published_at > now() - make_interval(days => ${SITEMAP_FRESH_DAYS})
+       OR coverage.provider_count >= 2
+       OR summaries.story_id IS NOT NULL
+    ORDER BY
+      (coverage.provider_count >= 2) DESC,
+      last_modified DESC
   `);
 
   for (const row of stories.rows) {
     sitemap.append(
       new URL(href("/zgodba/:storyId", { storyId: String(row.id) }), origin),
       {
-        lastmod: new Date(row.last_article_published_at),
-        priority: 0.6,
+        lastmod: new Date(row.last_modified),
+        priority: storySitemapPriority(Number(row.provider_count ?? 1)),
       },
     );
   }

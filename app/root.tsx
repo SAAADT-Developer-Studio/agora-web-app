@@ -35,6 +35,12 @@ export const links: Route.LinksFunction = () => [
   },
   {
     rel: "alternate",
+    type: "application/rss+xml",
+    href: "/rss.xml",
+    title: "Vidik — RSS vir",
+  },
+  {
+    rel: "alternate",
     type: "text/plain",
     href: "/llms.txt",
     title: "llms.txt",
