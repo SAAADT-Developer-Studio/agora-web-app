@@ -18,8 +18,8 @@ import {
 import { PROMOTE_UNTIL } from "~/lib/elections/lokalne2026";
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
-  const homeStories = (loaderData?.articles?.home ?? []).filter(
-    (item): item is typeof item & { to: string } => Boolean(item.to),
+  const homeStoryItems = (loaderData?.articles?.home ?? []).flatMap((story) =>
+    story.to ? [{ name: story.title, path: story.to }] : [],
   );
   return getSeoMetas({
     title: "Vidik - Slovenske novice iz vseh vidikov",
@@ -29,15 +29,12 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
     keywords:
       "vidik, vidik slovenija, slovenske novice, ground news slovenia, ground news slovenija, aktualno, novice brez pristranskosti, medijska pristranskost, politika, gospodarstvo, šport, kriminal, kultura, zdravje, okolje, lokalno, slovenski mediji, objektivne novice, news aggregator slovenia",
     ogType: "website",
-    jsonLd: homeStories.length
+    jsonLd: homeStoryItems.length
       ? [
           itemListJsonLd({
             name: "Aktualne slovenske zgodbe na Vidiku",
             url: `${SITE_URL}/`,
-            items: homeStories.map((story) => ({
-              name: story.title,
-              path: story.to,
-            })),
+            items: homeStoryItems,
           }),
         ]
       : [],

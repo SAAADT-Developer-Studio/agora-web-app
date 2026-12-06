@@ -286,9 +286,11 @@ export function meta({
   const seo = CATEGORY_SEO[params.category];
   const categoryName = seo.title.replace(" | Vidik", "");
   const url = new URL(location.pathname || "/", SITE_URL).href;
-  const listedStories = (loaderData?.articles ?? []).filter(
-    (item): item is typeof item & { to: string } => Boolean(item.to),
-  );
+  const listedStoryItems = (loaderData?.articles ?? [])
+    .flatMap((story) =>
+      story.to ? [{ name: story.title, path: story.to }] : [],
+    )
+    .slice(0, 20);
 
   return getSeoMetas({
     title: seo.title,
@@ -302,15 +304,12 @@ export function meta({
         description: seo.description,
         url,
       }),
-      ...(listedStories.length > 0
+      ...(listedStoryItems.length > 0
         ? [
             itemListJsonLd({
               name: `${categoryName} — aktualne zgodbe`,
               url,
-              items: listedStories.slice(0, 20).map((story) => ({
-                name: story.title,
-                path: story.to,
-              })),
+              items: listedStoryItems,
             }),
           ]
         : []),
