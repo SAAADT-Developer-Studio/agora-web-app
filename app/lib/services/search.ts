@@ -122,8 +122,7 @@ export async function embedQuery(
 }
 
 /**
- * Story ids ranked by the summed fused score of their matching articles,
- * so a story that many outlets wrote about the query outranks a lone mention.
+ * Story ids ranked by the summed fused score of their three best articles.
  * `embedding` null means words only (no API key, or the embedding call failed).
  */
 export async function searchStories(
@@ -141,8 +140,10 @@ export async function searchStories(
     ? sql`
       select id, row_number() over (order by ts_rank_cd(tsv, q) desc, published_at desc) as r
       from (
+        -- Ranking only: a hit in the title (A) outweighs one in the summary (D).
         select a.id, a.published_at, q,
-          to_tsvector('simple'::regconfig, translate(a.title::text || ' ' || coalesce(a.summary, '')::text, ${FOLD_SQL})) as tsv
+          setweight(to_tsvector('simple'::regconfig, translate(a.title::text, ${FOLD_SQL})), 'A')
+            || to_tsvector('simple'::regconfig, translate(coalesce(a.summary, '')::text, ${FOLD_SQL})) as tsv
         from article a, to_tsquery('simple', ${tsQuery}) q
         where to_tsvector('simple'::regconfig, translate(a.title::text || ' ' || coalesce(a.summary, '')::text, ${FOLD_SQL})) @@ q
           and a.published_at >= ${since}
@@ -153,6 +154,10 @@ export async function searchStories(
       order by r
       limit ${PER_SIDE}`
     : sql`select null::int as id, null::bigint as r where false`;
+
+  const titleMatch = tsQuery
+    ? sql`to_tsvector('simple'::regconfig, translate(s.title::text, ${FOLD_SQL})) @@ to_tsquery('simple', ${tsQuery})`
+    : sql`false`;
 
   const vector = embedding ? `[${embedding.join(",")}]` : null;
   const meaning = vector
@@ -187,12 +192,22 @@ export async function searchStories(
           select id, sum(1.0 / (${RRF_K} + r)) as score
           from ((${words}) union all (${meaning})) hits
           group by id
+        ),
+        placed as (
+          select sa.story_id, f.id, f.score,
+            row_number() over (partition by sa.story_id order by f.score desc) as n
+          from fused f
+          join story_article sa on sa.article_id = f.id
         )
-        select sa.story_id, array_agg(f.id order by f.score desc) as article_ids
-        from fused f
-        join story_article sa on sa.article_id = f.id
-        group by sa.story_id
-        order by sum(f.score) desc
+        -- A story's best three articles count: wide coverage helps, but a
+        -- story that merely mentions the query everywhere can't bury a direct hit.
+        -- Its own title matching the words counts like one more top article.
+        select p.story_id, array_agg(p.id order by p.score desc) as article_ids
+        from placed p
+        join story s on s.id = p.story_id
+        group by p.story_id, s.title
+        order by coalesce(sum(p.score) filter (where p.n <= 3), 0)
+          + case when ${titleMatch} then ${2 / (RRF_K + 1)}::float8 else 0 end desc
         limit ${STORY_LIMIT}`);
     await db.execute(sql`COMMIT`);
     rows = result.rows;
