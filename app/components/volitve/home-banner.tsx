@@ -324,7 +324,6 @@ export function ElectionBanner({
   return (
     <section
       aria-label="Lokalne volitve 2026"
-      className="bg-surface-light border-primary/10 col-span-full overflow-hidden rounded-xl border shadow-xs"
     >
       <div className="flex items-center gap-3 py-2 pr-2 pl-4 md:pl-5">
         <Link
