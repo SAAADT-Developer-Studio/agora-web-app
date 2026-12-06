@@ -44,5 +44,15 @@ export function utrinkiCacheKey(
 /** `/mediji` outlet landscape. Bump the version when `MediaLandscape` changes shape. */
 export const MEDIA_LANDSCAPE_CACHE_KEY = "data:media-landscape:v2" as CacheKey;
 
+/** `/spregledano` full blindspot listing. */
+export function blindspotsCacheKey(storyRankOrder = false): CacheKey {
+  return cacheKeyForOrder("data:story:blindspots:v1", storyRankOrder);
+}
+
+/** Recent stories covered by a single outlet on `/medij/:providerKey`. */
+export function providerStoriesCacheKey(providerKey: string): CacheKey {
+  return `data:provider-stories:v1:${providerKey}` as CacheKey;
+}
+
 /** `/lokalne-volitve-2026` coverage. Bump the version when `ElectionCoverage` changes shape. */
 export const ELECTION_CACHE_KEY = "data:volitve:lokalne-2026:v3" as CacheKey;

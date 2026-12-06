@@ -9,12 +9,17 @@ import {
 } from "~/lib/seo";
 import {
   absoluteImages,
+  capStoryArticles,
+  cleanSeoText,
   pickRelatedStories,
   primaryStoryCategory,
+  selectRepresentativeSources,
+  storyArticleBody,
   storyDescription,
 } from "~/lib/seo/story";
 import { getAppContext } from "~/lib/appContext";
 import { extractCarouselImages } from "~/utils/extractHeroImage";
+import { getBiasDistribution } from "~/utils/getBiasDistribution";
 import { collectSocialMentions } from "~/utils/socialPost";
 import { parseStoryBullets } from "~/utils/storySummary";
 import StoryPage, { type StoryPageData } from "~/components/story-page";
@@ -35,6 +40,12 @@ const STORY_WINDOW_MS = STORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 /** Other stories linked from every story: the first few beside the summary
  * ("Naslednja zgodba"), the rest under the coverage ("Več zgodb"). */
 const RELATED_STORIES = 9;
+
+/** Cap rendered articles on mega-stories so HTML stays well under Googlebot's 2 MB cutoff. */
+const MAX_RENDERED_ARTICLES = 60;
+
+/** Cap JSON-LD citations so mega-stories stay lean. */
+const MAX_JSONLD_CITATIONS = 20;
 
 /**
  * 301 to a story's own URL, keeping the query string (campaign tags on shared
@@ -67,22 +78,35 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
 
   const { story, articles, uniqueCategories, primaryCategory, images } =
     loaderData;
-  const title = story.title;
+  const title = cleanSeoText(story.title);
   // Canonical is the bare story path: query strings and trailing slashes
   // collapse onto one URL.
   const pathname = `/zgodba/${story.id}`;
   const pageUrl = new URL(pathname, SITE_URL).href;
-  const providers = Array.from(
-    new Map(
-      articles.map((a) => [a.newsProviderKey, a.newsProvider.name]),
-    ).values(),
-  );
+  const providers = (loaderData.allProviders ?? []).length
+    ? loaderData.allProviders.map((p) => p.name)
+    : Array.from(
+        new Map(
+          articles.map((a) => [a.newsProviderKey, a.newsProvider.name]),
+        ).values(),
+      );
+  const bulletTexts = story.bullets.map((b) => b.text);
+  const articleSummaries = articles.map((a) => a.summary);
   const description = storyDescription({
     title,
-    bullets: story.bullets.map((b) => b.text),
+    bullets: bulletTexts,
+    articleSummaries,
     providers,
   });
+  const articleBody = storyArticleBody({
+    bullets: bulletTexts,
+    articleSummaries,
+  });
   const sectionName = primaryCategory?.name;
+  const representativeSources = selectRepresentativeSources(
+    articles,
+    MAX_JSONLD_CITATIONS,
+  );
 
   return getSeoMetas({
     title: `${title} | Vidik`,
@@ -107,10 +131,8 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
         dateModified: story.modifiedAt,
         keywords: uniqueCategories,
         section: sectionName,
-        articleBody: story.bullets.length
-          ? story.bullets.map((b) => b.text).join("\n")
-          : undefined,
-        sources: articles.map((a) => ({
+        articleBody,
+        sources: representativeSources.map((a) => ({
           title: a.title,
           url: a.url,
           publishedAt: new Date(a.publishedAt).toISOString(),
@@ -216,15 +238,45 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
   const members = story.storyArticles.map((sa) => sa.article_articleId);
   members.sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
   // Members without the relations the page doesn't render; scraped titles
-  // can still carry escaped quotes.
-  const articles = members.map(
+  // can still carry escaped quotes or zero-width characters.
+  const allArticles = members.map(
     ({ articleSocialPosts: _, categories: __, ...article }) => ({
       ...article,
-      title: article.title.replaceAll("&quot;", '"'),
+      title: cleanSeoText(article.title),
     }),
   );
   const summary = story.storySummaries.at(0);
-  const newest = Date.parse(members[0].publishedAt);
+  const bullets = parseStoryBullets(
+    summary?.bullets,
+    new Set(members.map((a) => a.id)),
+  );
+  const bulletArticleIds = new Set(bullets.flatMap((b) => b.articleIds));
+  const articles = capStoryArticles(
+    allArticles,
+    bulletArticleIds,
+    MAX_RENDERED_ARTICLES,
+  );
+  const biasDistribution = getBiasDistribution(members);
+  const providerCounts = new Map<
+    string,
+    (typeof allArticles)[number]["newsProvider"] & { articleCount: number }
+  >();
+  for (const article of allArticles) {
+    const existing = providerCounts.get(article.newsProviderKey);
+    if (existing) existing.articleCount += 1;
+    else
+      providerCounts.set(article.newsProviderKey, {
+        ...article.newsProvider,
+        articleCount: 1,
+      });
+  }
+  const allProviders = [...providerCounts.values()].sort(
+    (a, b) => b.articleCount - a.articleCount || a.rank - b.rank,
+  );
+
+  const times = members.map((a) => Date.parse(a.publishedAt));
+  const newest = Math.max(...times);
+  const oldest = Math.min(...times);
   const published = Date.parse(story.createdAt);
   const primaryCategory = primaryStoryCategory(members);
 
@@ -254,6 +306,7 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
     [categoryList ?? [], homeData?.home ?? []],
     story.id,
     RELATED_STORIES,
+    { diversify: true },
   );
 
   // A rewritten summary changes the page even without a new article.
@@ -267,16 +320,18 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
     {
       story: {
         id: story.id,
-        title: summary?.title ?? story.title,
-        bullets: parseStoryBullets(
-          summary?.bullets,
-          new Set(members.map((a) => a.id)),
-        ),
+        title: cleanSeoText(summary?.title ?? story.title),
+        bullets,
         isDeveloping: Date.now() - newest < DEVELOPING_WINDOW_MS,
         publishedAt: new Date(published).toISOString(),
         modifiedAt: new Date(modifiedAt).toISOString(),
       },
       articles,
+      totalArticleCount: members.length,
+      oldestArticleAt: new Date(oldest).toISOString(),
+      newestArticleAt: new Date(newest).toISOString(),
+      biasDistribution,
+      allProviders,
       mentions: collectSocialMentions(members),
       uniqueCategories: Array.from(
         new Set(members.flatMap((a) => a.categories || [])),
@@ -289,7 +344,7 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
               .path,
           }
         : null,
-      images: absoluteImages(extractCarouselImages(articles, 3)),
+      images: absoluteImages(extractCarouselImages(allArticles, 3)),
       related,
     } satisfies StoryPageData,
     { headers: { "Cache-Control": clanekCacheControl(archived) } },

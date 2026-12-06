@@ -11,8 +11,10 @@ export type Blindspots = {
 
 export const EMPTY_BLINDSPOTS: Blindspots = { left: [], right: [] };
 
-/** Stories shown per side. */
+/** Stories shown per side on the homepage. */
 export const BLINDSPOTS_PER_SIDE = 3;
+/** Stories shown per side on the dedicated `/spregledano` hub. */
+export const BLINDSPOTS_PAGE_PER_SIDE = 12;
 /** Rated articles a story needs before its skew means anything. */
 export const BLINDSPOT_MIN_RATED = 4;
 /** Share of rated coverage one side must hold (rounded, like the bias bar). */

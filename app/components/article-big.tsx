@@ -23,7 +23,7 @@ export default function ArticleBig(article: ArticleType) {
       prefetch="intent"
       className={cn(
         tileClassName,
-        "h-[340px] sm:col-span-2 sm:row-span-2 md:h-[500px]",
+        "h-[270px] sm:col-span-2 sm:row-span-2 sm:h-[360px] md:h-[500px]",
       )}
     >
       {images.map((src, index) => (

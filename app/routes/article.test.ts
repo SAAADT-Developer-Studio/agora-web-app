@@ -114,7 +114,9 @@ describe("clanek redirects", () => {
     execute.mockResolvedValueOnce({
       rows: [{ ...singleStory, resolution: "majority" }],
     });
-    expect((await load("split")).data.cluster.id).toBe(5);
+    const splitResult = await load("split");
+    expect(splitResult.data.cluster.id).toBe(5);
+    expect(splitResult.data.relatedStoryPath).toBe("/zgodba/7");
     expect(execute).toHaveBeenCalledTimes(1);
 
     env.CLANEK_REDIRECT_SCOPE = "matched";

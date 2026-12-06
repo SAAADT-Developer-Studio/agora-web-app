@@ -2,7 +2,9 @@ import { data, Link, href, useRevalidator } from "react-router";
 import type { Route } from "./+types/provider";
 import {
   breadcrumbJsonLd,
+  faqPageJsonLd,
   getSeoMetas,
+  itemListJsonLd,
   newsMediaOrganizationJsonLd,
   SITE_URL,
 } from "~/lib/seo";
@@ -27,7 +29,14 @@ import { RelativeTime } from "~/components/render-clock";
 import { getAppContext } from "~/lib/appContext";
 import { eq, sql } from "drizzle-orm";
 import { Page, PageHeader } from "~/components/page";
-import { MEDIA_LANDSCAPE_CACHE_KEY } from "~/lib/kvCache/keys";
+import {
+  MEDIA_LANDSCAPE_CACHE_KEY,
+  providerStoriesCacheKey,
+} from "~/lib/kvCache/keys";
+import {
+  PROVIDER_STORIES_TTL_SECONDS,
+  fetchProviderRecentStories,
+} from "~/lib/services/providerStories";
 import {
   LANDSCAPE_TTL_SECONDS,
   fetchMediaLandscape,
@@ -35,6 +44,7 @@ import {
 } from "~/lib/services/mediaLandscape";
 import {
   OutletCoverage,
+  OutletRecentStories,
   OutletSidebar,
   OutletVoting,
   VoteSuggestions,
@@ -49,28 +59,37 @@ import {
 export async function loader({ context, params }: Route.LoaderArgs) {
   const { db, kvCache, measurer } = getAppContext(context);
 
-  const [provider, landscape, latestArticle, voteRows] = await Promise.all([
-    db.query.newsProvider.findFirst({
-      where: (p) => eq(p.key, params.providerKey),
-    }),
-    measurer.time("fetchMediaLandscape", () =>
-      kvCache.cached(() => fetchMediaLandscape(db), {
-        key: MEDIA_LANDSCAPE_CACHE_KEY,
-        expirationTtl: LANDSCAPE_TTL_SECONDS,
+  const [provider, landscape, latestArticle, voteRows, recentStories] =
+    await Promise.all([
+      db.query.newsProvider.findFirst({
+        where: (p) => eq(p.key, params.providerKey),
       }),
-    ),
-    db.query.article.findFirst({
-      columns: { publishedAt: true },
-      where: (a) => eq(a.newsProviderKey, params.providerKey),
-      orderBy: (a, { desc }) => [desc(a.publishedAt)],
-    }),
-    // Live, not from the cached landscape, so a vote shows up right away.
-    db
-      .select({ value: vote.value, votes: sql<number>`count(*)::int` })
-      .from(vote)
-      .where(eq(vote.providerId, params.providerKey))
-      .groupBy(vote.value),
-  ]);
+      measurer.time("fetchMediaLandscape", () =>
+        kvCache.cached(() => fetchMediaLandscape(db), {
+          key: MEDIA_LANDSCAPE_CACHE_KEY,
+          expirationTtl: LANDSCAPE_TTL_SECONDS,
+        }),
+      ),
+      db.query.article.findFirst({
+        columns: { publishedAt: true },
+        where: (a) => eq(a.newsProviderKey, params.providerKey),
+        orderBy: (a, { desc }) => [desc(a.publishedAt)],
+      }),
+      // Live, not from the cached landscape, so a vote shows up right away.
+      db
+        .select({ value: vote.value, votes: sql<number>`count(*)::int` })
+        .from(vote)
+        .where(eq(vote.providerId, params.providerKey))
+        .groupBy(vote.value),
+      measurer.time("fetchProviderRecentStories", () =>
+        kvCache
+          .cached(() => fetchProviderRecentStories(db, params.providerKey, 6), {
+            key: providerStoriesCacheKey(params.providerKey),
+            expirationTtl: PROVIDER_STORIES_TTL_SECONDS,
+          })
+          .catch(() => []),
+      ),
+    ]);
 
   const outlet = landscape.outlets.find((o) => o.key === params.providerKey);
   if (!provider || !outlet) {
@@ -102,6 +121,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     provider,
     outlet,
     related,
+    recentStories,
     bigStoriesTotal: landscape.bigStories.length,
     windowDays: landscape.windowDays,
     latestArticleAt: latestArticle?.publishedAt ?? null,
@@ -113,6 +133,7 @@ export default function ProviderPage({ loaderData }: Route.ComponentProps) {
     provider,
     outlet,
     related,
+    recentStories,
     bigStoriesTotal,
     windowDays,
     latestArticleAt,
@@ -253,6 +274,10 @@ export default function ProviderPage({ loaderData }: Route.ComponentProps) {
             bigStoriesTotal={bigStoriesTotal}
             windowDays={windowDays}
           />
+          <OutletRecentStories
+            outletName={provider.name}
+            stories={recentStories}
+          />
         </div>
         <aside>
           <OutletSidebar outlet={outlet} related={related} />
@@ -284,13 +309,33 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
 
   const pageUrl = new URL(location.pathname, SITE_URL).href;
   const logo = getProviderImageUrl(provider.key);
+  const recentStories = loaderData?.recentStories ?? [];
+  const outlet = loaderData?.outlet;
+  const faqs = [
+    ...(biasLabel
+      ? [
+          {
+            question: `Kakšna je ocena pristranskosti medija ${provider.name}?`,
+            answer: `Na Vidiku je medij ${provider.name} ocenjen kot ${biasLabel}. Ocena temelji na metodologiji Vidika, ki upošteva raziskave, analizo vsebin in lastniško strukturo.`,
+          },
+        ]
+      : []),
+    ...(outlet?.owner
+      ? [
+          {
+            question: `Kdo je izdajatelj medija ${provider.name}?`,
+            answer: `Po podatkih merjenja MOSS je izdajatelj medija ${provider.name} ${outlet.owner}.`,
+          },
+        ]
+      : []),
+  ];
 
   return getSeoMetas({
-    title: `${provider.name} | Vidik`,
+    title: `${provider.name} — ocena pristranskosti in poročanje | Vidik`,
     description,
     image: logo,
     pathname: location.pathname,
-    keywords: `${provider.name}, medijska pristranskost, slovenski mediji, vidik`,
+    keywords: `${provider.name}, ${provider.name} pristranskost, medijska pristranskost, slovenski mediji, vidik`,
     ogType: "website",
     jsonLd: [
       newsMediaOrganizationJsonLd({
@@ -300,6 +345,19 @@ export function meta({ loaderData, location }: Route.MetaArgs) {
         logo,
         sameAs: provider.url ? [provider.url] : undefined,
       }),
+      ...(recentStories.length > 0
+        ? [
+            itemListJsonLd({
+              name: `Zadnje zgodbe medija ${provider.name}`,
+              url: pageUrl,
+              items: recentStories.map((story) => ({
+                name: story.title,
+                path: story.to,
+              })),
+            }),
+          ]
+        : []),
+      ...(faqs.length > 0 ? [faqPageJsonLd(faqs)] : []),
       breadcrumbJsonLd([
         { name: "Domov", path: "/" },
         { name: "Mediji", path: "/mediji" },

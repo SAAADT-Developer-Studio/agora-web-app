@@ -1,13 +1,16 @@
-import { Link } from "react-router";
+import { ArrowRight } from "lucide-react";
+import { href, Link } from "react-router";
 import { BiasInfoTooltip } from "~/components/bias-info-tooltip";
+import { useClientNow } from "~/components/render-clock";
 import { cn } from "~/lib/utils";
 import type { ArticleType } from "~/lib/services/ranking";
 import { biasKeyToColor } from "~/utils/biasKeyToColor";
 import type { Blindspots as BlindspotsData } from "~/utils/blindspots";
+import { timeDiffInSlovenian } from "~/utils/timeDiffInSlovenian";
 import { SectionHeading } from "./category-section";
 import { articlesLabel, sourcesLabel } from "./story-meta";
 
-const columns = [
+export const BLINDSPOT_COLUMNS = [
   {
     side: "left",
     title: "Spregledano na desni",
@@ -22,16 +25,18 @@ const columns = [
   },
 ] as const;
 
-type LinkedStory = ArticleType & { to: string };
+export type LinkedBlindspotStory = ArticleType & { to: string };
 
-function hasStoryLink(story: ArticleType): story is LinkedStory {
+export function hasBlindspotLink(
+  story: ArticleType,
+): story is LinkedBlindspotStory {
   return !!story.to;
 }
 
 export function Blindspots({ blindspots }: { blindspots: BlindspotsData }) {
   const linked = {
-    left: blindspots.left.filter(hasStoryLink),
-    right: blindspots.right.filter(hasStoryLink),
+    left: blindspots.left.filter(hasBlindspotLink),
+    right: blindspots.right.filter(hasBlindspotLink),
   };
   if (linked.left.length === 0 && linked.right.length === 0) return null;
 
@@ -41,10 +46,22 @@ export function Blindspots({ blindspots }: { blindspots: BlindspotsData }) {
         id="blindspots"
         title="Spregledane zgodbe"
         description="Zgodbe, o katerih poroča večinoma ena stran političnega spektra."
-        action={<BiasInfoTooltip />}
+        action={
+          <div className="flex shrink-0 items-center gap-3">
+            <BiasInfoTooltip />
+            <Link
+              to={href("/spregledano")}
+              prefetch="intent"
+              className="text-primary/60 hover:text-link group flex shrink-0 items-center gap-1 text-sm font-semibold transition-colors"
+            >
+              Vse zgodbe
+              <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </div>
+        }
       />
       <div className="col-span-full grid gap-3 md:grid-cols-2 md:gap-5">
-        {columns.map((column) => (
+        {BLINDSPOT_COLUMNS.map((column) => (
           <div
             key={column.side}
             className="bg-surface-light border-primary/10 rounded-xl border p-4 shadow-xs md:p-5"
@@ -85,15 +102,26 @@ export function Blindspots({ blindspots }: { blindspots: BlindspotsData }) {
   );
 }
 
-function BlindspotRow({
+export function BlindspotRow({
   story,
   side,
+  showTimestamp = false,
 }: {
-  story: LinkedStory;
+  story: LinkedBlindspotStory;
   side: "left" | "right";
+  showTimestamp?: boolean;
 }) {
+  const now = useClientNow();
   const { biasDistribution: d } = story;
   const percent = side === "left" ? d.leftPercent : d.rightPercent;
+  const publishedDate =
+    showTimestamp && story.lastPublishedAt
+      ? new Date(story.lastPublishedAt)
+      : null;
+  const relativeTime =
+    publishedDate && !Number.isNaN(publishedDate.getTime())
+      ? timeDiffInSlovenian(publishedDate, new Date(now))
+      : null;
 
   return (
     <Link
@@ -112,7 +140,7 @@ function BlindspotRow({
         <p className="text-primary group-hover:text-link line-clamp-2 leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
           {story.title}
         </p>
-        <div className="mt-auto flex items-center gap-2.5 text-xs">
+        <div className="mt-auto flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
           <div className="bg-primary/10 h-1.5 w-16 shrink-0 overflow-hidden rounded-full sm:w-20">
             <div
               className={cn("h-full border-0", biasKeyToColor(side))}
@@ -125,6 +153,9 @@ function BlindspotRow({
           <span className="text-primary/50 truncate">
             {articlesLabel(story.numberOfArticles)} ·{" "}
             {sourcesLabel(story.providerKeys.length)}
+            {relativeTime ? (
+              <span suppressHydrationWarning> · {relativeTime}</span>
+            ) : null}
           </span>
         </div>
       </div>

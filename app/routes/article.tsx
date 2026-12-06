@@ -7,9 +7,10 @@ import {
   newsArticleJsonLd,
   SITE_URL,
 } from "~/lib/seo";
-import { isCategoryKey } from "~/config";
+import { config, isCategoryKey, type CategoryKeyValue } from "~/config";
 import fallbackArticleImage from "~/assets/fallback.png";
 import {
+  ArrowRight,
   Info,
   Newspaper,
   Calendar,
@@ -17,6 +18,19 @@ import {
   Copy,
   Share,
 } from "lucide-react";
+import { toast } from "sonner";
+import { StoryMeta, UtrinkiLink } from "~/components/story-next-stories";
+import {
+  cleanSeoText,
+  pickRelatedStories,
+  selectRepresentativeSources,
+  storyArticleBody,
+  storyDescription,
+  type RelatedStory,
+} from "~/lib/seo/story";
+import { getCategoryCacheKey, homeCacheKey } from "~/lib/kvCache/keys";
+import { storyRankOrderFromEnv } from "~/lib/storyRankOrder";
+import type { ArticleType } from "~/lib/services/ranking";
 import { resolvePlural } from "~/utils/resolvePlural";
 import { getBiasDistribution } from "~/utils/getBiasDistribution";
 import { BiasDistribution } from "~/components/bias-distribution";
@@ -48,7 +62,7 @@ import {
   resolveClanekArchive,
 } from "~/lib/articleClusterLookup";
 import { extractHeroImage } from "~/utils/extractHeroImage";
-import { resolveClanekRedirect } from "~/lib/clanekRedirect";
+import { resolveClanekOutcome } from "~/lib/clanekRedirect";
 import { clanekRolloutFromEnv, inClanekRollout } from "~/lib/clanekRollout";
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
@@ -84,20 +98,23 @@ export type ArticlePageData = {
   heroImageUrl: string;
   archived: boolean;
   newerClusterPath: string | null;
+  relatedStoryPath: string | null;
+  relatedStories: RelatedStory[];
   canonicalPath: string | null;
   canonicalCategory: string | null;
 };
 
 export async function loader({ params, context, url }: Route.LoaderArgs) {
   const articleId = params.articleId;
-  const { db, measurer, cloudflare } = getAppContext(context);
+  const { db, kvCache, measurer, cloudflare } = getAppContext(context);
 
   const rollout = clanekRolloutFromEnv(cloudflare.env);
   let redirectLookupFailed = false;
+  let relatedStoryPath: string | null = null;
   if (inClanekRollout(articleId, rollout.percent)) {
-    const destination = await measurer
+    const outcome = await measurer
       .time("clanekRedirect", () =>
-        resolveClanekRedirect(db, articleId, params.category, rollout.scope),
+        resolveClanekOutcome(db, articleId, params.category, rollout.scope),
       )
       .catch((error: unknown) => {
         redirectLookupFailed = true;
@@ -105,14 +122,15 @@ export async function loader({ params, context, url }: Route.LoaderArgs) {
           "Clanek redirect lookup failed",
           error instanceof Error ? error.name : "unknown error",
         );
-        return null;
+        return { redirectTo: null, relatedStoryPath: null };
       });
-    if (destination) {
-      throw redirect(destination + url.search, {
+    if (outcome.redirectTo) {
+      throw redirect(outcome.redirectTo + url.search, {
         status: 301,
         headers: { "Cache-Control": "public, max-age=300, s-maxage=300" },
       });
     }
+    relatedStoryPath = outcome.relatedStoryPath;
   }
 
   // One pg Client cannot run two queries at once. Resolve the cluster first
@@ -153,17 +171,51 @@ export async function loader({ params, context, url }: Route.LoaderArgs) {
     ),
   );
 
+  // Bridge legacy /clanek readers and crawlers into live /zgodba stories
+  // using cached listings only (zero extra DB load).
+  const storyRankOrder = storyRankOrderFromEnv(cloudflare.env);
+  const categoryKey: CategoryKeyValue | null =
+    canonicalCategory && isCategoryKey(canonicalCategory)
+      ? canonicalCategory
+      : isCategoryKey(params.category)
+        ? params.category
+        : null;
+  const [categoryList, homeData] = kvCache
+    ? await measurer.time("relatedStories", () =>
+        Promise.all([
+          categoryKey
+            ? kvCache
+                .get<
+                  ArticleType[]
+                >(getCategoryCacheKey(categoryKey, storyRankOrder))
+                .catch(() => null)
+            : Promise.resolve(null),
+          kvCache
+            .get<{ home?: ArticleType[] }>(homeCacheKey(storyRankOrder))
+            .catch(() => null),
+        ]),
+      )
+    : [null, null];
+  const relatedStories = pickRelatedStories(
+    [categoryList ?? [], homeData?.home ?? []],
+    cluster.id,
+    6,
+    { diversify: true },
+  );
+
   return data(
     {
       cluster: {
         id: cluster.id,
-        title: cluster.title,
+        title: cleanSeoText(cluster.title),
         articles,
       },
       uniqueCategories,
       heroImageUrl,
       archived: archive.archived,
       newerClusterPath: archive.newerClusterPath,
+      relatedStoryPath,
+      relatedStories,
       canonicalCategory,
       canonicalPath: clanekPath(canonicalCategory, articleId),
     } satisfies ArticlePageData,
@@ -194,10 +246,29 @@ function articleTimeRange(publishedAt: string[]) {
 }
 
 export default function ArticlePage({ loaderData }: Route.ComponentProps) {
-  const { cluster, uniqueCategories, archived, newerClusterPath } = loaderData;
+  const {
+    cluster,
+    uniqueCategories,
+    archived,
+    newerClusterPath,
+    relatedStoryPath,
+    relatedStories,
+    canonicalCategory,
+  } = loaderData;
   const timeRange = articleTimeRange(
     cluster.articles.map((article) => article.publishedAt),
   );
+  const crumbCategories = [
+    ...new Set(uniqueCategories.filter(isCategoryKey)),
+  ]
+    .slice(0, 3)
+    .flatMap((key) => config.categories.filter((c) => c.key === key));
+  const primaryCategoryObj =
+    canonicalCategory && isCategoryKey(canonicalCategory)
+      ? config.categories.find((c) => c.key === canonicalCategory) ?? null
+      : crumbCategories[0] ?? null;
+  const utrinkiStart =
+    relatedStories.find((s) => s.storyId !== null)?.storyId ?? null;
 
   const uniqueProviders = Array.from(
     new Set(cluster.articles.map((a) => a.newsProviderKey)),
@@ -217,25 +288,45 @@ export default function ArticlePage({ loaderData }: Route.ComponentProps) {
   return (
     <article className="mx-auto max-w-5xl px-1 py-1 md:py-6">
       <div className="mb-6 flex items-center gap-3 text-sm">
-        <Link to="/" className="tracking-wider">
+        <Link to="/" className="hover:text-link tracking-wider">
           VIDIK
         </Link>
-        <div className="flex max-h-5 flex-wrap gap-3 overflow-clip">
-          {uniqueCategories.slice(0, 4).map((category) => (
-            <span className="flex gap-3" key={category}>
-              <span>•</span>
-              <span className="capitalize">{category}</span>
-            </span>
-          ))}
-        </div>
+        <nav aria-label="Drobtine" className="min-w-0">
+          <ol className="flex max-h-5 flex-wrap gap-3 overflow-clip">
+            {crumbCategories.map((category) => (
+              <li className="flex gap-3" key={category.key}>
+                <span aria-hidden>•</span>
+                <Link to={category.path} className="hover:text-link">
+                  {CATEGORY_SEO[category.key].title.replace(" | Vidik", "")}
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </nav>
 
         <ShareButtons />
       </div>
 
+      {relatedStoryPath && (
+        <div className="border-electricblue/30 bg-electricblue/[0.08] mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm">
+          <span className="text-primary font-medium">
+            Ta tema ima posodobljeno stran zgodbe s povzetkom in primerjavo
+            medijev.
+          </span>
+          <Link
+            to={relatedStoryPath}
+            className="text-link inline-flex items-center gap-1 font-semibold hover:underline"
+          >
+            Odpri celotno zgodbo
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+      )}
+
       {archived ? (
-        <ArchiveNotice newerTo={newerClusterPath} />
+        <ArchiveNotice newerTo={relatedStoryPath ?? newerClusterPath} />
       ) : newerClusterPath ? (
-        <NewerCopyNotice newerTo={newerClusterPath} />
+        <NewerCopyNotice newerTo={relatedStoryPath ?? newerClusterPath} />
       ) : null}
 
       <h1 className="text-primary mb-8 line-clamp-3 text-xl leading-normal font-bold tracking-tight text-balance first-letter:uppercase md:text-3xl md:leading-tight lg:text-4xl">
@@ -283,6 +374,58 @@ export default function ArticlePage({ loaderData }: Route.ComponentProps) {
         providerCount={uniqueProviders.length}
         newestDate={timeRange?.newest ?? null}
       />
+
+      {relatedStories.length > 0 && (
+        <section aria-labelledby="legacy-related-stories" className="mt-12">
+          <div className="border-primary/10 mb-5 flex items-baseline justify-between gap-4 border-t pt-6">
+            <h2
+              id="legacy-related-stories"
+              className="text-primary text-xl font-bold tracking-tight md:text-2xl"
+            >
+              Aktualne zgodbe na Vidiku
+            </h2>
+            <Link
+              to={primaryCategoryObj?.path ?? "/"}
+              className="text-link shrink-0 text-sm font-semibold hover:underline"
+            >
+              {primaryCategoryObj
+                ? `Vse iz rubrike ${CATEGORY_SEO[primaryCategoryObj.key].title.replace(" | Vidik", "")}`
+                : "Vse zgodbe"}
+            </Link>
+          </div>
+          <ul className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            {relatedStories.map((related) => (
+              <li key={related.to}>
+                <Link to={related.to} className="group flex gap-3">
+                  {related.image ? (
+                    <img
+                      src={related.image}
+                      alt=""
+                      loading="lazy"
+                      className="bg-primary/5 aspect-[4/3] w-24 shrink-0 self-start rounded-lg object-cover"
+                    />
+                  ) : null}
+                  <span className="min-w-0 flex-1">
+                    <span className="text-primary group-hover:text-link line-clamp-3 block text-[0.95rem] leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
+                      {related.title}
+                    </span>
+                    <StoryMeta story={related} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {utrinkiStart !== null && (
+            <div className="mt-8 flex justify-center">
+              <UtrinkiLink
+                storyId={utrinkiStart}
+                fromStoryId={cluster.id}
+                module="more_stories"
+              />
+            </div>
+          )}
+        </section>
+      )}
     </article>
   );
 }
@@ -446,17 +589,22 @@ function ShareButtons() {
   };
 
   const handleShare = () => {
-    navigator
-      .share({
-        title: document.title,
-        url: window.location.href,
-      })
-      .then(() => {
-        console.log("Shared!");
-      })
-      .catch((e) => {
-        console.error("Failed to share: ", e);
-      });
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      navigator
+        .share({
+          title: document.title,
+          url: window.location.href,
+        })
+        .catch((error) => {
+          if (error instanceof DOMException && error.name === "AbortError") {
+            return;
+          }
+          handleCopy();
+        });
+      return;
+    }
+    handleCopy();
+    toast.success("Povezava je kopirana.");
   };
 
   return (
@@ -612,7 +760,7 @@ export function meta({
     canonicalPath,
     canonicalCategory,
   } = loaderData;
-  const title = cluster.title;
+  const title = cleanSeoText(cluster.title);
   const category =
     canonicalCategory && isCategoryKey(canonicalCategory)
       ? canonicalCategory
@@ -632,7 +780,21 @@ export function meta({
     cluster.articles.map((article) => article.publishedAt),
   );
 
-  const description = `Primerjava poročanja ${providers.length} slovenskih medijev o temi »${title}«. Viri: ${providers.slice(0, 5).join(", ")}${providers.length > 5 ? " in drugi" : ""}.`;
+  const articleSummaries = cluster.articles.map((a) => a.summary);
+  const description = storyDescription({
+    title,
+    bullets: [],
+    articleSummaries,
+    providers,
+  });
+  const articleBody = storyArticleBody({
+    bullets: [],
+    articleSummaries,
+  });
+  const representativeSources = selectRepresentativeSources(
+    cluster.articles,
+    20,
+  );
 
   const keywords = [
     ...uniqueCategories,
@@ -667,7 +829,8 @@ export function meta({
               dateModified: timeRange.modifiedTime,
               keywords: uniqueCategories,
               section: categoryLabel,
-              sources: cluster.articles.map((a) => ({
+              articleBody,
+              sources: representativeSources.map((a) => ({
                 title: a.title,
                 url: a.url,
                 publishedAt: new Date(a.publishedAt).toISOString(),

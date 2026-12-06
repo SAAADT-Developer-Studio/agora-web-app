@@ -14,6 +14,7 @@ export default [
     route("metodologija", "./routes/bias-methodology.tsx"),
     route("mediji", "./routes/providers.tsx"),
     route("medij/:providerKey", "./routes/provider.tsx"),
+    route("spregledano", "./routes/blindspots.tsx"),
     route("lokalne-volitve-2026", "./routes/lokalne-volitve-2026.tsx"),
     route("novo", "./routes/novo.tsx"),
     route("zgodba/:storyId", "./routes/story.tsx"),
@@ -42,6 +43,7 @@ export default [
   ]),
   route("sitemap.xml", "./routes/sitemap.ts"),
   route("sitemap-news.xml", "./routes/sitemap-news.ts"),
+  route("rss.xml", "./routes/rss.ts"),
   route("robots.txt", "./routes/robots.ts"),
   route("llms.txt", "./routes/llms.ts"),
 ] satisfies RouteConfig;

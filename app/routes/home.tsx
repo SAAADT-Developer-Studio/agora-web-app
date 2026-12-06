@@ -1,7 +1,7 @@
 import type { Route } from "./+types/home";
 
 import { HomeFeed } from "~/components/home-feed";
-import { getSeoMetas } from "~/lib/seo";
+import { getSeoMetas, itemListJsonLd, SITE_URL } from "~/lib/seo";
 import { fetchHomeArticlesData } from "~/lib/services/storyRanking";
 import { storyRankOrderFromEnv } from "~/lib/storyRankOrder";
 import { fetchRandomProviders } from "~/lib/services/randomProviders";
@@ -17,7 +17,10 @@ import {
 } from "~/lib/services/electionCoverage";
 import { PROMOTE_UNTIL } from "~/lib/elections/lokalne2026";
 
-export function meta({ location }: Route.MetaArgs) {
+export function meta({ loaderData, location }: Route.MetaArgs) {
+  const homeStories = (loaderData?.articles?.home ?? []).filter(
+    (item): item is typeof item & { to: string } => Boolean(item.to),
+  );
   return getSeoMetas({
     title: "Vidik - Slovenske novice iz vseh vidikov",
     description:
@@ -26,6 +29,18 @@ export function meta({ location }: Route.MetaArgs) {
     keywords:
       "vidik, vidik slovenija, slovenske novice, ground news slovenia, ground news slovenija, aktualno, novice brez pristranskosti, medijska pristranskost, politika, gospodarstvo, šport, kriminal, kultura, zdravje, okolje, lokalno, slovenski mediji, objektivne novice, news aggregator slovenia",
     ogType: "website",
+    jsonLd: homeStories.length
+      ? [
+          itemListJsonLd({
+            name: "Aktualne slovenske zgodbe na Vidiku",
+            url: `${SITE_URL}/`,
+            items: homeStories.map((story) => ({
+              name: story.title,
+              path: story.to,
+            })),
+          }),
+        ]
+      : [],
   });
 }
 
