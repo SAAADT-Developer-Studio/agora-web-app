@@ -83,27 +83,47 @@ describe("sanitizeDeviceState", () => {
   });
 });
 
+const MAC =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+
 describe("detectPlatform", () => {
-  it("tells platforms apart", () => {
+  it("sends iPhones and iPads to the home screen", () => {
     expect(
       detectPlatform({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)" }),
     ).toBe("ios");
     expect(
       detectPlatform({
-        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+        userAgent: `${MAC} Version/18.0 Safari/605.1.15`,
         maxTouchPoints: 5,
       }),
     ).toBe("ios");
+  });
+
+  it("recognises Android", () => {
     expect(
       detectPlatform({ userAgent: "Mozilla/5.0 (Linux; Android 15)" }),
     ).toBe("android");
+  });
+
+  it("tells desktop Safari from browsers with a star", () => {
+    expect(
+      detectPlatform({ userAgent: `${MAC} Version/18.0 Safari/605.1.15` }),
+    ).toBe("safari");
     expect(
       detectPlatform({
-        userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)",
+        userAgent: `${MAC} Chrome/131.0.0.0 Safari/537.36`,
       }),
-    ).toBe("mac");
-    expect(detectPlatform({ userAgent: "Mozilla/5.0 (Windows NT 10.0)" })).toBe(
-      "desktop",
-    );
+    ).toBe("star");
+    expect(
+      detectPlatform({
+        userAgent:
+          "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0.0.0 Safari/537.36 Edg/131.0",
+      }),
+    ).toBe("star");
+    expect(
+      detectPlatform({
+        userAgent: "Mozilla/5.0 (Windows NT 10.0; rv:133.0) Firefox/133.0",
+      }),
+    ).toBe("star");
   });
 });

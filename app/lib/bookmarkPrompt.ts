@@ -133,7 +133,12 @@ export function shouldPrompt(
   );
 }
 
-export type BookmarkPlatform = "mac" | "desktop" | "ios" | "android";
+/**
+ * Where the reader adds a bookmark. `star` is the ☆ at the right end of the
+ * address bar (Chrome, Edge, Firefox, Opera). Desktop Safari has no star;
+ * its bookmark lives under the Share button.
+ */
+export type BookmarkPlatform = "star" | "safari" | "ios" | "android";
 
 export function detectPlatform(nav: {
   userAgent: string;
@@ -144,6 +149,7 @@ export function detectPlatform(nav: {
   // iPadOS reports a Mac user agent; touch support gives it away.
   if (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1) return "ios";
   if (/Android/.test(ua)) return "android";
-  if (/Macintosh|Mac OS X/.test(ua)) return "mac";
-  return "desktop";
+  if (/Safari\//.test(ua) && !/Chrome|Chromium|Edg\/|OPR\//.test(ua))
+    return "safari";
+  return "star";
 }

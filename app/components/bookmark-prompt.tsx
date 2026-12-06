@@ -1,4 +1,5 @@
-import { Bookmark, Check, Share, X } from "lucide-react";
+import { Check, Lock, Plus, Share, Star } from "lucide-react";
+import { cn } from "~/lib/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   BOOKMARK_KEYS,
@@ -83,7 +84,7 @@ const ACTIVITY_EVENTS = [
  */
 export function BookmarkPrompt() {
   const [view, setView] = useState<"hidden" | "open" | "thanks">("hidden");
-  const [platform, setPlatform] = useState<BookmarkPlatform>("desktop");
+  const [platform, setPlatform] = useState<BookmarkPlatform>("star");
   const installEvent = useRef<InstallPromptEvent | null>(null);
   const [canInstall, setCanInstall] = useState(false);
 
@@ -211,52 +212,57 @@ export function BookmarkPrompt() {
 
   if (view === "hidden") return null;
 
+  const mobile = platform === "ios" || platform === "android";
+
   return (
     <aside
       aria-labelledby="bookmark-prompt-title"
-      className="bg-surface-light text-surface-light-text border-primary/10 animate-in fade-in slide-in-from-bottom-4 fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 rounded-2xl border p-4 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.35)] duration-500 motion-reduce:animate-none sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[360px]"
+      className={cn(
+        "bg-surface text-surface-text border-primary/15 animate-in fade-in fixed z-20 rounded-2xl border shadow-[0_20px_48px_-16px_rgba(0,0,0,0.4)] duration-500 motion-reduce:animate-none",
+        mobile
+          ? "slide-in-from-bottom-4 inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] p-4"
+          : "slide-in-from-top-2 top-[68px] right-5 w-[360px] p-5",
+      )}
     >
+      {/* Desktop: a notch pointing up at the browser's toolbar. */}
+      {!mobile && (
+        <span
+          aria-hidden
+          className="bg-surface border-primary/15 absolute -top-[7px] right-9 size-3 rotate-45 border-t border-l"
+        />
+      )}
+
       {view === "thanks" ? (
         <p
           role="status"
-          className="flex items-center gap-2.5 text-[15px] font-semibold"
+          className="flex items-center gap-2.5 text-base font-semibold"
         >
           <Check className="text-vidikgreen size-5" />
           Hvala! Se beremo jutri.
         </p>
       ) : (
         <>
-          <button
-            type="button"
-            onClick={dismiss}
-            aria-label="Zapri"
-            className="text-primary/50 hover:text-primary hover:bg-primary/5 absolute top-2.5 right-2.5 cursor-pointer rounded-full p-1.5 transition-colors"
+          {mobile ? (
+            <HomeScreenPicture />
+          ) : (
+            <AddressBarPicture platform={platform} />
+          )}
+          <h2
+            id="bookmark-prompt-title"
+            className="mt-4 text-[17px] leading-6 font-bold"
           >
-            <X className="size-4" />
-          </button>
-          <div className="flex gap-3 pr-6">
-            <span className="bg-electricblue/10 text-electricblue flex size-10 shrink-0 items-center justify-center rounded-xl">
-              <Bookmark className="size-5" />
-            </span>
-            <div>
-              <h2
-                id="bookmark-prompt-title"
-                className="text-[15px] leading-5 font-bold"
-              >
-                {platform === "ios" || platform === "android"
-                  ? "Imejte Vidik na začetnem zaslonu"
-                  : "Shranite Vidik med zaznamke"}
-              </h2>
-              <p className="text-primary/70 mt-1 text-sm leading-5">
-                <Instructions platform={platform} canInstall={canInstall} />
-              </p>
-            </div>
-          </div>
-          <div className="mt-3 flex justify-end gap-2">
+            {mobile
+              ? "Dodajte Vidik na začetni zaslon"
+              : "Shranite Vidik med zaznamke"}
+          </h2>
+          <p className="text-primary/75 mt-1 text-[15px] leading-[22px]">
+            <Instructions platform={platform} canInstall={canInstall} />
+          </p>
+          <div className="mt-4 flex gap-2">
             <button
               type="button"
               onClick={dismiss}
-              className="text-primary/70 hover:bg-primary/5 cursor-pointer rounded-md px-3 py-1.5 text-sm font-semibold transition-colors"
+              className="text-primary/70 hover:bg-primary/5 h-11 flex-1 cursor-pointer rounded-xl text-[15px] font-semibold transition-colors"
             >
               Ne zdaj
             </button>
@@ -264,7 +270,7 @@ export function BookmarkPrompt() {
               <button
                 type="button"
                 onClick={install}
-                className="bg-primary text-primary-text cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-opacity hover:opacity-90"
+                className="bg-electricblue h-11 flex-[1.4] cursor-pointer rounded-xl text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
               >
                 Dodaj
               </button>
@@ -272,9 +278,9 @@ export function BookmarkPrompt() {
               <button
                 type="button"
                 onClick={() => finish("confirmed")}
-                className="bg-primary text-primary-text cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-opacity hover:opacity-90"
+                className="bg-electricblue h-11 flex-[1.4] cursor-pointer rounded-xl text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
               >
-                Opravljeno
+                Shranjeno
               </button>
             )}
           </div>
@@ -284,11 +290,58 @@ export function BookmarkPrompt() {
   );
 }
 
-function Kbd({ children }: { children: React.ReactNode }) {
+/** A browser address bar with the button to press lit up. */
+function AddressBarPicture({ platform }: { platform: BookmarkPlatform }) {
+  const target = (
+    <span className="relative grid size-8 shrink-0 place-items-center">
+      <span className="bg-electricblue/25 absolute inset-0 animate-ping rounded-full motion-reduce:animate-none" />
+      <span className="bg-electricblue relative grid size-8 place-items-center rounded-full text-white shadow-md">
+        {platform === "safari" ? (
+          <Share className="size-4" strokeWidth={2.5} />
+        ) : (
+          <Star className="size-4" strokeWidth={2.5} />
+        )}
+      </span>
+    </span>
+  );
+
   return (
-    <kbd className="border-primary/20 bg-surface text-primary mx-0.5 inline-flex min-w-6 items-center justify-center rounded border border-b-2 px-1.5 font-sans text-xs font-semibold">
-      {children}
-    </kbd>
+    <div
+      aria-hidden
+      className="bg-primary/[0.04] border-primary/10 flex items-center gap-2 rounded-xl border p-2"
+    >
+      <div className="bg-surface border-primary/10 flex h-8 flex-1 items-center gap-1.5 rounded-full border px-3 text-[13px]">
+        <Lock className="text-primary/40 size-3" />
+        <span className="text-primary/80 font-medium">vidik.si</span>
+      </div>
+      {target}
+    </div>
+  );
+}
+
+/** The Vidik icon as it will sit on the phone's home screen. */
+function HomeScreenPicture() {
+  return (
+    <div
+      aria-hidden
+      className="bg-primary/[0.04] border-primary/10 flex items-center gap-3 rounded-xl border p-3"
+    >
+      <span className="relative shrink-0">
+        <img
+          src="/apple-touch-icon.png"
+          alt=""
+          width={52}
+          height={52}
+          className="size-[52px] rounded-[14px] shadow-md"
+        />
+        <span className="bg-electricblue ring-surface absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full text-white ring-2">
+          <Plus className="size-3" strokeWidth={3} />
+        </span>
+      </span>
+      <span className="text-primary/70 text-sm leading-5">
+        Vidik se bo odprl z enim dotikom, kot aplikacija.
+      </span>
+    </div>
   );
 }
 
@@ -299,33 +352,40 @@ function Instructions({
   platform: BookmarkPlatform;
   canInstall: boolean;
 }) {
+  const strong = "text-primary font-semibold";
   switch (platform) {
     case "ios":
       return (
         <>
-          Tapnite{" "}
-          <Share
-            aria-label="Deli"
-            className="text-electricblue inline size-4 -translate-y-px"
-          />{" "}
-          in nato »Dodaj na začetni zaslon«. Novice iz vseh vidikov boste imeli
-          en dotik stran.
+          Tapnite <span className={strong}>Deli</span>{" "}
+          <Share className="text-electricblue inline size-4 -translate-y-0.5" />{" "}
+          (ali najprej <span className={strong}>⋯</span>), nato izberite{" "}
+          <span className={strong}>»Dodaj na začetni zaslon«</span>.
         </>
       );
     case "android":
       return canInstall ? (
-        <>Novice iz vseh vidikov boste odprli z enim dotikom.</>
+        <>En dotik in Vidik bo med vašimi aplikacijami.</>
       ) : (
         <>
-          Odprite meni <strong className="text-primary">⋮</strong> in tapnite ☆
-          ali »Dodaj na začetni zaslon«.
+          Zgoraj desno tapnite <span className={strong}>⋮</span>, nato izberite{" "}
+          <span className={strong}>»Dodaj na začetni zaslon«</span>.
         </>
       );
-    default:
+    case "safari":
       return (
         <>
-          Pritisnite <Kbd>{platform === "mac" ? "⌘" : "Ctrl"}</Kbd>
-          <Kbd>D</Kbd> in novice iz vseh vidikov boste imeli en klik stran.
+          Zgoraj desno kliknite <span className={strong}>Deli</span>{" "}
+          <Share className="text-electricblue inline size-4 -translate-y-0.5" />{" "}
+          in izberite <span className={strong}>»Dodaj zaznamek«</span>.
+        </>
+      );
+    case "star":
+      return (
+        <>
+          Kliknite <span className={strong}>zvezdico</span>{" "}
+          <Star className="text-electricblue inline size-4 -translate-y-0.5" />{" "}
+          na desnem koncu naslovne vrstice, čisto na vrhu okna.
         </>
       );
   }
