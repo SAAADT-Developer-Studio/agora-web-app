@@ -1,7 +1,7 @@
 import type { Route } from "./+types/search";
-import { data, Form, Link, useNavigation } from "react-router";
+import { data, Form, Link, useNavigate, useNavigation } from "react-router";
 import { LoaderCircle, Search, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import logoNoText from "~/assets/logo-no-text.svg";
 import { Page } from "~/components/page";
 import { useClientNow } from "~/components/render-clock";
@@ -287,11 +287,66 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Pause after the last keystroke before searching. */
+const TYPE_DEBOUNCE_MS = 300;
+
+function searchHref(text: string) {
+  const q = text.trim();
+  return q ? `/iskanje?q=${encodeURIComponent(q)}` : "/iskanje";
+}
+
+function ResultsSkeleton() {
+  return (
+    <div aria-hidden>
+      <div className="bg-primary/10 mb-4 h-4 w-40 animate-pulse rounded" />
+      <div className="bg-primary/10 h-72 animate-pulse rounded-2xl md:h-80" />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex gap-4 py-5">
+          <div className="bg-primary/10 aspect-[4/3] w-24 animate-pulse rounded-lg sm:w-36" />
+          <div className="flex-1 space-y-2.5 pt-1">
+            <div className="bg-primary/10 h-3 w-32 animate-pulse rounded" />
+            <div className="bg-primary/10 h-4 w-4/5 animate-pulse rounded" />
+            <div className="bg-primary/10 h-1 w-48 animate-pulse rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function SearchRoute({ loaderData }: Route.ComponentProps) {
   const { query, results, error } = loaderData;
   const navigation = useNavigation();
+  const navigate = useNavigate();
+  const input = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(query);
+  // The query last sent, so Enter and the debounce don't search twice.
+  const sent = useRef(query);
+
+  // Back/forward and the clear button change the URL, not the input.
+  useEffect(() => {
+    sent.current = query;
+    if (document.activeElement !== input.current) setText(query);
+  }, [query]);
+
+  useEffect(() => {
+    const q = text.trim();
+    // One letter matches nothing; keep the current results until there's more.
+    if (q === sent.current.trim() || (q && searchWords(q).length === 0)) return;
+    const timer = setTimeout(() => {
+      if (q === sent.current.trim()) return;
+      sent.current = q;
+      void navigate(searchHref(q), { replace: true, preventScrollReset: true });
+    }, TYPE_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [text, navigate]);
+
+  // Loading, or typed text the debounce is about to search: show it at once.
+  const typed = text.trim();
   const pending =
-    navigation.state !== "idle" && navigation.location?.pathname === "/iskanje";
+    (navigation.state !== "idle" &&
+      navigation.location?.pathname === "/iskanje") ||
+    (typed !== query && searchWords(typed).length > 0);
   const words = searchWords(query);
   const [lead, ...rest] = results;
   const storyWord = resolvePlural({
@@ -306,7 +361,14 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
       <h1 className="text-primary mb-5 px-1 text-[1.9rem] leading-none font-bold tracking-tight md:mb-6 md:text-5xl">
         Iskanje
       </h1>
-      <Form method="get" role="search" className="relative">
+      <Form
+        method="get"
+        role="search"
+        className="relative"
+        onSubmit={() => {
+          sent.current = text.trim();
+        }}
+      >
         <label htmlFor="search-q" className="sr-only">
           Išči po zgodbah
         </label>
@@ -321,8 +383,9 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
           id="search-q"
           name="q"
           type="search"
-          defaultValue={query}
-          key={query}
+          ref={input}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
           maxLength={SEARCH_QUERY_MAX}
           autoFocus={!query}
           autoComplete="off"
@@ -330,9 +393,10 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
           placeholder="Kaj te zanima?"
           className="bg-surface-light text-primary placeholder:text-primary/35 border-primary/15 h-16 w-full rounded-2xl border pr-14 pl-14 text-xl font-semibold tracking-tight shadow-[0_10px_30px_-18px_rgba(0,40,90,0.45)] transition-[border-color,box-shadow] outline-none focus:border-[#0084e5] focus:shadow-[0_12px_36px_-16px_rgba(0,132,229,0.55)] md:h-[72px] md:text-2xl [&::-webkit-search-cancel-button]:hidden"
         />
-        {query && (
+        {text && (
           <Link
             to="/iskanje"
+            onClick={() => setText("")}
             aria-label="Počisti iskanje"
             className="text-primary/50 hover:text-primary absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full transition-colors hover:bg-current/10"
           >
@@ -348,11 +412,13 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
       <div
         className={cn(
           "mt-10 transition-opacity duration-200",
-          pending && "opacity-45",
+          pending && results.length > 0 && "opacity-45",
         )}
         aria-busy={pending}
       >
-        {error ? (
+        {pending && results.length === 0 ? (
+          <ResultsSkeleton />
+        ) : error ? (
           <Notice title="Iskanje trenutno ne deluje">
             Poskusi znova čez minuto.
           </Notice>
