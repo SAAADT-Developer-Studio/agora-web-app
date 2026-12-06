@@ -18,6 +18,7 @@ export default [
     route("novo", "./routes/novo.tsx"),
     route("zgodba/:storyId", "./routes/story.tsx"),
     route("shranjeno", "./routes/saved.tsx"),
+    route("iskanje", "./routes/search.tsx"),
     ...prefix(":category", [
       index("./routes/category.tsx"),
       route("clanek/:articleId", "./routes/article.tsx"),
