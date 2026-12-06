@@ -5,12 +5,12 @@ import type { Database } from "~/lib/db";
  * Hybrid article search for `/iskanje`, grouped into stories.
  *
  * Two rankings of story articles, fused with reciprocal rank fusion:
- * - words: `to_tsvector('simple', title || summary)` against a prefix query,
+ * - words: `to_tsvector('simple', fold(title || summary))` against a prefix query,
  * - meaning: cosine distance between `article.embedding` (as halfvec) and the
  *   query embedded with the scraper's model (OpenAI text-embedding-3-small, 768 dims).
  *
  * Both run on expression indexes owned by the agora repo
- * (`ix_article_search_tsv`, `ix_article_embedding_hnsw`). The expressions below
+ * (`ix_article_search_tsv_folded`, `ix_article_embedding_hnsw`). The expressions below
  * must match those index definitions exactly or Postgres scans 338k rows.
  */
 
@@ -58,11 +58,44 @@ export function stemWord(word: string): string {
   return word;
 }
 
+/**
+ * Readers type "jansa" for "Janša". The index folds these letters with
+ * `translate(…, 'čšžćđČŠŽĆĐ', 'cszcdCSZCD')`; the query folds the same set.
+ * ponytail: Slovenian/Croatian letters only; other accents (ü, é) still must match exactly.
+ */
+const FOLD: Record<string, string> = { č: "c", š: "s", ž: "z", ć: "c", đ: "d" };
+const FOLD_SQL = sql.raw(`'čšžćđČŠŽĆĐ', 'cszcdCSZCD'`);
+
+export function foldWord(word: string): string {
+  return word.replace(/[čšžćđ]/g, (char) => FOLD[char]);
+}
+
 /** `to_tsquery` input: every word must match as a prefix. Only letters and digits reach it. */
 export function prefixTsQuery(query: string): string | null {
   const words = searchWords(query);
   if (words.length === 0) return null;
-  return words.map((word) => `${stemWord(word)}:*`).join(" & ");
+  return words.map((word) => `${stemWord(foldWord(word))}:*`).join(" & ");
+}
+
+const LETTER_CLASS: Record<string, string> = {
+  c: "[cčć]",
+  s: "[sš]",
+  z: "[zž]",
+  d: "[dđ]",
+};
+
+/** Matches whole words that start like a query word, with or without carons. */
+export function highlightPattern(words: string[]): RegExp | null {
+  if (words.length === 0) return null;
+  const stems = words.map((word) =>
+    [...stemWord(foldWord(word))]
+      .map((char) => LETTER_CLASS[char] ?? char)
+      .join(""),
+  );
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])((?:${stems.join("|")})[\\p{L}\\p{N}]*)`,
+    "giu",
+  );
 }
 
 export async function embedQuery(
@@ -111,9 +144,9 @@ export async function searchStories(
       select id, row_number() over (order by ts_rank_cd(tsv, q) desc, published_at desc) as r
       from (
         select a.id, a.published_at, q,
-          to_tsvector('simple'::regconfig, a.title::text || ' ' || coalesce(a.summary, '')::text) as tsv
+          to_tsvector('simple'::regconfig, translate(a.title::text || ' ' || coalesce(a.summary, '')::text, ${FOLD_SQL})) as tsv
         from article a, to_tsquery('simple', ${tsQuery}) q
-        where to_tsvector('simple'::regconfig, a.title::text || ' ' || coalesce(a.summary, '')::text) @@ q
+        where to_tsvector('simple'::regconfig, translate(a.title::text || ' ' || coalesce(a.summary, '')::text, ${FOLD_SQL})) @@ q
           and a.published_at >= ${since}
           and exists (select 1 from story_article sa where sa.article_id = a.id)
         order by a.published_at desc

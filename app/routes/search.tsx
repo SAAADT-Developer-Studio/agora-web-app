@@ -13,7 +13,7 @@ import {
   SEARCH_QUERY_MAX,
   searchStories,
   searchWords,
-  stemWord,
+  highlightPattern,
 } from "~/lib/services/search";
 import { hydrateUtrinkiStories } from "~/lib/utrinki/load";
 import { shortAgo, type UtrinkiStory } from "~/lib/utrinki/model";
@@ -100,11 +100,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
 /** Wraps every word that starts like a query word, the way the database matched it. */
 function Highlight({ text, words }: { text: string; words: string[] }) {
-  if (words.length === 0) return <>{text}</>;
-  const pattern = new RegExp(
-    `(?<![\\p{L}\\p{N}])((?:${words.map(stemWord).join("|")})[\\p{L}\\p{N}]*)`,
-    "giu",
-  );
+  const pattern = highlightPattern(words);
+  if (!pattern) return <>{text}</>;
   const parts = text.split(pattern);
   return (
     <>
