@@ -19,6 +19,11 @@ const INDEX_SINCE = "2026-09-01";
 
 export const SEARCH_QUERY_MAX = 120;
 const PER_SIDE = 80;
+/**
+ * HNSW returns at most `hnsw.ef_search` (default 40) rows per scan. The
+ * partial index holds almost only story articles, so no tuning is needed.
+ */
+const VECTOR_LIMIT = 40;
 const RRF_K = 60;
 const STORY_LIMIT = 24;
 /** Nearest neighbours further than this are noise, not "related". */
@@ -169,53 +174,39 @@ export async function searchStories(
         where a.published_at >= ${since}
           and exists (select 1 from story_article sa where sa.article_id = a.id)
         order by a.embedding::halfvec(768) <=> ${vector}::halfvec(768)
-        limit ${PER_SIDE}
+        limit ${VECTOR_LIMIT}
       ) n
       where distance < ${MAX_COSINE_DISTANCE}`
     : sql`select null::int as id, null::bigint as r where false`;
 
-  // HNSW stops at ef_search candidates; iterative scan keeps going past
-  // articles that belong to no story until the limit is filled.
-  await db.execute(sql`BEGIN`);
-  let rows: { story_id: number; article_ids: number[] }[];
-  try {
-    await db.execute(sql`SET LOCAL statement_timeout = '4s'`);
-    await db.execute(
-      sql`SET LOCAL hnsw.ef_search = ${sql.raw(String(PER_SIDE))}`,
-    );
-    await db.execute(sql`SET LOCAL hnsw.iterative_scan = relaxed_order`);
-    const result = await db.execute<{
-      story_id: number;
-      article_ids: number[];
-    }>(sql`
-        with fused as (
-          select id, sum(1.0 / (${RRF_K} + r)) as score
-          from ((${words}) union all (${meaning})) hits
-          group by id
-        ),
-        placed as (
-          select sa.story_id, f.id, f.score,
-            row_number() over (partition by sa.story_id order by f.score desc) as n
-          from fused f
-          join story_article sa on sa.article_id = f.id
-        )
-        -- A story's best three articles count: wide coverage helps, but a
-        -- story that merely mentions the query everywhere can't bury a direct hit.
-        -- Its own title matching the words counts like one more top article.
-        select p.story_id, array_agg(p.id order by p.score desc) as article_ids
-        from placed p
-        join story s on s.id = p.story_id
-        group by p.story_id, s.title
-        order by coalesce(sum(p.score) filter (where p.n <= 3), 0)
-          + case when ${titleMatch} then ${2 / (RRF_K + 1)}::float8 else 0 end desc
-        limit ${STORY_LIMIT}`);
-    await db.execute(sql`COMMIT`);
-    rows = result.rows;
-  } catch (error) {
-    await db.execute(sql`ROLLBACK`).catch(() => {});
-    throw error;
-  }
-  return rows.map((row) => ({
+  // One statement, no transaction: each extra round trip through Hyperdrive
+  // cost hundreds of milliseconds on the Worker.
+  const result = await db.execute<{
+    story_id: number;
+    article_ids: number[];
+  }>(sql`
+      with fused as (
+        select id, sum(1.0 / (${RRF_K} + r)) as score
+        from ((${words}) union all (${meaning})) hits
+        group by id
+      ),
+      placed as (
+        select sa.story_id, f.id, f.score,
+          row_number() over (partition by sa.story_id order by f.score desc) as n
+        from fused f
+        join story_article sa on sa.article_id = f.id
+      )
+      -- A story's best three articles count: wide coverage helps, but a
+      -- story that merely mentions the query everywhere can't bury a direct hit.
+      -- Its own title matching the words counts like one more top article.
+      select p.story_id, array_agg(p.id order by p.score desc) as article_ids
+      from placed p
+      join story s on s.id = p.story_id
+      group by p.story_id, s.title
+      order by coalesce(sum(p.score) filter (where p.n <= 3), 0)
+        + case when ${titleMatch} then ${2 / (RRF_K + 1)}::float8 else 0 end desc
+      limit ${STORY_LIMIT}`);
+  return result.rows.map((row) => ({
     storyId: row.story_id,
     articleIds: row.article_ids,
   }));
