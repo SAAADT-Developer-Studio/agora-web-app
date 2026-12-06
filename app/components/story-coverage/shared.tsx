@@ -2,21 +2,31 @@ import { useSearchParams } from "react-router";
 import type { StoryArticle } from "~/components/story-page";
 import { cn } from "~/lib/utils";
 import { biasKeyToColor } from "~/utils/biasKeyToColor";
+import { type BiasSide } from "~/utils/biasSide";
 import type { StoryBullet } from "~/utils/storySummary";
 
-/**
- * Threshold above which the big-story coverage layout is intended to kick in.
- * During design review the floating switcher lets you preview all three on any story.
- */
 export const BIG_STORY_THRESHOLD = 10;
 
 export const STORY_VARIANTS = [
-  { id: "a", label: "Spekter" },
+  { id: "a", label: "Po straneh" },
   { id: "b", label: "Po medijih" },
-  { id: "c", label: "Časovnica" },
+  { id: "c", label: "Po dnevih" },
 ] as const;
 
 export type StoryVariantId = (typeof STORY_VARIANTS)[number]["id"];
+
+export type SideFilter = "all" | BiasSide;
+
+export const SIDE_FILTER_OPTIONS: {
+  key: SideFilter;
+  label: string;
+  dot: string | null;
+}[] = [
+  { key: "all", label: "Vsi", dot: null },
+  { key: "left", label: "Leva", dot: "left" },
+  { key: "center", label: "Center", dot: "center" },
+  { key: "right", label: "Desna", dot: "right" },
+];
 
 export type CoverageVariantProps = {
   articles: StoryArticle[];
@@ -26,7 +36,6 @@ export type CoverageVariantProps = {
   mentionCounts: Map<number, number>;
   oldestDate: Date;
   newestDate: Date;
-  /** Bumped whenever the reader clicks a bullet/carousel link to an article. */
   revealRequest: { articleId: number | null; seq: number };
   onExpand?: () => void;
 };
@@ -107,6 +116,57 @@ export function BiasDot({
   );
 }
 
+/** Quiet, borderless inline bias filter shared across variants. */
+export function QuietBiasFilter({
+  value,
+  onChange,
+  counts,
+}: {
+  value: SideFilter;
+  onChange: (next: SideFilter) => void;
+  counts: Map<SideFilter, number>;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Filtriraj po politični usmeritvi"
+      className="flex flex-wrap items-center gap-1"
+    >
+      {SIDE_FILTER_OPTIONS.map(({ key, label, dot }) => {
+        const count = counts.get(key) ?? 0;
+        const active = value === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            disabled={count === 0}
+            onClick={() => onChange(key)}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35",
+              active
+                ? "bg-primary text-primary-text"
+                : "text-primary/65 hover:bg-primary/[0.06] hover:text-primary",
+            )}
+          >
+            {dot && <BiasDot biasRating={dot} />}
+            <span>{label}</span>
+            <span
+              className={cn(
+                "tabular-nums",
+                active ? "opacity-70" : "opacity-45",
+              )}
+            >
+              {count}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function CoverageCapNotice({
   shown,
   total,
@@ -116,7 +176,7 @@ export function CoverageCapNotice({
 }) {
   if (total <= shown) return null;
   return (
-    <p className="text-primary/50 mt-4 text-xs">
+    <p className="text-primary/50 mt-6 text-xs">
       Prikazanih je zadnjih {shown} od {total} člankov v tej zgodbi.
     </p>
   );
