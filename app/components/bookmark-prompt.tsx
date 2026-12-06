@@ -251,14 +251,6 @@ export function BookmarkPrompt() {
       )}
       style={mobile ? undefined : { top }}
     >
-      {/* Desktop: a notch pointing up at the browser's toolbar. */}
-      {!mobile && (
-        <span
-          aria-hidden
-          className="bg-surface-light dark:bg-surface absolute -top-[6px] right-9 size-3 rotate-45 rounded-tl-[3px] dark:border-t dark:border-l dark:border-white/12"
-        />
-      )}
-
       {view === "thanks" ? (
         <p
           role="status"
