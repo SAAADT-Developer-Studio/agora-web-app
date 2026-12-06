@@ -270,21 +270,36 @@ export function BookmarkPrompt() {
       ) : (
         <>
           {mobile ? (
-            <HomeScreenPicture />
+            <div className="flex items-center gap-3.5">
+              <AppIcon />
+              <div className="min-w-0">
+                <h2
+                  id="bookmark-prompt-title"
+                  className="text-[17px] leading-6 font-bold"
+                >
+                  Dodajte Vidik na začetni zaslon
+                </h2>
+                <p className="text-primary/75 mt-0.5 text-[15px] leading-[22px]">
+                  Odprete ga z enim dotikom, kot aplikacijo.
+                </p>
+              </div>
+            </div>
           ) : (
-            <AddressBarPicture platform={platform} />
+            <>
+              <AddressBarPicture platform={platform} />
+              <h2
+                id="bookmark-prompt-title"
+                className="mt-4 text-[17px] leading-6 font-bold"
+              >
+                Shranite Vidik med zaznamke
+              </h2>
+              <p className="text-primary/75 mt-1 text-[15px] leading-[22px]">
+                <Instructions
+                  platform={platform === "safari" ? "safari" : "star"}
+                />
+              </p>
+            </>
           )}
-          <h2
-            id="bookmark-prompt-title"
-            className="mt-4 text-[17px] leading-6 font-bold"
-          >
-            {mobile
-              ? "Dodajte Vidik na začetni zaslon"
-              : "Shranite Vidik med zaznamke"}
-          </h2>
-          <p className="text-primary/75 mt-1 text-[15px] leading-[22px]">
-            <Instructions platform={platform} />
-          </p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
@@ -347,37 +362,30 @@ function AddressBarPicture({ platform }: { platform: BookmarkPlatform }) {
 }
 
 /** The Vidik icon as it will sit on the phone's home screen. */
-function HomeScreenPicture() {
+function AppIcon() {
   return (
-    <div
-      aria-hidden
-      className="bg-primary/[0.04] border-primary/10 flex items-center gap-3 rounded-xl border p-3"
-    >
-      <span className="relative shrink-0">
-        <img
-          src="/apple-touch-icon.png"
-          alt=""
-          width={52}
-          height={52}
-          className="size-[52px] rounded-[14px] shadow-md"
-        />
-        <span className="bg-electricblue ring-surface absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full text-white ring-2">
-          <Plus className="size-3" strokeWidth={3} />
-        </span>
+    <span aria-hidden className="relative shrink-0">
+      <img
+        src="/apple-touch-icon.png"
+        alt=""
+        width={52}
+        height={52}
+        className="size-[52px] rounded-[14px] shadow-[0_4px_12px_-4px_rgba(0,0,0,0.35)]"
+      />
+      <span className="bg-electricblue ring-surface-light dark:ring-surface absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full text-white ring-2">
+        <Plus className="size-3" strokeWidth={3} />
       </span>
-      <span className="text-primary/70 text-sm leading-5">
-        Vidik se bo odprl z enim dotikom, kot aplikacija.
-      </span>
-    </div>
+    </span>
   );
 }
 
-function Instructions({ platform }: { platform: BookmarkPlatform }) {
+function Instructions({
+  platform,
+}: {
+  platform: Exclude<BookmarkPlatform, "ios" | "android">;
+}) {
   const strong = "text-primary font-semibold";
   switch (platform) {
-    case "ios":
-    case "android":
-      return <>En dotik in Vidik bo med vašimi aplikacijami.</>;
     case "safari":
       return (
         <>
