@@ -183,8 +183,8 @@ export default function BlindspotsPage({ loaderData }: Route.ComponentProps) {
               className={cn(
                 "cursor-pointer rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
                 active
-                  ? "bg-primary text-background border-primary"
-                  : "border-primary/15 text-primary/75 hover:bg-primary/5",
+                  ? "bg-primary text-primary-text border-primary"
+                  : "border-primary/15 text-primary/75 hover:bg-primary/5 hover:text-primary",
               )}
             >
               {tab.label}
@@ -270,7 +270,7 @@ export default function BlindspotsPage({ loaderData }: Route.ComponentProps) {
           <Link
             to={href("/utrinki")}
             prefetch="intent"
-            className="bg-primary text-background hover:bg-primary/90 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors"
+            className="bg-primary text-primary-text hover:bg-primary/90 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold transition-colors"
           >
             Odpri Utrinke
             <ArrowRight className="size-4" aria-hidden />
