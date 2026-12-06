@@ -78,21 +78,28 @@ const ACTIVITY_EVENTS = [
   "wheel",
 ] as const;
 
+/** Gap between the bottom of the sticky header and the card. */
+const HEADER_GAP_PX = 12;
+
 /**
- * A corner card asking engaged readers to bookmark Vidik (or add it to the
- * home screen on phones). See `~/lib/bookmarkPrompt` for when it appears.
+ * A card asking engaged readers to bookmark Vidik. See `~/lib/bookmarkPrompt`
+ * for when it appears.
+ *
+ * Desktop points at the browser's star. Phones only get it when Chrome on
+ * Android offers its one-tap install dialog: the iOS route (⋯ → Deli →
+ * scroll → Dodaj na začetni zaslon) is too many steps to talk someone
+ * through in a card, and a bottom card on a phone covers what they read.
  */
 export function BookmarkPrompt() {
   const [view, setView] = useState<"hidden" | "open" | "thanks">("hidden");
   const [platform, setPlatform] = useState<BookmarkPlatform>("star");
   const installEvent = useRef<InstallPromptEvent | null>(null);
-  const [canInstall, setCanInstall] = useState(false);
+  const [top, setTop] = useState(68);
 
   // Chrome on Android offers a real "add to home screen" dialog.
   useEffect(() => {
     const onInstallable = (e: Event) => {
       installEvent.current = e as InstallPromptEvent;
-      setCanInstall(true);
     };
     const onInstalled = () =>
       updateDevice((s) => ({ ...s, doneAt: Date.now() }));
@@ -107,13 +114,17 @@ export function BookmarkPrompt() {
   // The engagement clock. Runs once per full page load; the layout survives
   // client navigations, so moving between stories keeps it going.
   useEffect(() => {
-    setPlatform(detectPlatform(navigator));
+    const detected = detectPlatform(navigator);
+    setPlatform(detected);
 
     if (new URLSearchParams(location.search).has(PREVIEW_PARAM)) {
       setView("open");
       return;
     }
-    if (isInstalledApp()) return;
+    if (isInstalledApp() || detected === "ios") return;
+    /** Android waits until Chrome hands over its install dialog. */
+    const canShow = () =>
+      detected !== "android" || installEvent.current !== null;
 
     const now = new Date();
     const direct = location.pathname === "/" && document.referrer === "";
@@ -152,6 +163,7 @@ export function BookmarkPrompt() {
         if (!isEligible(latest, Date.now())) stop();
         return;
       }
+      if (!canShow()) return;
       stop();
       persist();
       writeDevice({ ...latest, shownCount: latest.shownCount + 1 });
@@ -186,7 +198,6 @@ export function BookmarkPrompt() {
     const event = installEvent.current;
     if (!event) return;
     installEvent.current = null;
-    setCanInstall(false);
     await event.prompt();
     const { outcome } = await event.userChoice;
     if (outcome === "accepted") finish("install");
@@ -210,6 +221,19 @@ export function BookmarkPrompt() {
     return () => clearTimeout(t);
   }, [view]);
 
+  // The header has a category row under the logo row, so its height varies.
+  // Anchor the card to its real bottom edge.
+  useEffect(() => {
+    if (view === "hidden") return;
+    const place = () => {
+      const header = document.querySelector("header");
+      if (header) setTop(header.getBoundingClientRect().bottom + HEADER_GAP_PX);
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [view]);
+
   if (view === "hidden") return null;
 
   const mobile = platform === "ios" || platform === "android";
@@ -218,17 +242,20 @@ export function BookmarkPrompt() {
     <aside
       aria-labelledby="bookmark-prompt-title"
       className={cn(
-        "bg-surface text-surface-text border-primary/15 animate-in fade-in fixed z-20 rounded-2xl border shadow-[0_20px_48px_-16px_rgba(0,0,0,0.4)] duration-500 motion-reduce:animate-none",
+        // Light: a white sheet lifted by shadow. Dark: shadows vanish on
+        // the gray page, so a hairline edge does the lifting instead.
+        "bg-surface-light dark:bg-surface text-surface-text animate-in fade-in fixed z-20 rounded-2xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.22)] duration-500 ease-out motion-reduce:animate-none dark:shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)] dark:ring-1 dark:ring-white/12",
         mobile
           ? "slide-in-from-bottom-4 inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] p-4"
-          : "slide-in-from-top-2 top-[68px] right-5 w-[360px] p-5",
+          : "slide-in-from-top-2 right-5 w-[360px] p-5",
       )}
+      style={mobile ? undefined : { top }}
     >
       {/* Desktop: a notch pointing up at the browser's toolbar. */}
       {!mobile && (
         <span
           aria-hidden
-          className="bg-surface border-primary/15 absolute -top-[7px] right-9 size-3 rotate-45 border-t border-l"
+          className="bg-surface-light dark:bg-surface absolute -top-[6px] right-9 size-3 rotate-45 rounded-tl-[3px] dark:border-t dark:border-l dark:border-white/12"
         />
       )}
 
@@ -256,21 +283,21 @@ export function BookmarkPrompt() {
               : "Shranite Vidik med zaznamke"}
           </h2>
           <p className="text-primary/75 mt-1 text-[15px] leading-[22px]">
-            <Instructions platform={platform} canInstall={canInstall} />
+            <Instructions platform={platform} />
           </p>
           <div className="mt-4 flex gap-2">
             <button
               type="button"
               onClick={dismiss}
-              className="text-primary/70 hover:bg-primary/5 h-11 flex-1 cursor-pointer rounded-xl text-[15px] font-semibold transition-colors"
+              className="text-primary/70 hover:bg-primary/5 focus-visible:outline-electricblue h-11 flex-1 cursor-pointer rounded-xl text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               Ne zdaj
             </button>
-            {platform === "android" && canInstall ? (
+            {mobile ? (
               <button
                 type="button"
                 onClick={install}
-                className="bg-electricblue h-11 flex-[1.4] cursor-pointer rounded-xl text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
+                className="bg-electricblue focus-visible:outline-electricblue h-11 flex-[1.4] cursor-pointer rounded-xl text-[15px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Dodaj
               </button>
@@ -278,7 +305,7 @@ export function BookmarkPrompt() {
               <button
                 type="button"
                 onClick={() => finish("confirmed")}
-                className="bg-electricblue h-11 flex-[1.4] cursor-pointer rounded-xl text-[15px] font-semibold text-white transition-opacity hover:opacity-90"
+                className="bg-electricblue focus-visible:outline-electricblue h-11 flex-[1.4] cursor-pointer rounded-xl text-[15px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 Shranjeno
               </button>
@@ -294,7 +321,7 @@ export function BookmarkPrompt() {
 function AddressBarPicture({ platform }: { platform: BookmarkPlatform }) {
   const target = (
     <span className="relative grid size-8 shrink-0 place-items-center">
-      <span className="bg-electricblue/25 absolute inset-0 animate-ping rounded-full motion-reduce:animate-none" />
+      <span className="bg-electricblue/25 absolute inset-0 animate-ping rounded-full [animation-iteration-count:4] motion-reduce:animate-none" />
       <span className="bg-electricblue relative grid size-8 place-items-center rounded-full text-white shadow-md">
         {platform === "safari" ? (
           <Share className="size-4" strokeWidth={2.5} />
@@ -345,33 +372,12 @@ function HomeScreenPicture() {
   );
 }
 
-function Instructions({
-  platform,
-  canInstall,
-}: {
-  platform: BookmarkPlatform;
-  canInstall: boolean;
-}) {
+function Instructions({ platform }: { platform: BookmarkPlatform }) {
   const strong = "text-primary font-semibold";
   switch (platform) {
     case "ios":
-      return (
-        <>
-          Tapnite <span className={strong}>Deli</span>{" "}
-          <Share className="text-electricblue inline size-4 -translate-y-0.5" />{" "}
-          (ali najprej <span className={strong}>⋯</span>), nato izberite{" "}
-          <span className={strong}>»Dodaj na začetni zaslon«</span>.
-        </>
-      );
     case "android":
-      return canInstall ? (
-        <>En dotik in Vidik bo med vašimi aplikacijami.</>
-      ) : (
-        <>
-          Zgoraj desno tapnite <span className={strong}>⋮</span>, nato izberite{" "}
-          <span className={strong}>»Dodaj na začetni zaslon«</span>.
-        </>
-      );
+      return <>En dotik in Vidik bo med vašimi aplikacijami.</>;
     case "safari":
       return (
         <>
