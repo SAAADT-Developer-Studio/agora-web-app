@@ -176,6 +176,8 @@ export async function searchStories(
         select a.id, a.embedding::halfvec(768) <=> ${vector}::halfvec(768) as distance
         from article a
         where a.published_at >= ${since}
+          -- In the index predicate: a wrong-length embedding is skipped, not an insert error.
+          and array_length(a.embedding, 1) = 768
           and exists (select 1 from story_article sa where sa.article_id = a.id)
         order by a.embedding::halfvec(768) <=> ${vector}::halfvec(768)
         limit ${VECTOR_LIMIT}
