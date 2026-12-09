@@ -62,3 +62,8 @@ export const REFERENDUM_RESULTS_CACHE_KEY =
   "data:referendum:ziurs:results:v1" as CacheKey;
 export const REFERENDUM_COVERAGE_CACHE_KEY =
   "data:referendum:ziurs:coverage:v1" as CacheKey;
+
+/** Deterministic query embedding for `/iskanje` (30-day TTL). */
+export function searchEmbeddingCacheKey(queryHash: string): CacheKey {
+  return `data:search:emb:v1:${queryHash}` as CacheKey;
+}
