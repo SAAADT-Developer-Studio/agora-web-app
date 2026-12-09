@@ -142,3 +142,20 @@ body {
     opacity: 0;
   }
 }
+
+/* /iskanje: results rise in once per search, staggered by the row's inline delay. */
+@keyframes search-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(3px);
+  }
+}
+.search-rise {
+  animation: search-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-rise {
+    animation: none;
+  }
+}

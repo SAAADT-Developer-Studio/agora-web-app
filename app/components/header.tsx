@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
-import { Bookmark, Menu } from "lucide-react";
+import { Bookmark, Menu, Search } from "lucide-react";
 import { formatSlovenianWeekdayDate } from "~/lib/date";
 import { useClientNow } from "~/components/render-clock";
 import { config } from "~/config";
@@ -157,6 +157,19 @@ export function Header({ categories = true }: { categories?: boolean } = {}) {
           <Wordmark />
           <div className="ml-auto flex items-center gap-3">
             <HeaderDate />
+            <NavLink
+              to="/iskanje"
+              aria-label="Iskanje"
+              title="Iskanje"
+              className={({ isActive }) =>
+                cn(
+                  "grid size-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none",
+                  isActive && "text-[#0074cc] dark:text-[#4aa8ff]",
+                )
+              }
+            >
+              <Search className="size-5" aria-hidden />
+            </NavLink>
             <SavedLink />
             <ThemeSwitch className="-mr-1.5" />
           </div>
