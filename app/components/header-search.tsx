@@ -31,13 +31,6 @@ export function searchHref(text: string, newest: boolean) {
   return search ? `${SEARCH_PATH}?${search}` : SEARCH_PATH;
 }
 
-/**
- * Search field in the header. Collapsed it is the search icon; a click grows it
- * into a field (`expanded`), and typing searches `/iskanje` as you go. On
- * `/iskanje` it stays open and mirrors `?q=`.
- *
- * Without JavaScript the icon submits the empty form, which opens `/iskanje`.
- */
 export function HeaderSearch({
   open,
   onOpenChange,
