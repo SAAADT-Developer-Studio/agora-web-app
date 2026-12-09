@@ -154,8 +154,19 @@ body {
 .search-rise {
   animation: search-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* Header search: the close button pops in once the field has grown. */
+@keyframes header-search-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-90deg);
+  }
+}
+.header-search-pop {
+  animation: header-search-pop 320ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 @media (prefers-reduced-motion: reduce) {
-  .search-rise {
+  .search-rise,
+  .header-search-pop {
     animation: none;
   }
 }
