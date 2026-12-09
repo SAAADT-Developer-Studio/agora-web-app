@@ -6,12 +6,10 @@ import { flushSync } from "react-dom";
 import { href, Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
-  ArrowUpRight,
   Bookmark,
   ChevronLeft,
   ChevronRight,
   Copy,
-  DollarSign,
   Facebook,
   MessageCircle,
   Share,
@@ -33,7 +31,13 @@ import {
 } from "~/components/story-next-stories";
 import { Icon } from "~/components/icon";
 import { ProviderImage } from "~/components/provider-image";
-import { PublisherArticleLink } from "~/components/publisher-article-link";
+import {
+  StoryVariantSwitcher,
+  useStoryVariant,
+} from "~/components/story-coverage/shared";
+import { VariantArcWire } from "~/components/story-coverage/variant-arc-wire";
+import { VariantByOutlet } from "~/components/story-coverage/variant-by-outlet";
+import { VariantSpectrum } from "~/components/story-coverage/variant-spectrum";
 import { useSavedStories, type SaveableStory } from "~/hooks/use-saved-stories";
 import { RelativeTime, useClientNow } from "~/components/render-clock";
 import {
@@ -42,19 +46,11 @@ import {
   TooltipTrigger,
 } from "~/components/ui/tooltip";
 import type { newsProvider } from "~/drizzle/schema";
-import {
-  formatSlovenianSpan,
-  formatSlovenianTime,
-  formatSlovenianWeekdayDate,
-} from "~/lib/date";
 import { cn } from "~/lib/utils";
 import { biasKeyToColor } from "~/utils/biasKeyToColor";
-import { biasKeyToLabel } from "~/utils/biasKeyToLabel";
 import { getBiasDistribution } from "~/utils/getBiasDistribution";
 import { getCarouselArticleIds } from "~/utils/getCarouselArticleIds";
-import { groupByDay } from "~/utils/groupByDay";
 import { resolvePlural } from "~/utils/resolvePlural";
-import { biasSide, type BiasSide } from "~/utils/biasSide";
 import type { StoryMention } from "~/utils/socialPost";
 import type { StoryBullet } from "~/utils/storySummary";
 import { config, isCategoryKey, type CategoryKeyValue } from "~/config";
@@ -108,23 +104,12 @@ export type StoryPageData = {
   related: RelatedStory[];
 };
 
-type SideFilter = "all" | BiasSide;
-
 /** Related stories shown beside the summary; the rest go under the coverage. */
 const NEXT_STORIES = 3;
-/** Articles the timeline shows on narrow screens before "Prikaži vse". */
-const COLLAPSED_ARTICLES = 4;
-
-/** `dot` is the bias rating whose colour marks the filter chip. */
-const biasSides: { key: SideFilter; label: string; dot: string | null }[] = [
-  { key: "all", label: "Vsi", dot: null },
-  { key: "left", label: "Leva", dot: "left" },
-  { key: "center", label: "Center", dot: "center" },
-  { key: "right", label: "Desna", dot: "right" },
-];
 
 export default function StoryPage({ data }: { data: StoryPageData }) {
   const { story, articles, mentions, uniqueCategories, primaryCategory } = data;
+  const variant = useStoryVariant();
   // Primary first, then the other real categories the members list.
   const crumbCategories = [
     ...new Set([
@@ -134,23 +119,26 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
   ]
     .slice(0, 3)
     .flatMap((key) => config.categories.filter((c) => c.key === key));
-  const [side, setSide] = useState<SideFilter>("all");
-  const [expanded, setExpanded] = useState(false);
-  // Render the full, unfiltered timeline before the browser follows an
-  // #article- anchor, so a linked article hidden by the bias filter or the
-  // collapsed mobile list exists to scroll to.
-  const showAll = () =>
+  const [revealRequest, setRevealRequest] = useState<{
+    articleId: number | null;
+    seq: number;
+  }>({ articleId: null, seq: 0 });
+  // Expand the active coverage variant before the browser follows an
+  // #article- anchor, so a linked article hidden by a filter or collapsed
+  // group exists to scroll to.
+  const revealArticle = (articleId: number | null = null) =>
     flushSync(() => {
-      setSide("all");
-      setExpanded(true);
+      setRevealRequest((prev) => ({ articleId, seq: prev.seq + 1 }));
     });
   // Same for a shared link that already carries the anchor.
   useEffect(() => {
     const hash = window.location.hash;
-    if (!/^#article-\d+$/.test(hash)) return;
-    setExpanded(true);
+    const match = /^#article-(\d+)$/.exec(hash);
+    if (!match) return;
+    const targetId = Number(match[1]);
+    setRevealRequest((prev) => ({ articleId: targetId, seq: prev.seq + 1 }));
     // The browser already tried (and missed) the hidden card; scroll once
-    // the expanded list has rendered.
+    // the expanded view has rendered.
     requestAnimationFrame(() =>
       document.getElementById(hash.slice(1))?.scrollIntoView(),
     );
@@ -219,8 +207,16 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
     }
   }
 
+  const handleCoverageExpand = () => {
+    window.posthog?.capture("story_timeline_expand", {
+      story_id: story.id,
+      article_count: totalArticleCount,
+      ...(primaryCategory?.key ? { story_category: primaryCategory.key } : {}),
+    });
+  };
+
   return (
-    <article className="mx-auto max-w-6xl px-1 py-1 md:py-6">
+    <article className="mx-auto max-w-6xl px-1 py-1 pb-24 md:py-6 md:pb-28">
       <div className="text-primary/60 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
         <nav aria-label="Drobtine" className="min-w-0">
           <ol className="flex max-h-5 flex-wrap gap-3 overflow-clip">
@@ -272,7 +268,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
 
           <HeroImageCarousel
             articles={articles}
-            onCaptionClick={showAll}
+            onCaptionClick={revealArticle}
             title={story.title}
           />
         </div>
@@ -282,7 +278,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             <KeyPoints
               bullets={story.bullets}
               articlesById={articlesById}
-              onSourceClick={showAll}
+              onSourceClick={revealArticle}
               storyId={story.id}
               storyTitle={story.title}
               canonicalUrl={canonicalUrl}
@@ -291,7 +287,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
           ) : fallbackSummaryArticle ? (
             <FallbackSummary
               article={fallbackSummaryArticle}
-              onSourceClick={showAll}
+              onSourceClick={revealArticle}
               storyId={story.id}
               storyTitle={story.title}
               canonicalUrl={canonicalUrl}
@@ -318,27 +314,45 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
           {mentions.length > 0 && (
             <SocialMentions mentions={mentions} articlesById={articlesById} />
           )}
-          <CoverageTimeline
-            articles={articles}
-            totalArticleCount={totalArticleCount}
-            storyCategory={primaryCategory?.key ?? null}
-            side={side}
-            onSideChange={setSide}
-            expanded={expanded}
-            onExpand={() => {
-              setExpanded(true);
-              window.posthog?.capture("story_timeline_expand", {
-                story_id: story.id,
-                article_count: totalArticleCount,
-                ...(primaryCategory?.key
-                  ? { story_category: primaryCategory.key }
-                  : {}),
-              });
-            }}
-            mentionCounts={mentionCounts}
-            oldestDate={oldestDate}
-            newestDate={newestDate}
-          />
+          {variant === "a" && (
+            <VariantSpectrum
+              articles={articles}
+              totalArticleCount={totalArticleCount}
+              storyCategory={primaryCategory?.key ?? null}
+              bullets={story.bullets}
+              mentionCounts={mentionCounts}
+              oldestDate={oldestDate}
+              newestDate={newestDate}
+              revealRequest={revealRequest}
+              onExpand={handleCoverageExpand}
+            />
+          )}
+          {variant === "b" && (
+            <VariantByOutlet
+              articles={articles}
+              totalArticleCount={totalArticleCount}
+              storyCategory={primaryCategory?.key ?? null}
+              bullets={story.bullets}
+              mentionCounts={mentionCounts}
+              oldestDate={oldestDate}
+              newestDate={newestDate}
+              revealRequest={revealRequest}
+              onExpand={handleCoverageExpand}
+            />
+          )}
+          {variant === "c" && (
+            <VariantArcWire
+              articles={articles}
+              totalArticleCount={totalArticleCount}
+              storyCategory={primaryCategory?.key ?? null}
+              bullets={story.bullets}
+              mentionCounts={mentionCounts}
+              oldestDate={oldestDate}
+              newestDate={newestDate}
+              revealRequest={revealRequest}
+              onExpand={handleCoverageExpand}
+            />
+          )}
         </div>
       </div>
 
@@ -367,6 +381,8 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         })}
         . Članki se dodajajo sproti, ko o dogodku poročajo novi viri.
       </p>
+
+      <StoryVariantSwitcher />
     </article>
   );
 }
@@ -555,7 +571,7 @@ function KeyPoints({
 }: {
   bullets: StoryBullet[];
   articlesById: Map<number, StoryArticle>;
-  onSourceClick: () => void;
+  onSourceClick: (articleId: number) => void;
   storyId: number;
   storyTitle: string;
   canonicalUrl: string;
@@ -618,7 +634,7 @@ function FallbackSummary({
   categoryKey,
 }: {
   article: StoryArticle;
-  onSourceClick: () => void;
+  onSourceClick: (articleId: number) => void;
   storyId: number;
   storyTitle: string;
   canonicalUrl: string;
@@ -638,7 +654,7 @@ function FallbackSummary({
       <div className="mt-2.5 flex items-center gap-2">
         <a
           href={`#article-${article.id}`}
-          onClick={onSourceClick}
+          onClick={() => onSourceClick(article.id)}
           className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 inline-flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-[11px] font-semibold transition-colors"
         >
           <ProviderImage
@@ -775,7 +791,7 @@ function BulletSources({
   onClick,
 }: {
   articles: StoryArticle[];
-  onClick: () => void;
+  onClick: (articleId: number) => void;
 }) {
   if (articles.length === 0) return null;
   const shown = articles.slice(0, 4);
@@ -788,7 +804,7 @@ function BulletSources({
           <TooltipTrigger asChild>
             <a
               href={`#article-${article.id}`}
-              onClick={onClick}
+              onClick={() => onClick(article.id)}
               className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-[11px] font-semibold transition-colors"
             >
               <ProviderImage
@@ -809,258 +825,6 @@ function BulletSources({
         </span>
       )}
     </div>
-  );
-}
-
-function CoverageTimeline({
-  articles,
-  totalArticleCount,
-  storyCategory,
-  side,
-  onSideChange,
-  expanded,
-  onExpand,
-  mentionCounts,
-  oldestDate,
-  newestDate,
-}: {
-  articles: StoryArticle[];
-  totalArticleCount: number;
-  storyCategory: string | null;
-  oldestDate: Date;
-  newestDate: Date;
-  side: SideFilter;
-  onSideChange: (side: SideFilter) => void;
-  expanded: boolean;
-  onExpand: () => void;
-  mentionCounts: Map<number, number>;
-}) {
-  const counts = new Map<SideFilter, number>([["all", articles.length]]);
-  for (const article of articles) {
-    const key = biasSide(article.newsProvider.biasRating);
-    if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  const visible =
-    side === "all"
-      ? articles
-      : articles.filter((a) => biasSide(a.newsProvider.biasRating) === side);
-  // Below lg the list is trimmed with CSS only, so the server still renders
-  // every article (crawlers, anchors) and "Več zgodb" moves into reach.
-  const collapsed = !expanded && visible.length > COLLAPSED_ARTICLES + 1;
-  let shownBefore = 0;
-
-  return (
-    <section aria-labelledby="coverage" className="min-w-0">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 md:mb-6">
-        <div>
-          <h2
-            id="coverage"
-            className="text-primary text-xl font-bold tracking-tight md:text-2xl"
-          >
-            Kako so poročali mediji
-          </h2>
-          <p className="text-primary/60 mt-1 text-sm">
-            {formatSlovenianSpan(oldestDate, newestDate)} · najnovejši na vrhu
-          </p>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Filtriraj po pristranskosti"
-          className="bg-primary/[0.06] grid w-full grid-cols-4 rounded-lg p-1 sm:flex sm:w-auto"
-        >
-          {biasSides.map(({ key, label, dot }) => {
-            const count = counts.get(key) ?? 0;
-            const active = side === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                disabled={count === 0}
-                onClick={() => onSideChange(key)}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 md:px-3",
-                  active
-                    ? "bg-surface-light text-primary shadow-xs"
-                    : "text-primary/60 hover:text-primary",
-                )}
-              >
-                {dot && (
-                  <span
-                    className={cn("size-2 rounded-full", biasKeyToColor(dot))}
-                  />
-                )}
-                {label}
-                <span className="text-primary/40 tabular-nums">{count}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="space-y-8">
-        {groupByDay(visible).map((group) => {
-          const offset = shownBefore;
-          shownBefore += group.items.length;
-          return (
-            <div
-              key={`${group.dayKey}-${group.items[0].id}`}
-              className={cn(
-                collapsed && offset >= COLLAPSED_ARTICLES && "max-lg:hidden",
-              )}
-            >
-              <h3 className="text-primary/50 mb-3 text-xs font-bold tracking-wider uppercase">
-                {formatSlovenianWeekdayDate(group.date)}
-              </h3>
-              <ol className="border-primary/10 space-y-3 sm:ml-1.5 sm:border-l sm:pl-5 md:pl-6">
-                {group.items.map((article, index) => (
-                  <li
-                    key={article.id}
-                    className={cn(
-                      "relative",
-                      collapsed &&
-                        offset + index >= COLLAPSED_ARTICLES &&
-                        "max-lg:hidden",
-                    )}
-                  >
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "ring-surface absolute top-6 -left-[25px] hidden size-2.5 rounded-full ring-4 sm:block md:-left-[29px]",
-                        biasKeyToColor(article.newsProvider.biasRating ?? ""),
-                      )}
-                    />
-                    <StoryArticleCard
-                      article={article}
-                      mentionCount={mentionCounts.get(article.id) ?? 0}
-                      storyCategory={storyCategory}
-                    />
-                  </li>
-                ))}
-              </ol>
-            </div>
-          );
-        })}
-      </div>
-
-      {collapsed && (
-        <button
-          type="button"
-          onClick={onExpand}
-          className="border-primary/15 text-primary hover:bg-primary/[0.04] mt-5 w-full rounded-lg border py-2.5 text-sm font-semibold transition-colors lg:hidden"
-        >
-          Prikaži vse članke ({visible.length})
-        </button>
-      )}
-
-      {totalArticleCount > articles.length && (
-        <p className="text-primary/50 mt-4 text-xs">
-          Prikazanih je zadnjih {articles.length} od {totalArticleCount}{" "}
-          člankov v tej zgodbi.
-        </p>
-      )}
-    </section>
-  );
-}
-
-function StoryArticleCard({
-  article,
-  mentionCount,
-  storyCategory,
-}: {
-  article: StoryArticle;
-  mentionCount: number;
-  storyCategory: string | null;
-}) {
-  const publishedAt = new Date(article.publishedAt);
-  const image = article.imageUrls?.find(
-    (url) => !url.toLowerCase().endsWith(".mp4"),
-  );
-
-  return (
-    <PublisherArticleLink
-      id={`article-${article.id}`}
-      href={article.url}
-      articleId={article.id}
-      outletKey={article.newsProviderKey}
-      source="story"
-      storyCategory={storyCategory}
-      className={cn(
-        "group bg-surface-light border-primary/10 flex scroll-mt-24 gap-3 rounded-xl border p-3.5 shadow-xs transition-all duration-200 sm:gap-4 md:p-5 xl:scroll-mt-36",
-        "hover:border-primary/25 hover:shadow-vidik",
-        "target:ring-electricblue/60 target:ring-2",
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <ProviderImage
-            provider={article.newsProvider}
-            className="border-primary/10 size-5 rounded-full border object-contain"
-          />
-          <span className="text-primary font-bold">
-            {article.newsProvider.name}
-          </span>
-          <span
-            className={cn(
-              "rounded-sm px-1.5 py-px text-[10px] font-semibold uppercase",
-              biasKeyToColor(article.newsProvider.biasRating ?? ""),
-            )}
-          >
-            {biasKeyToLabel(article.newsProvider.biasRating ?? "")}
-          </span>
-          <time
-            dateTime={article.publishedAt}
-            className="text-primary/50 tabular-nums"
-          >
-            {formatSlovenianTime(publishedAt)}
-          </time>
-          {article.isPaywalled && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="text-primary/50">
-                  <DollarSign className="size-3.5" />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Članek je plačljiv</TooltipContent>
-            </Tooltip>
-          )}
-          {mentionCount > 0 && (
-            <span className="text-primary/60 flex items-center gap-1">
-              <MessageCircle className="size-3.5" />
-              {mentionCount}
-            </span>
-          )}
-        </div>
-
-        <h4 className="text-primary group-hover:text-link line-clamp-2 text-base leading-snug font-semibold text-pretty transition-colors first-letter:uppercase md:text-lg">
-          {article.title}
-          <ArrowUpRight className="ml-1 inline size-4 opacity-0 transition-opacity group-hover:opacity-60" />
-        </h4>
-
-        {article.summary && (
-          <p className="text-primary/65 mt-1.5 line-clamp-2 text-sm leading-relaxed text-pretty">
-            {article.summary}
-          </p>
-        )}
-
-        {article.author && (
-          <p className="text-primary/45 mt-2 truncate text-xs">
-            {article.author}
-          </p>
-        )}
-      </div>
-
-      {image && (
-        <img
-          src={image}
-          alt=""
-          loading="lazy"
-          className="bg-primary/5 aspect-square w-16 shrink-0 self-start rounded-md object-cover sm:aspect-[4/3] sm:w-28 sm:rounded-lg md:w-36"
-        />
-      )}
-    </PublisherArticleLink>
   );
 }
 
@@ -1332,7 +1096,7 @@ function HeroImageCarousel({
   title,
 }: {
   articles: StoryArticle[];
-  onCaptionClick: () => void;
+  onCaptionClick: (articleId: number) => void;
   title: string;
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -1435,7 +1199,7 @@ function HeroImageCarousel({
         <a
           key={current.id}
           href={`#article-${current.id}`}
-          onClick={onCaptionClick}
+          onClick={() => onCaptionClick(current.id)}
           className="animate-in fade-in slide-in-from-bottom-1 pointer-events-auto flex min-w-0 items-center gap-2 text-sm font-semibold text-white duration-700"
         >
           <ProviderImage
