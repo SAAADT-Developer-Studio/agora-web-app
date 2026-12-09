@@ -12,5 +12,8 @@ describe("referendumPhase", () => {
     expect(referendumPhase(Date.parse("2026-12-06T19:00:00+01:00"))).toBe(
       "counting",
     );
+    expect(referendumPhase(Date.parse("2026-12-07T00:00:00+01:00"))).toBe(
+      "decided",
+    );
   });
 });
