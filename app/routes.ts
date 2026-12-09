@@ -28,6 +28,7 @@ export default [
   route("utrinki", "./routes/utrinki.tsx"),
   route("dev", "./routes/dev-layout.tsx", [
     route("compare-clustering", "./routes/dev/compare-clustering.tsx"),
+    route("search-bench", "./routes/dev/search-bench.ts"),
   ]),
   ...prefix("api", [
     route("category/:category", "./routes/api/category.ts"),
