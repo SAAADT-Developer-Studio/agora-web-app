@@ -203,7 +203,7 @@ export function HeaderSearch({
         enterKeyHint="search"
         placeholder="Išči po zgodbah"
         className={cn(
-          "placeholder:text-surface-text/45 size-full min-w-0 rounded-full bg-transparent pr-9 pl-9 text-[15px] transition-opacity duration-200 outline-none [&::-webkit-search-cancel-button]:hidden",
+          "placeholder:text-surface-text/45 size-full min-w-0 rounded-full bg-transparent pr-10 pl-9 text-[15px] transition-opacity duration-200 outline-none [&::-webkit-search-cancel-button]:hidden",
           expanded ? "opacity-100 delay-100" : "pointer-events-none opacity-0",
         )}
       />
@@ -212,7 +212,7 @@ export function HeaderSearch({
           type="button"
           onClick={clear}
           aria-label={text ? "Počisti iskanje" : "Zapri iskanje"}
-          className="header-search-pop text-surface-text/60 hover:text-surface-text absolute inset-y-0 right-0 grid size-9 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none"
+          className="header-search-pop text-surface-text/60 hover:text-surface-text absolute top-1 right-1 grid size-7 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none"
         >
           <X className="size-4" aria-hidden />
         </button>
