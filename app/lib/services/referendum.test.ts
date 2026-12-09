@@ -47,4 +47,23 @@ describe("parseDvk", () => {
       countedShare: 0.5,
     });
   });
+
+  it("includes the date in updatedAt for post-polling-day DVK updates", () => {
+    const parsed = parseDvk(
+      {
+        datum: "2026-12-09T15:00:00Z",
+        cas_udelezba: "19:00",
+        slovenija: { upr: 1_697_758, gl: 835_814, prc: 0.4923 },
+      },
+      {
+        datum: "2026-12-09T15:00:00Z",
+        slovenija: [
+          { st: 1, gl: 344_232, prc: 0.4129 },
+          { st: 0, gl: 489_385, prc: 0.5871 },
+        ],
+        glas: 835_728,
+      },
+    );
+    expect(parsed?.updatedAt).toBe("9. 12. ob 15:00");
+  });
 });

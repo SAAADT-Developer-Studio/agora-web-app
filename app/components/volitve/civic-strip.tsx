@@ -7,6 +7,7 @@ import { cn } from "~/lib/utils";
 import { PROMOTE_UNTIL, electionPhase } from "~/lib/elections/lokalne2026";
 import {
   DVK_URL,
+  LATEST_RESULTS,
   REFERENDUM_PROMOTE_UNTIL,
   REJECTION_QUORUM,
   SEARCH_QUERY,
@@ -31,6 +32,7 @@ const REFERENDUM_STATUS: Record<ReferendumPhase, string> = {
   before: "V nedeljo odločamo o interventnem zakonu",
   voting: "Danes odločamo o interventnem zakonu, volišča do 19. ure",
   counting: "Volišča so zaprta, začasni izidi po 20. uri",
+  decided: "Zakon je zavrnjen",
 };
 
 /** Client-side read of `/api/referendum`; polls while the count runs. */
@@ -59,22 +61,31 @@ function useReferendumData(enabled: boolean, poll: boolean) {
   return { data, failed };
 }
 
-type Verdict = { text: string; final: boolean };
+type Verdict = { text: string; final: boolean; rejected: boolean };
 
-function verdictOf(count: NonNullable<ReferendumResults["count"]>): Verdict {
+function quorumOf(turnout: ReferendumResults["turnout"]): number {
+  return turnout ? Math.ceil(turnout.eligible / 5) : REJECTION_QUORUM;
+}
+
+function verdictOf(
+  count: NonNullable<ReferendumResults["count"]>,
+  quorum = REJECTION_QUORUM,
+): Verdict {
   const final = (count.countedShare ?? 0) >= 0.999;
-  const rejects = count.proti > count.za && count.proti >= REJECTION_QUORUM;
+  const rejected = count.proti > count.za && count.proti >= quorum;
   if (final) {
-    if (rejects) return { text: "Zakon je zavrnjen.", final };
+    if (rejected) return { text: "Zakon je zavrnjen.", final, rejected };
     if (count.proti > count.za)
       return {
         text: "Večina je proti, a premalo za kvorum, zato zakon velja.",
         final,
+        rejected,
       };
-    return { text: "Večina je za, zakon velja.", final };
+    return { text: "Večina je za, zakon velja.", final, rejected };
   }
-  if (rejects) return { text: "Po delnih izidih je zakon zavrnjen.", final };
-  return { text: "Štetje poteka.", final };
+  if (rejected)
+    return { text: "Po delnih izidih je zakon zavrnjen.", final, rejected };
+  return { text: "Štetje poteka.", final, rejected };
 }
 
 function shareOf(count: NonNullable<ReferendumResults["count"]>) {
@@ -86,6 +97,13 @@ function shareOf(count: NonNullable<ReferendumResults["count"]>) {
 function liveStatus(results: ReferendumResults | null): string | null {
   if (!results?.count) return null;
   const s = shareOf(results.count);
+  const verdict = verdictOf(results.count, quorumOf(results.turnout));
+  if (verdict.final) {
+    if (verdict.rejected) {
+      return `Zakon zavrnjen: proti ${pctFine(s.proti)}, za ${pctFine(s.za)}`;
+    }
+    return `Zakon velja: za ${pctFine(s.za)}, proti ${pctFine(s.proti)}`;
+  }
   return `Neuradno: za ${pctFine(s.za)}, proti ${pctFine(s.proti)}`;
 }
 
@@ -129,7 +147,11 @@ function ResultColumn({
 }) {
   const count = results?.count ?? null;
   const turnout = results?.turnout ?? null;
-  const stamp = results?.updatedAt ? `DVK ob ${results.updatedAt}` : "DVK";
+  const stamp = results?.updatedAt
+    ? results.updatedAt.includes(".")
+      ? `DVK ${results.updatedAt}`
+      : `DVK ob ${results.updatedAt}`
+    : "DVK";
 
   if (!count) {
     return (
@@ -166,8 +188,9 @@ function ResultColumn({
   }
 
   const share = shareOf(count);
-  const verdict = verdictOf(count);
-  const quorumFill = Math.min(1, count.proti / REJECTION_QUORUM);
+  const quorum = quorumOf(turnout);
+  const verdict = verdictOf(count, quorum);
+  const quorumFill = Math.min(1, count.proti / quorum);
   return (
     <div className="flex flex-col gap-4 p-4 md:p-5">
       <span className="text-primary/55 text-xs font-semibold tracking-wide uppercase">
@@ -209,7 +232,7 @@ function ResultColumn({
         <span className="text-primary/60 flex justify-between text-xs tabular-nums">
           <span>Glasovi proti do kvoruma</span>
           <span>
-            {num(count.proti)} / {num(REJECTION_QUORUM)}
+            {num(count.proti)} / {num(quorum)}
           </span>
         </span>
         <span className="bg-primary/[0.07] mt-1 block h-1.5 overflow-hidden rounded-full">
@@ -222,9 +245,14 @@ function ResultColumn({
           />
         </span>
       </div>
-      <p className="border-primary/10 mt-auto border-t pt-3 text-[15px] leading-snug font-semibold">
-        {verdict.text}
-      </p>
+      <div className="border-primary/10 mt-auto border-t pt-3">
+        <p className="text-[15px] leading-snug font-semibold">{verdict.text}</p>
+        {turnout && (
+          <p className="text-primary/60 mt-1 text-xs tabular-nums">
+            Udeležba {pctFine(turnout.share)} ({num(turnout.voters)} volivcev)
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -368,15 +396,22 @@ export function CivicStrip({
     showReferendum && (counting || open === "referendum"),
     counting,
   );
+  const results =
+    data?.results ?? (phase === "decided" ? LATEST_RESULTS : null);
+  const verdict = results?.count
+    ? verdictOf(results.count, quorumOf(results.turnout))
+    : null;
 
   const items: Item[] = [];
   if (showReferendum) {
     items.push({
       key: "referendum",
       label: "Referendum o ZIURS",
-      status: liveStatus(data?.results ?? null) ?? REFERENDUM_STATUS[phase],
+      status: liveStatus(results) ?? REFERENDUM_STATUS[phase],
       to: SEARCH,
-      live: phase === "voting" || (counting && !!data?.results?.count),
+      live:
+        phase === "voting" ||
+        (counting && !!results?.count && !verdict?.final),
       toggle: "Izidi",
       external: { label: "DVK", href: DVK_URL },
     });
@@ -452,7 +487,7 @@ export function CivicStrip({
         <Panel id={`${panelId}-referendum`} open={open === "referendum"}>
           <div className="divide-primary/10 grid divide-y md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:divide-x md:divide-y-0">
             <ResultColumn
-              results={data?.results ?? null}
+              results={results}
               loading={!data && !failed}
               phase={phase}
             />

@@ -59,12 +59,19 @@ function int(value: unknown): number {
 /**
  * DVK writes local time with a "Z" suffix. The test files DVK published in
  * advance carry 2021–22 data, so anything before polling day is ignored.
+ * On polling day returns "HH:MM"; on later days includes the date ("9. 12. ob 15:00").
  */
 function localStamp(datum: unknown): string | null {
   if (typeof datum !== "string") return null;
   const day = POLLS_OPEN.slice(0, 10);
-  if (datum.slice(0, 10) < day) return null;
-  return datum.slice(11, 16) || null;
+  const date = datum.slice(0, 10);
+  if (date < day) return null;
+  const time = datum.slice(11, 16);
+  if (!time) return null;
+  if (date === day) return time;
+  const [, month, dayOfMonth] = date.split("-").map(Number);
+  if (!month || !dayOfMonth) return time;
+  return `${dayOfMonth}. ${month}. ob ${time}`;
 }
 
 /** Pure parse of DVK's `udelezba.json` + `rezultati.json`. */
