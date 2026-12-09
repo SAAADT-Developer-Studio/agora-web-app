@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router";
-import { Bookmark, Menu, Search } from "lucide-react";
+import { Bookmark, Menu } from "lucide-react";
 import { formatSlovenianWeekdayDate } from "~/lib/date";
 import { useClientNow } from "~/components/render-clock";
 import { config } from "~/config";
@@ -8,6 +8,7 @@ import { cn } from "~/lib/utils";
 import { LoadingBar } from "~/components/loading-bar";
 import { SideMenu, Wordmark, sentenceCase } from "~/components/side-menu";
 import { ThemeSwitch } from "~/components/theme-switch";
+import { HeaderSearch, SEARCH_PATH } from "~/components/header-search";
 import { useSavedStories } from "~/hooks/use-saved-stories";
 import { useElectionPromoted } from "~/components/volitve/home-banner";
 
@@ -130,6 +131,9 @@ function SavedLink() {
 /** `categories={false}` drops the category row, e.g. on the full-height reel. */
 export function Header({ categories = true }: { categories?: boolean } = {}) {
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const { pathname } = useLocation();
+  const searchExpanded = searchOpen || pathname === SEARCH_PATH;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -154,22 +158,19 @@ export function Header({ categories = true }: { categories?: boolean } = {}) {
           >
             <Menu className="size-[22px]" aria-hidden />
           </button>
-          <Wordmark />
-          <div className="ml-auto flex items-center gap-3">
-            <HeaderDate />
-            <NavLink
-              to="/iskanje"
-              aria-label="Iskanje"
-              title="Iskanje"
-              className={({ isActive }) =>
-                cn(
-                  "grid size-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-current/10 focus-visible:ring-2 focus-visible:ring-current/50 focus-visible:outline-none",
-                  isActive && "text-[#0074cc] dark:text-[#4aa8ff]",
-                )
-              }
-            >
-              <Search className="size-5" aria-hidden />
-            </NavLink>
+          <div
+            className={cn(
+              "shrink-0 overflow-hidden transition-[max-width,opacity,visibility] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+              searchExpanded
+                ? "invisible max-w-0 opacity-0 sm:visible sm:max-w-[8rem] sm:opacity-100"
+                : "max-w-[8rem] opacity-100",
+            )}
+          >
+            <Wordmark />
+          </div>
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-3">
+            {!searchExpanded && <HeaderDate />}
+            <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} />
             <SavedLink />
             <ThemeSwitch className="-mr-1.5" />
           </div>
