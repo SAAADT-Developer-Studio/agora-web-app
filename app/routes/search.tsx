@@ -1,8 +1,13 @@
 import type { Route } from "./+types/search";
-import { data, Form, Link, useNavigate, useNavigation } from "react-router";
-import { LoaderCircle, Search, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { data, Link, useNavigation } from "react-router";
+import { Search } from "lucide-react";
+import type { ReactNode } from "react";
 import logoNoText from "~/assets/logo-no-text.svg";
+import {
+  searchHref,
+  SORT_NEWEST,
+  SORT_PARAM,
+} from "~/components/header-search";
 import { Page } from "~/components/page";
 import { useClientNow } from "~/components/render-clock";
 import { BiasBar } from "~/components/utrinki/story-card";
@@ -287,20 +292,6 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** Pause after the last keystroke before searching. */
-const TYPE_DEBOUNCE_MS = 300;
-
-const SORT_PARAM = "razvrsti";
-const SORT_NEWEST = "najnovejse";
-
-function searchHref(text: string, newest: boolean) {
-  const params = new URLSearchParams();
-  if (text.trim()) params.set("q", text.trim());
-  if (newest) params.set(SORT_PARAM, SORT_NEWEST);
-  const search = params.toString();
-  return search ? `/iskanje?${search}` : "/iskanje";
-}
-
 function SortToggle({ query, newest }: { query: string; newest: boolean }) {
   const options = [
     { label: "Najbolj ustrezno", value: false },
@@ -335,6 +326,22 @@ function SortToggle({ query, newest }: { query: string; newest: boolean }) {
   );
 }
 
+/** Before the first search: points at the header field. */
+function EmptyState() {
+  return (
+    <div className="search-rise px-6 py-16 text-center md:py-24">
+      <span className="bg-primary/[0.06] text-primary/50 mx-auto grid size-14 place-items-center rounded-full">
+        <Search className="size-6" aria-hidden />
+      </span>
+      <p className="text-primary mt-4 text-lg font-semibold">Kaj te zanima?</p>
+      <p className="text-primary/60 mx-auto mt-1 max-w-sm text-[15px] leading-snug">
+        Iščemo po besedah in po pomenu, zato najdeš zgodbo tudi, ko mediji
+        uporabijo druge besede kot ti.
+      </p>
+    </div>
+  );
+}
+
 function ResultsSkeleton() {
   return (
     <div aria-hidden>
@@ -357,39 +364,8 @@ function ResultsSkeleton() {
 export default function SearchRoute({ loaderData }: Route.ComponentProps) {
   const { query, newest, results, error } = loaderData;
   const navigation = useNavigation();
-  const navigate = useNavigate();
-  const input = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(query);
-  // The query last sent, so Enter and the debounce don't search twice.
-  const sent = useRef(query);
-
-  // Back/forward and the clear button change the URL, not the input.
-  useEffect(() => {
-    sent.current = query;
-    if (document.activeElement !== input.current) setText(query);
-  }, [query]);
-
-  useEffect(() => {
-    const q = text.trim();
-    // One letter matches nothing; keep the current results until there's more.
-    if (q === sent.current.trim() || (q && searchWords(q).length === 0)) return;
-    const timer = setTimeout(() => {
-      if (q === sent.current.trim()) return;
-      sent.current = q;
-      void navigate(searchHref(q, newest), {
-        replace: true,
-        preventScrollReset: true,
-      });
-    }, TYPE_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [text, newest, navigate]);
-
-  // Loading, or typed text the debounce is about to search: show it at once.
-  const typed = text.trim();
   const pending =
-    (navigation.state !== "idle" &&
-      navigation.location?.pathname === "/iskanje") ||
-    (typed !== query && searchWords(typed).length > 0);
+    navigation.state !== "idle" && navigation.location?.pathname === "/iskanje";
   const words = searchWords(query);
   const [lead, ...rest] = results;
   const storyWord = resolvePlural({
@@ -401,63 +377,12 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
 
   return (
     <Page className="max-w-4xl">
-      <h1 className="text-primary mb-5 px-1 text-[1.9rem] leading-none font-bold tracking-tight md:mb-6 md:text-5xl">
-        Iskanje
-      </h1>
-      <Form
-        method="get"
-        role="search"
-        className="relative"
-        onSubmit={() => {
-          sent.current = text.trim();
-        }}
-      >
-        <label htmlFor="search-q" className="sr-only">
-          Išči po zgodbah
-        </label>
-        <span className="text-primary/45 pointer-events-none absolute top-1/2 left-5 -translate-y-1/2">
-          {pending ? (
-            <LoaderCircle className="size-6 animate-spin" aria-hidden />
-          ) : (
-            <Search className="size-6" aria-hidden />
-          )}
-        </span>
-        {newest && (
-          <input type="hidden" name={SORT_PARAM} value={SORT_NEWEST} />
-        )}
-        <input
-          id="search-q"
-          name="q"
-          type="search"
-          ref={input}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          maxLength={SEARCH_QUERY_MAX}
-          autoFocus={!query}
-          autoComplete="off"
-          enterKeyHint="search"
-          placeholder="Kaj te zanima?"
-          className="bg-surface-light text-primary placeholder:text-primary/35 border-primary/15 h-16 w-full rounded-2xl border pr-14 pl-14 text-xl font-semibold tracking-tight shadow-[0_10px_30px_-18px_rgba(0,40,90,0.45)] transition-[border-color,box-shadow] outline-none focus:border-[#0084e5] focus:shadow-[0_12px_36px_-16px_rgba(0,132,229,0.55)] md:h-[72px] md:text-2xl [&::-webkit-search-cancel-button]:hidden"
-        />
-        {text && (
-          <Link
-            to="/iskanje"
-            onClick={() => setText("")}
-            aria-label="Počisti iskanje"
-            className="text-primary/50 hover:text-primary absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full transition-colors hover:bg-current/10"
-          >
-            <X className="size-5" aria-hidden />
-          </Link>
-        )}
-      </Form>
-      <p className="text-primary/55 mt-3 px-1 text-[13.5px] leading-snug">
-        Iščemo po besedah in po pomenu, zato najdeš zgodbo tudi, ko mediji
-        uporabijo druge besede kot ti.
-      </p>
+      {/* The search field lives in the header. */}
+      <h1 className="sr-only">Iskanje</h1>
 
       <div
         className={cn(
-          "mt-10 transition-opacity duration-200",
+          "mt-2 transition-opacity duration-200 md:mt-0",
           pending && results.length > 0 && "opacity-45",
         )}
         aria-busy={pending}
@@ -468,7 +393,9 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
           <Notice title="Iskanje trenutno ne deluje">
             Poskusi znova čez minuto.
           </Notice>
-        ) : words.length === 0 ? null : results.length === 0 ? (
+        ) : words.length === 0 ? (
+          <EmptyState />
+        ) : results.length === 0 ? (
           <Notice title={`Ni zadetkov za »${query}«`}>
             Poskusi z drugo besedo ali krajšim izrazom.
           </Notice>
