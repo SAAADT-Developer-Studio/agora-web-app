@@ -28,13 +28,13 @@ export default [
   route("utrinki", "./routes/utrinki.tsx"),
   route("dev", "./routes/dev-layout.tsx", [
     route("compare-clustering", "./routes/dev/compare-clustering.tsx"),
-    route("search-bench", "./routes/dev/search-bench.ts"),
   ]),
   ...prefix("api", [
     route("category/:category", "./routes/api/category.ts"),
     route("utrinki", "./routes/api/utrinki.ts"),
     route("utrinki/vsecki/:storyId", "./routes/api/utrinki-likes.ts"),
     route("shranjeno", "./routes/api/saved-stories.ts"),
+    route("iskanje-pomen", "./routes/api/search-semantic.ts"),
     route("referendum", "./routes/api/referendum.ts"),
     route("populate-cache", "./routes/api/populate-cache.ts"),
     route("votes", "./routes/api/post-vote.ts"),

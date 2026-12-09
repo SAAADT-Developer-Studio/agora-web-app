@@ -1,7 +1,14 @@
 import type { Route } from "./+types/search";
 import { data, Form, Link, useNavigate, useNavigation } from "react-router";
 import { LoaderCircle, Search, X } from "lucide-react";
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import logoNoText from "~/assets/logo-no-text.svg";
 import { Page } from "~/components/page";
 import { useClientNow } from "~/components/render-clock";
@@ -9,22 +16,19 @@ import { BiasBar } from "~/components/utrinki/story-card";
 import { getAppContext } from "~/lib/appContext";
 import { getSeoMetas } from "~/lib/seo";
 import {
-  getCachedSearchResults,
-  getOrComputeQueryEmbedding,
-  hashSearchQuery,
+  getLocalSearchResults,
   highlightPattern,
   normalizeSearchQuery,
-  putCachedSearchResults,
+  putLocalSearchResults,
   SEARCH_QUERY_MAX,
-  searchHydratedStories,
   searchWords,
+  searchWordsStories,
+  SEMANTIC_FALLBACK_THRESHOLD,
   type SearchResult,
 } from "~/lib/services/search";
 import { shortAgo } from "~/lib/utrinki/model";
 import { cn } from "~/lib/utils";
 import { resolvePlural } from "~/utils/resolvePlural";
-
-const EMBED_TIMEOUT_MS = 1500;
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
   return getSeoMetas({
@@ -48,57 +52,48 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const cached = { "Cache-Control": "public, max-age=300, s-maxage=1800" };
   if (searchWords(query).length === 0) {
     return data(
-      { query, newest, results: [] as SearchResult[], error: false },
+      {
+        query,
+        newest,
+        results: [] as SearchResult[],
+        canSemantic: false,
+        error: false,
+      },
       { headers: cached },
     );
   }
 
-  const { db, kvCache, measurer, cloudflare } = getAppContext(context);
-  const apiKey = cloudflare.env.OPENAI_API_KEY;
+  const { db, measurer, cloudflare } = getAppContext(context);
+  const canSemantic = Boolean(cloudflare.env.OPENAI_API_KEY);
   try {
     const normalized = normalizeSearchQuery(query);
-    const queryHash = await hashSearchQuery(normalized);
-
-    const cachedResults = await measurer.time("searchCache", () =>
-      getCachedSearchResults(queryHash, newest, kvCache),
-    );
-    if (cachedResults !== null) {
+    const localHit = getLocalSearchResults(normalized, newest);
+    if (localHit !== null) {
       return data(
-        { query, newest, results: cachedResults, error: false },
+        { query, newest, results: localHit, canSemantic, error: false },
         { headers: measurer.appendServerTimingHeaders(new Headers(cached)) },
       );
     }
 
-    // Words-only when the embedding is unavailable; the page still answers.
-    const embedding = apiKey
-      ? await measurer
-          .time("embedQuery", () =>
-            getOrComputeQueryEmbedding(
-              normalized,
-              queryHash,
-              apiKey,
-              kvCache,
-              AbortSignal.timeout(EMBED_TIMEOUT_MS),
-            ),
-          )
-          .catch((error) => {
-            console.error("search embedding failed", error);
-            return null;
-          })
-      : null;
-    const results = await measurer.time("searchStories", () =>
-      searchHydratedStories(db, query, embedding, newest),
+    const results = await measurer.time("searchWords", () =>
+      searchWordsStories(db, query, newest),
     );
-    putCachedSearchResults(queryHash, newest, results, kvCache);
+    putLocalSearchResults(normalized, newest, results);
 
     return data(
-      { query, newest, results, error: false },
+      { query, newest, results, canSemantic, error: false },
       { headers: measurer.appendServerTimingHeaders(new Headers(cached)) },
     );
   } catch (error) {
     console.error("search failed", error);
     return data(
-      { query, newest, results: [] as SearchResult[], error: true },
+      {
+        query,
+        newest,
+        results: [] as SearchResult[],
+        canSemantic: false,
+        error: true,
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -305,25 +300,33 @@ const ResultsList = memo(function ResultsList({
   query,
   newest,
   results,
+  semanticResults,
+  semanticLoading,
   pattern,
 }: {
   query: string;
   newest: boolean;
   results: SearchResult[];
+  semanticResults: SearchResult[];
+  semanticLoading: boolean;
   pattern: RegExp | null;
 }) {
-  const [lead, ...rest] = results;
+  const primary = results.length > 0 ? results : semanticResults;
+  const related = results.length > 0 ? semanticResults : [];
+  const totalCount = primary.length + related.length;
+  const [lead, ...rest] = primary;
   const storyWord = resolvePlural({
-    count: results.length,
+    count: totalCount,
     singular: "zgodba",
     dual: "zgodbi",
     plural: "zgodb",
   });
+
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
         <p className="text-primary/60 text-sm font-semibold" aria-live="polite">
-          {results.length} {storyWord} za{" "}
+          {totalCount} {storyWord} za{" "}
           <span className="text-primary">»{query}«</span>
         </p>
         <SortToggle query={query} newest={newest} />
@@ -343,6 +346,29 @@ const ResultsList = memo(function ResultsList({
           ))}
         </ul>
       )}
+      {semanticLoading && results.length > 0 && (
+        <p className="text-primary/50 mt-6 flex items-center gap-2 px-1 text-sm">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden />
+          Iščemo še sorodne zgodbe po pomenu …
+        </p>
+      )}
+      {related.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-primary/60 mb-2 px-1 text-xs font-semibold tracking-wider uppercase">
+            Sorodne po pomenu
+          </h2>
+          <ul className="divide-primary/10 divide-y">
+            {related.map((story, index) => (
+              <ResultRow
+                key={story.id}
+                story={story}
+                pattern={pattern}
+                index={index}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 });
@@ -359,7 +385,7 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Pause after the last keystroke before searching. */
-const TYPE_DEBOUNCE_MS = 150;
+const TYPE_DEBOUNCE_MS = 120;
 
 const SORT_PARAM = "razvrsti";
 const SORT_NEWEST = "najnovejse";
@@ -370,6 +396,13 @@ function searchHref(text: string, newest: boolean) {
   if (newest) params.set(SORT_PARAM, SORT_NEWEST);
   const search = params.toString();
   return search ? `/iskanje?${search}` : "/iskanje";
+}
+
+function semanticHref(query: string, newest: boolean, excludeIds: number[]) {
+  const params = new URLSearchParams({ q: query });
+  if (newest) params.set(SORT_PARAM, SORT_NEWEST);
+  if (excludeIds.length > 0) params.set("izkljuci", excludeIds.join(","));
+  return `/api/iskanje-pomen?${params.toString()}`;
 }
 
 function SortToggle({ query, newest }: { query: string; newest: boolean }) {
@@ -427,13 +460,56 @@ function ResultsSkeleton() {
 }
 
 export default function SearchRoute({ loaderData }: Route.ComponentProps) {
-  const { query, newest, results, error } = loaderData;
+  const { query, newest, results, canSemantic, error } = loaderData;
   const navigation = useNavigation();
   const navigate = useNavigate();
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(query);
   // The query last sent, so Enter and the debounce don't search twice.
   const sent = useRef(query);
+
+  const needsSemantic =
+    canSemantic &&
+    !error &&
+    query.length > 0 &&
+    results.length < SEMANTIC_FALLBACK_THRESHOLD;
+  const semanticKey = needsSemantic
+    ? `${query}|${newest ? "1" : "0"}|${results.map((r) => r.id).join(",")}`
+    : null;
+  const [semanticState, setSemanticState] = useState<{
+    key: string | null;
+    results: SearchResult[];
+    done: boolean;
+  }>({ key: null, results: [], done: false });
+
+  useEffect(() => {
+    if (!semanticKey) return;
+    const controller = new AbortController();
+    const excludeIds = results.map((r) => r.id);
+    fetch(semanticHref(query, newest, excludeIds), {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : { results: [] }))
+      .then((payload) => {
+        const next = Array.isArray((payload as { results?: unknown }).results)
+          ? ((payload as { results: SearchResult[] }).results)
+          : [];
+        setSemanticState({ key: semanticKey, results: next, done: true });
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setSemanticState({ key: semanticKey, results: [], done: true });
+      });
+    return () => controller.abort();
+  }, [semanticKey, query, newest, results]);
+
+  const semanticResults =
+    semanticKey && semanticState.key === semanticKey
+      ? semanticState.results
+      : [];
+  const semanticLoading =
+    Boolean(semanticKey) &&
+    !(semanticState.key === semanticKey && semanticState.done);
 
   // Back/forward and the clear button change the URL, not the input.
   useEffect(() => {
@@ -464,6 +540,7 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
     (typed !== query && searchWords(typed).length > 0);
   const words = useMemo(() => searchWords(query), [query]);
   const pattern = useMemo(() => highlightPattern(words), [words]);
+  const hasAnyResults = results.length > 0 || semanticResults.length > 0;
 
   return (
     <Page className="max-w-4xl">
@@ -482,7 +559,7 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
           Išči po zgodbah
         </label>
         <span className="text-primary/45 pointer-events-none absolute top-1/2 left-5 -translate-y-1/2">
-          {pending ? (
+          {pending || semanticLoading ? (
             <LoaderCircle className="size-6 animate-spin" aria-hidden />
           ) : (
             <Search className="size-6" aria-hidden />
@@ -524,17 +601,17 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
       <div
         className={cn(
           "mt-10 transition-opacity duration-200",
-          pending && results.length > 0 && "opacity-45",
+          pending && hasAnyResults && "opacity-45",
         )}
-        aria-busy={pending}
+        aria-busy={pending || semanticLoading}
       >
-        {pending && results.length === 0 ? (
+        {(pending || semanticLoading) && !hasAnyResults ? (
           <ResultsSkeleton />
         ) : error ? (
           <Notice title="Iskanje trenutno ne deluje">
             Poskusi znova čez minuto.
           </Notice>
-        ) : words.length === 0 ? null : results.length === 0 ? (
+        ) : words.length === 0 ? null : !hasAnyResults ? (
           <Notice title={`Ni zadetkov za »${query}«`}>
             Poskusi z drugo besedo ali krajšim izrazom.
           </Notice>
@@ -543,6 +620,8 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
             query={query}
             newest={newest}
             results={results}
+            semanticResults={semanticResults}
+            semanticLoading={semanticLoading}
             pattern={pattern}
           />
         )}

@@ -2,10 +2,7 @@ import { sql } from "drizzle-orm";
 import { getCategory, isCategoryKey, type CategoryKeyValue } from "~/config";
 import type { Database } from "~/lib/db";
 import type { KVCache } from "~/lib/kvCache";
-import {
-  searchEmbeddingCacheKey,
-  searchResultsCacheKey,
-} from "~/lib/kvCache/keys";
+import { searchEmbeddingCacheKey } from "~/lib/kvCache/keys";
 import { storyRowUpdatedAt } from "~/lib/storyUpdatedAt";
 import { biasPercents, countBiasSides } from "~/lib/utrinki/bias";
 import { coverageLabel, type UtrinkiBias } from "~/lib/utrinki/model";
@@ -14,24 +11,25 @@ import { getCarouselArticleIds } from "~/utils/getCarouselArticleIds";
 import { parseStoryBullets } from "~/utils/storySummary";
 
 /**
- * Hybrid article search for `/iskanje`, grouped into stories and hydrated in a
- * single SQL statement.
+ * Two-phase story search for `/iskanje`, hydrated in a single SQL statement:
+ * - Phase 1 (instant, `/iskanje` loader): full-text prefix search using
+ *   `ix_article_search_tsv_folded` (no OpenAI call, no HNSW disk I/O).
+ * - Phase 2 (on-demand, `/api/iskanje-pomen` when exact hits < 8): semantic
+ *   cosine search using OpenAI `text-embedding-3-small` (768 dims) and
+ *   `ix_article_embedding_hnsw`.
  *
- * Two rankings of story articles, fused with reciprocal rank fusion:
- * - words: `to_tsvector('simple', fold(title || summary))` against a prefix query,
- * - meaning: cosine distance between `article.embedding` (as halfvec) and the
- *   query embedded with the scraper's model (OpenAI text-embedding-3-small, 768 dims).
- *
- * Both run on expression indexes owned by the agora repo
- * (`ix_article_search_tsv_folded`, `ix_article_embedding_hnsw`). The expressions below
- * must match those index definitions exactly or Postgres scans 338k rows.
+ * Both queries rely on partial expression indexes owned by the agora repo
+ * (`ix_article_search_tsv_folded`, `ix_article_embedding_hnsw`). The
+ * expressions below must match those index definitions exactly.
  */
 
 /** Predicate of both partial indexes; every story article is newer. */
 const INDEX_SINCE = "2026-09-01";
 
 export const SEARCH_QUERY_MAX = 120;
-const WORDS_CANDIDATE_LIMIT = 250;
+/** Exact matches below this trigger background semantic enrichment. */
+export const SEMANTIC_FALLBACK_THRESHOLD = 8;
+const WORDS_CANDIDATE_LIMIT = 150;
 const PER_SIDE = 80;
 /**
  * HNSW returns at most `hnsw.ef_search` (default 40) rows per scan. The
@@ -48,9 +46,7 @@ const EMBEDDING_DIMS = 768;
 
 /** Deterministic embeddings can live in KV for 30 days. */
 export const SEARCH_EMBEDDING_TTL_SECONDS = 60 * 60 * 24 * 30;
-/** Search results stay warm globally across POPs for 5 minutes. */
-export const SEARCH_RESULTS_TTL_SECONDS = 60 * 5;
-/** In-isolate hot cache TTL for search results (ms). */
+/** In-isolate hot cache TTL for search results (ms). Zero overhead on misses. */
 const LOCAL_RESULTS_TTL_MS = 60 * 1000;
 const LOCAL_EMBEDDING_CACHE_MAX = 256;
 const LOCAL_RESULTS_CACHE_MAX = 128;
@@ -98,7 +94,7 @@ export type RawSearchStoryRow = {
 
 /**
  * Canonical form for cache keys so casing and extra whitespace share the same
- * cached embedding and results.
+ * cached embedding and in-isolate results.
  */
 export function normalizeSearchQuery(query: string): string {
   return query.trim().normalize("NFC").toLowerCase().replace(/\s+/g, " ");
@@ -122,7 +118,11 @@ export async function hashSearchQuery(normalizedQuery: string): Promise<string> 
  */
 export function encodeEmbedding(embedding: readonly number[]): string {
   const floats = Float32Array.from(embedding);
-  const bytes = new Uint8Array(floats.buffer, floats.byteOffset, floats.byteLength);
+  const bytes = new Uint8Array(
+    floats.buffer,
+    floats.byteOffset,
+    floats.byteLength,
+  );
   let binary = "";
   for (let i = 0; i < bytes.length; i++) {
     binary += String.fromCharCode(bytes[i]);
@@ -236,7 +236,8 @@ export async function embedQuery(
   return body.data[0].embedding;
 }
 
-// Bounded in-isolate caches: 0ms hits when a Worker isolate is reused.
+// Bounded in-isolate caches: 0ms hits when a Worker isolate is reused,
+// and 0ms overhead on cold misses (no network round trip).
 const localEmbeddingCache = new Map<string, number[]>();
 const localResultsCache = new Map<
   string,
@@ -252,50 +253,30 @@ function setBounded<K, V>(map: Map<K, V>, key: K, value: V, max: number) {
   }
 }
 
-export async function getCachedSearchResults(
-  queryHash: string,
+export function getLocalSearchResults(
+  normalizedQuery: string,
   newest: boolean,
-  kvCache: KVCache,
-): Promise<SearchResult[] | null> {
-  const localKey = `${newest ? "new" : "rel"}:${queryHash}`;
+): SearchResult[] | null {
+  const localKey = `${newest ? "new" : "rel"}:${normalizedQuery}`;
   const local = localResultsCache.get(localKey);
-  if (local) {
-    if (local.expiresAt > Date.now()) {
-      return local.results;
-    }
-    localResultsCache.delete(localKey);
-  }
-
-  const cached = await kvCache
-    .get<SearchResult[]>(searchResultsCacheKey(queryHash, newest))
-    .catch(() => null);
-  if (cached) {
-    setBounded(
-      localResultsCache,
-      localKey,
-      { results: cached, expiresAt: Date.now() + LOCAL_RESULTS_TTL_MS },
-      LOCAL_RESULTS_CACHE_MAX,
-    );
-  }
-  return cached;
+  if (!local) return null;
+  if (local.expiresAt > Date.now()) return local.results;
+  localResultsCache.delete(localKey);
+  return null;
 }
 
-export function putCachedSearchResults(
-  queryHash: string,
+export function putLocalSearchResults(
+  normalizedQuery: string,
   newest: boolean,
   results: SearchResult[],
-  kvCache: KVCache,
 ) {
-  const localKey = `${newest ? "new" : "rel"}:${queryHash}`;
+  const localKey = `${newest ? "new" : "rel"}:${normalizedQuery}`;
   setBounded(
     localResultsCache,
     localKey,
     { results, expiresAt: Date.now() + LOCAL_RESULTS_TTL_MS },
     LOCAL_RESULTS_CACHE_MAX,
   );
-  kvCache.putDeferred(searchResultsCacheKey(queryHash, newest), results, {
-    expirationTtl: SEARCH_RESULTS_TTL_SECONDS,
-  });
 }
 
 export async function getOrComputeQueryEmbedding(
@@ -441,123 +422,8 @@ export function toSearchResult(row: RawSearchStoryRow): SearchResult | null {
   };
 }
 
-/**
- * Ranked and hydrated story results in ONE SQL statement (zero follow-up
- * round trips through Hyperdrive).
- *
- * `embedding` null means words only (no API key, or the embedding call failed).
- */
-export async function searchHydratedStories(
-  db: Database,
-  query: string,
-  embedding: number[] | null,
-  /** Newest matching stories first (by latest article) instead of best match. */
-  newest = false,
-): Promise<SearchResult[]> {
-  const tsQuery = prefixTsQuery(query);
-  if (!tsQuery && !embedding) return [];
-
-  const since = sql.raw(`'${INDEX_SINCE}'`);
-  // `+ interval '0 seconds'` prevents Postgres from choosing a backward index
-  // scan on `ix_article_published_at_news_provider_key` (which ignores the GIN
-  // index and scans every row since INDEX_SINCE for rare/zero-match queries).
-  // Computing `setweight(to_tsvector(...))` in the outer query ensures we only
-  // re-tokenize the limited candidate set instead of every matching row.
-  const words = tsQuery
-    ? newest
-      ? sql`
-        select a.id, row_number() over (order by a.published_at + interval '0 seconds' desc) as r
-        from article a, to_tsquery('simple', ${tsQuery}) q
-        where to_tsvector('simple'::regconfig, translate(a.title::text || ' ' || coalesce(a.summary, '')::text, ${FOLD_SQL})) @@ q
-          and a.published_at >= ${since}
-        order by a.published_at + interval '0 seconds' desc
-        limit ${PER_SIDE}`
-      : sql`
-        select
-          m.id,
-          row_number() over (
-            order by
-              ts_rank_cd(
-                setweight(to_tsvector('simple'::regconfig, translate(m.title::text, ${FOLD_SQL})), 'A')
-                  || to_tsvector('simple'::regconfig, translate(coalesce(m.summary, '')::text, ${FOLD_SQL})),
-                m.q
-              ) desc,
-              m.published_at desc
-          ) as r
-        from (
-          select a.id, a.published_at, a.title, a.summary, q
-          from article a, to_tsquery('simple', ${tsQuery}) q
-          where to_tsvector('simple'::regconfig, translate(a.title::text || ' ' || coalesce(a.summary, '')::text, ${FOLD_SQL})) @@ q
-            and a.published_at >= ${since}
-          order by a.published_at + interval '0 seconds' desc
-          limit ${WORDS_CANDIDATE_LIMIT}
-        ) m
-        order by r
-        limit ${PER_SIDE}`
-    : sql`select null::int as id, null::bigint as r where false`;
-
-  const titleMatch = tsQuery
-    ? sql`to_tsvector('simple'::regconfig, translate(s.title::text, ${FOLD_SQL})) @@ to_tsquery('simple', ${tsQuery})`
-    : sql`false`;
-
-  const vector = embedding ? `[${embedding.join(",")}]` : null;
-  // Pure HNSW index scan (no correlated EXISTS on story_article; `placed`
-  // inner-joins `story_article` afterwards).
-  const meaning = vector
-    ? sql`
-      select id, row_number() over (order by distance) as r
-      from (
-        select a.id, a.embedding::halfvec(768) <=> ${vector}::halfvec(768) as distance
-        from article a
-        where a.published_at >= ${since}
-          -- In the index predicate: a wrong-length embedding is skipped, not an insert error.
-          and array_length(a.embedding, 1) = 768
-        order by a.embedding::halfvec(768) <=> ${vector}::halfvec(768)
-        limit ${VECTOR_LIMIT}
-      ) n
-      where distance < ${MAX_COSINE_DISTANCE}`
-    : sql`select null::int as id, null::bigint as r where false`;
-
-  const scoreExpr = newest
-    ? sql`extract(epoch from s.last_article_published_at)`
-    : // A story's best three articles count: wide coverage helps, but a
-      // story that merely mentions the query everywhere can't bury a direct hit.
-      // Its own title matching the words counts like one more top article.
-      // News goes stale: a month-old story counts half as much.
-      sql`(coalesce(sum(p.score) filter (where p.n <= 3), 0)
-        + case when ${titleMatch} then ${2 / (RRF_K + 1)}::float8 else 0 end)
-        / (1 + extract(epoch from now() - s.last_article_published_at) / ${RECENCY_HALF_SECONDS})`;
-
-  // One statement, no transaction, no follow-up hydration round trips.
-  const result = await db.execute<RawSearchStoryRow>(sql`
-      with fused as (
-        select id, sum(1.0 / (${RRF_K} + r)) as score
-        from ((${words}) union all (${meaning})) hits
-        group by id
-      ),
-      placed as (
-        select sa.story_id, f.id, f.score,
-          row_number() over (partition by sa.story_id order by f.score desc) as n
-        from fused f
-        join story_article sa on sa.article_id = f.id
-      ),
-      scored as (
-        select
-          p.story_id,
-          s.title as story_title,
-          s.last_article_published_at,
-          (array_agg(p.id order by p.score desc))[1:3] as matched_article_ids,
-          ${scoreExpr} as sort_key
-        from placed p
-        join story s on s.id = p.story_id
-        group by p.story_id, s.title, s.last_article_published_at
-        order by sort_key desc
-        limit ${STORY_LIMIT}
-      ),
-      ranked as (
-        select *, row_number() over (order by sort_key desc) as rank_pos
-        from scored
-      )
+/** Shared hydration projection appended to the `ranked` CTE. */
+const HYDRATE_RANKED_SQL = sql`
       select
         r.story_id,
         r.story_title,
@@ -595,7 +461,164 @@ export async function searchHydratedStories(
         join news_provider np on np.key = a.news_provider_key
         where sa.story_id = r.story_id
       ) members on true
-      order by r.rank_pos`);
+      order by r.rank_pos`;
+
+/**
+ * Phase 1: Fast full-text search + single-statement hydration.
+ * Uses `ix_article_search_tsv_folded` only (no OpenAI call, no HNSW disk I/O).
+ */
+export async function searchWordsStories(
+  db: Database,
+  query: string,
+  newest = false,
+): Promise<SearchResult[]> {
+  const tsQuery = prefixTsQuery(query);
+  if (!tsQuery) return [];
+
+  const since = sql.raw(`'${INDEX_SINCE}'`);
+  // `+ interval '0 seconds'` prevents Postgres from choosing a backward index
+  // scan on `ix_article_published_at_news_provider_key`. Computing
+  // `setweight(to_tsvector(...))` in the outer query ensures we only
+  // re-tokenize the limited candidate set instead of every matching row.
+  const words = newest
+    ? sql`
+      select a.id, row_number() over (order by a.published_at + interval '0 seconds' desc) as r
+      from article a, to_tsquery('simple', ${tsQuery}) q
+      where to_tsvector('simple'::regconfig, translate(a.title::text || ' ' || coalesce(a.summary, '')::text, ${FOLD_SQL})) @@ q
+        and a.published_at >= ${since}
+      order by a.published_at + interval '0 seconds' desc
+      limit ${PER_SIDE}`
+    : sql`
+      select
+        m.id,
+        row_number() over (
+          order by
+            ts_rank_cd(
+              setweight(to_tsvector('simple'::regconfig, translate(m.title::text, ${FOLD_SQL})), 'A')
+                || to_tsvector('simple'::regconfig, translate(coalesce(m.summary, '')::text, ${FOLD_SQL})),
+              m.q
+            ) desc,
+            m.published_at desc
+        ) as r
+      from (
+        select a.id, a.published_at, a.title, a.summary, q
+        from article a, to_tsquery('simple', ${tsQuery}) q
+        where to_tsvector('simple'::regconfig, translate(a.title::text || ' ' || coalesce(a.summary, '')::text, ${FOLD_SQL})) @@ q
+          and a.published_at >= ${since}
+        order by a.published_at + interval '0 seconds' desc
+        limit ${WORDS_CANDIDATE_LIMIT}
+      ) m
+      order by r
+      limit ${PER_SIDE}`;
+
+  const titleMatch = sql`to_tsvector('simple'::regconfig, translate(s.title::text, ${FOLD_SQL})) @@ to_tsquery('simple', ${tsQuery})`;
+  const scoreExpr = newest
+    ? sql`extract(epoch from s.last_article_published_at)`
+    : sql`(coalesce(sum(p.score) filter (where p.n <= 3), 0)
+        + case when ${titleMatch} then ${2 / (RRF_K + 1)}::float8 else 0 end)
+        / (1 + extract(epoch from now() - s.last_article_published_at) / ${RECENCY_HALF_SECONDS})`;
+
+  const result = await db.execute<RawSearchStoryRow>(sql`
+      with hits as (${words}),
+      placed as (
+        select sa.story_id, h.id, 1.0 / (${RRF_K} + h.r) as score,
+          row_number() over (partition by sa.story_id order by h.r) as n
+        from hits h
+        join story_article sa on sa.article_id = h.id
+      ),
+      scored as (
+        select
+          p.story_id,
+          s.title as story_title,
+          s.last_article_published_at,
+          (array_agg(p.id order by p.score desc))[1:3] as matched_article_ids,
+          ${scoreExpr} as sort_key
+        from placed p
+        join story s on s.id = p.story_id
+        group by p.story_id, s.title, s.last_article_published_at
+        order by sort_key desc
+        limit ${STORY_LIMIT}
+      ),
+      ranked as (
+        select *, row_number() over (order by sort_key desc) as rank_pos
+        from scored
+      )
+      ${HYDRATE_RANKED_SQL}`);
+
+  return result.rows.flatMap((row) => {
+    const story = toSearchResult(row);
+    return story ? [story] : [];
+  });
+}
+
+/**
+ * Phase 2: On-demand semantic search + single-statement hydration.
+ * Runs only when full-text search returns fewer than `SEMANTIC_FALLBACK_THRESHOLD`
+ * stories, excluding story IDs already rendered from Phase 1.
+ */
+export async function searchSemanticStories(
+  db: Database,
+  embedding: number[],
+  excludeStoryIds: readonly number[] = [],
+  newest = false,
+  limit = STORY_LIMIT,
+): Promise<SearchResult[]> {
+  const since = sql.raw(`'${INDEX_SINCE}'`);
+  const vector = `[${embedding.join(",")}]`;
+  const cleanExclude = excludeStoryIds.filter(
+    (id) => Number.isSafeInteger(id) && id > 0,
+  );
+  const excludeClause =
+    cleanExclude.length > 0
+      ? sql`where sa.story_id not in (${sql.join(
+          cleanExclude.map((id) => sql`${id}`),
+          sql`, `,
+        )})`
+      : sql``;
+
+  const scoreExpr = newest
+    ? sql`extract(epoch from s.last_article_published_at)`
+    : sql`coalesce(sum(p.score) filter (where p.n <= 3), 0)
+        / (1 + extract(epoch from now() - s.last_article_published_at) / ${RECENCY_HALF_SECONDS})`;
+
+  const result = await db.execute<RawSearchStoryRow>(sql`
+      with hits as (
+        select id, row_number() over (order by distance) as r
+        from (
+          select a.id, a.embedding::halfvec(768) <=> ${vector}::halfvec(768) as distance
+          from article a
+          where a.published_at >= ${since}
+            and array_length(a.embedding, 1) = 768
+          order by a.embedding::halfvec(768) <=> ${vector}::halfvec(768)
+          limit ${VECTOR_LIMIT}
+        ) n
+        where distance < ${MAX_COSINE_DISTANCE}
+      ),
+      placed as (
+        select sa.story_id, h.id, 1.0 / (${RRF_K} + h.r) as score,
+          row_number() over (partition by sa.story_id order by h.r) as n
+        from hits h
+        join story_article sa on sa.article_id = h.id
+        ${excludeClause}
+      ),
+      scored as (
+        select
+          p.story_id,
+          s.title as story_title,
+          s.last_article_published_at,
+          (array_agg(p.id order by p.score desc))[1:3] as matched_article_ids,
+          ${scoreExpr} as sort_key
+        from placed p
+        join story s on s.id = p.story_id
+        group by p.story_id, s.title, s.last_article_published_at
+        order by sort_key desc
+        limit ${limit}
+      ),
+      ranked as (
+        select *, row_number() over (order by sort_key desc) as rank_pos
+        from scored
+      )
+      ${HYDRATE_RANKED_SQL}`);
 
   return result.rows.flatMap((row) => {
     const story = toSearchResult(row);
