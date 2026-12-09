@@ -62,3 +62,16 @@ export const REFERENDUM_RESULTS_CACHE_KEY =
   "data:referendum:ziurs:results:v1" as CacheKey;
 export const REFERENDUM_COVERAGE_CACHE_KEY =
   "data:referendum:ziurs:coverage:v1" as CacheKey;
+
+/** Deterministic query embedding for `/iskanje` (30-day TTL). */
+export function searchEmbeddingCacheKey(queryHash: string): CacheKey {
+  return `data:search:emb:v1:${queryHash}` as CacheKey;
+}
+
+/** Hydrated `/iskanje` results for a normalized query + sort (short TTL). */
+export function searchResultsCacheKey(
+  queryHash: string,
+  newest: boolean,
+): CacheKey {
+  return `data:search:res:v1:${newest ? "new" : "rel"}:${queryHash}` as CacheKey;
+}

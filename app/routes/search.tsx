@@ -1,7 +1,7 @@
 import type { Route } from "./+types/search";
 import { data, Form, Link, useNavigate, useNavigation } from "react-router";
 import { LoaderCircle, Search, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import logoNoText from "~/assets/logo-no-text.svg";
 import { Page } from "~/components/page";
 import { useClientNow } from "~/components/render-clock";
@@ -9,18 +9,22 @@ import { BiasBar } from "~/components/utrinki/story-card";
 import { getAppContext } from "~/lib/appContext";
 import { getSeoMetas } from "~/lib/seo";
 import {
-  embedQuery,
-  SEARCH_QUERY_MAX,
-  searchStories,
-  searchWords,
+  getCachedSearchResults,
+  getOrComputeQueryEmbedding,
+  hashSearchQuery,
   highlightPattern,
+  normalizeSearchQuery,
+  putCachedSearchResults,
+  SEARCH_QUERY_MAX,
+  searchHydratedStories,
+  searchWords,
+  type SearchResult,
 } from "~/lib/services/search";
-import { hydrateUtrinkiStories } from "~/lib/utrinki/load";
-import { shortAgo, type UtrinkiStory } from "~/lib/utrinki/model";
+import { shortAgo } from "~/lib/utrinki/model";
 import { cn } from "~/lib/utils";
 import { resolvePlural } from "~/utils/resolvePlural";
 
-type Result = UtrinkiStory & { matches: UtrinkiStory["articles"] };
+const EMBED_TIMEOUT_MS = 1500;
 
 export function meta({ loaderData, location }: Route.MetaArgs) {
   return getSeoMetas({
@@ -44,47 +48,49 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const cached = { "Cache-Control": "public, max-age=300, s-maxage=1800" };
   if (searchWords(query).length === 0) {
     return data(
-      { query, newest, results: [] as Result[], error: false },
+      { query, newest, results: [] as SearchResult[], error: false },
       { headers: cached },
     );
   }
 
-  const { db, measurer, cloudflare } = getAppContext(context);
+  const { db, kvCache, measurer, cloudflare } = getAppContext(context);
   const apiKey = cloudflare.env.OPENAI_API_KEY;
   try {
+    const normalized = normalizeSearchQuery(query);
+    const queryHash = await hashSearchQuery(normalized);
+
+    const cachedResults = await measurer.time("searchCache", () =>
+      getCachedSearchResults(queryHash, newest, kvCache),
+    );
+    if (cachedResults !== null) {
+      return data(
+        { query, newest, results: cachedResults, error: false },
+        { headers: measurer.appendServerTimingHeaders(new Headers(cached)) },
+      );
+    }
+
     // Words-only when the embedding is unavailable; the page still answers.
     const embedding = apiKey
       ? await measurer
           .time("embedQuery", () =>
-            embedQuery(query, apiKey, AbortSignal.timeout(2500)),
+            getOrComputeQueryEmbedding(
+              normalized,
+              queryHash,
+              apiKey,
+              kvCache,
+              AbortSignal.timeout(EMBED_TIMEOUT_MS),
+            ),
           )
           .catch((error) => {
             console.error("search embedding failed", error);
             return null;
           })
       : null;
-    const hits = await measurer.time("searchStories", () =>
-      searchStories(db, query, embedding, newest),
+    const results = await measurer.time("searchStories", () =>
+      searchHydratedStories(db, query, embedding, newest),
     );
-    const stories = await measurer.time("hydrateSearch", () =>
-      hydrateUtrinkiStories(
-        db,
-        hits.map((hit) => hit.storyId),
-      ),
-    );
-    const matchedIds = new Map(
-      hits.map((hit) => [hit.storyId, hit.articleIds]),
-    );
-    const results: Result[] = stories.map((story) => {
-      const byId = new Map(story.articles.map((a) => [a.id, a]));
-      return {
-        ...story,
-        matches: (matchedIds.get(story.id) ?? []).flatMap((id) => {
-          const article = byId.get(id);
-          return article ? [article] : [];
-        }),
-      };
-    });
+    putCachedSearchResults(queryHash, newest, results, kvCache);
+
     return data(
       { query, newest, results, error: false },
       { headers: measurer.appendServerTimingHeaders(new Headers(cached)) },
@@ -92,15 +98,20 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   } catch (error) {
     console.error("search failed", error);
     return data(
-      { query, newest, results: [] as Result[], error: true },
+      { query, newest, results: [] as SearchResult[], error: true },
       { headers: { "Cache-Control": "no-store" } },
     );
   }
 }
 
 /** Wraps every word that starts like a query word, the way the database matched it. */
-function Highlight({ text, words }: { text: string; words: string[] }) {
-  const pattern = highlightPattern(words);
+function Highlight({
+  text,
+  pattern,
+}: {
+  text: string;
+  pattern: RegExp | null;
+}) {
   if (!pattern) return <>{text}</>;
   const parts = text.split(pattern);
   return (
@@ -129,11 +140,11 @@ const sideDot = {
 
 function Matches({
   story,
-  words,
+  pattern,
   limit,
 }: {
-  story: Result;
-  words: string[];
+  story: SearchResult;
+  pattern: RegExp | null;
   limit: number;
 }) {
   const shown = story.matches.slice(0, limit);
@@ -155,7 +166,7 @@ function Matches({
             </span>
             <span className="text-primary/40"> · </span>
             <span className="text-primary/75">
-              <Highlight text={article.title} words={words} />
+              <Highlight text={article.title} pattern={pattern} />
             </span>
           </span>
         </li>
@@ -164,7 +175,13 @@ function Matches({
   );
 }
 
-function Thumb({ story, className }: { story: Result; className: string }) {
+function Thumb({
+  story,
+  className,
+}: {
+  story: SearchResult;
+  className: string;
+}) {
   return (
     <span
       className={cn(
@@ -186,7 +203,7 @@ function Thumb({ story, className }: { story: Result; className: string }) {
   );
 }
 
-function Meta({ story, now }: { story: Result; now: number }) {
+function Meta({ story, now }: { story: SearchResult; now: number }) {
   return (
     <span
       className="block text-[12px] font-semibold tracking-wide"
@@ -205,7 +222,13 @@ function Meta({ story, now }: { story: Result; now: number }) {
   );
 }
 
-function LeadResult({ story, words }: { story: Result; words: string[] }) {
+function LeadResult({
+  story,
+  pattern,
+}: {
+  story: SearchResult;
+  pattern: RegExp | null;
+}) {
   const now = useClientNow();
   return (
     <article className="group bg-surface-light text-surface-light-text border-primary/10 hover:border-primary/25 relative grid overflow-hidden rounded-2xl border transition-colors md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
@@ -218,9 +241,10 @@ function LeadResult({ story, words }: { story: Result; words: string[] }) {
         <h2 className="mt-2 text-[1.45rem] leading-[1.15] font-bold tracking-tight text-balance md:text-[1.85rem]">
           <Link
             to={story.storyPath}
+            prefetch="intent"
             className="group-hover:text-link block transition-colors first-letter:uppercase after:absolute after:inset-0 after:content-['']"
           >
-            <Highlight text={story.title} words={words} />
+            <Highlight text={story.title} pattern={pattern} />
           </Link>
         </h2>
         {story.summary && (
@@ -228,7 +252,7 @@ function LeadResult({ story, words }: { story: Result; words: string[] }) {
             {story.summary}
           </p>
         )}
-        <Matches story={story} words={words} limit={3} />
+        <Matches story={story} pattern={pattern} limit={3} />
         <BiasBar bias={story.bias} adaptive className="mt-auto pt-6" />
       </div>
     </article>
@@ -237,18 +261,18 @@ function LeadResult({ story, words }: { story: Result; words: string[] }) {
 
 function ResultRow({
   story,
-  words,
+  pattern,
   index,
 }: {
-  story: Result;
-  words: string[];
+  story: SearchResult;
+  pattern: RegExp | null;
   index: number;
 }) {
   const now = useClientNow();
   return (
     <li
       className="search-rise group relative flex gap-4 py-5"
-      style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+      style={{ animationDelay: `${Math.min(index, 6) * 20}ms` }}
     >
       <Thumb
         story={story}
@@ -259,9 +283,10 @@ function ResultRow({
         <h2 className="text-primary mt-1 text-[16.5px] leading-snug font-bold text-pretty sm:text-lg">
           <Link
             to={story.storyPath}
+            prefetch="intent"
             className="group-hover:text-link block transition-colors first-letter:uppercase after:absolute after:inset-0 after:content-['']"
           >
-            <Highlight text={story.title} words={words} />
+            <Highlight text={story.title} pattern={pattern} />
           </Link>
         </h2>
         <BiasBar
@@ -270,11 +295,57 @@ function ResultRow({
           compact
           className="mt-2.5 max-w-xs"
         />
-        <Matches story={story} words={words} limit={2} />
+        <Matches story={story} pattern={pattern} limit={2} />
       </div>
     </li>
   );
 }
+
+const ResultsList = memo(function ResultsList({
+  query,
+  newest,
+  results,
+  pattern,
+}: {
+  query: string;
+  newest: boolean;
+  results: SearchResult[];
+  pattern: RegExp | null;
+}) {
+  const [lead, ...rest] = results;
+  const storyWord = resolvePlural({
+    count: results.length,
+    singular: "zgodba",
+    dual: "zgodbi",
+    plural: "zgodb",
+  });
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
+        <p className="text-primary/60 text-sm font-semibold" aria-live="polite">
+          {results.length} {storyWord} za{" "}
+          <span className="text-primary">»{query}«</span>
+        </p>
+        <SortToggle query={query} newest={newest} />
+      </div>
+      <div className="search-rise">
+        <LeadResult story={lead} pattern={pattern} />
+      </div>
+      {rest.length > 0 && (
+        <ul className="divide-primary/10 mt-4 divide-y">
+          {rest.map((story, index) => (
+            <ResultRow
+              key={story.id}
+              story={story}
+              pattern={pattern}
+              index={index + 1}
+            />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+});
 
 function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -288,7 +359,7 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Pause after the last keystroke before searching. */
-const TYPE_DEBOUNCE_MS = 300;
+const TYPE_DEBOUNCE_MS = 150;
 
 const SORT_PARAM = "razvrsti";
 const SORT_NEWEST = "najnovejse";
@@ -319,6 +390,7 @@ function SortToggle({ query, newest }: { query: string; newest: boolean }) {
             to={searchHref(query, option.value)}
             replace
             preventScrollReset
+            prefetch="intent"
             aria-current={active ? "true" : undefined}
             className={cn(
               "rounded-full px-3 py-1.5 transition-colors focus-visible:ring-2 focus-visible:ring-[#0084e5] focus-visible:outline-none",
@@ -390,14 +462,8 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
     (navigation.state !== "idle" &&
       navigation.location?.pathname === "/iskanje") ||
     (typed !== query && searchWords(typed).length > 0);
-  const words = searchWords(query);
-  const [lead, ...rest] = results;
-  const storyWord = resolvePlural({
-    count: results.length,
-    singular: "zgodba",
-    dual: "zgodbi",
-    plural: "zgodb",
-  });
+  const words = useMemo(() => searchWords(query), [query]);
+  const pattern = useMemo(() => highlightPattern(words), [words]);
 
   return (
     <Page className="max-w-4xl">
@@ -473,33 +539,12 @@ export default function SearchRoute({ loaderData }: Route.ComponentProps) {
             Poskusi z drugo besedo ali krajšim izrazom.
           </Notice>
         ) : (
-          <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1">
-              <p
-                className="text-primary/60 text-sm font-semibold"
-                aria-live="polite"
-              >
-                {results.length} {storyWord} za{" "}
-                <span className="text-primary">»{query}«</span>
-              </p>
-              <SortToggle query={query} newest={newest} />
-            </div>
-            <div className="search-rise">
-              <LeadResult story={lead} words={words} />
-            </div>
-            {rest.length > 0 && (
-              <ul className="divide-primary/10 mt-4 divide-y">
-                {rest.map((story, index) => (
-                  <ResultRow
-                    key={story.id}
-                    story={story}
-                    words={words}
-                    index={index + 1}
-                  />
-                ))}
-              </ul>
-            )}
-          </>
+          <ResultsList
+            query={query}
+            newest={newest}
+            results={results}
+            pattern={pattern}
+          />
         )}
       </div>
     </Page>
