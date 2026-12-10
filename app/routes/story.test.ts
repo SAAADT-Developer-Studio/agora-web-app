@@ -171,7 +171,7 @@ describe("story loader", () => {
   });
 
   it("caps serialized articles on mega-stories while keeping total counts accurate", async () => {
-    const manyArticles = Array.from({ length: 85 }, (_, index) => ({
+    const manyArticles = Array.from({ length: 185 }, (_, index) => ({
       article_articleId: {
         ...liveStory.storyArticles[0].article_articleId,
         id: index + 1,
@@ -192,8 +192,8 @@ describe("story loader", () => {
     findFirst.mockResolvedValue({ ...liveStory, storyArticles: manyArticles });
 
     const result = await load("7");
-    expect(result.data.totalArticleCount).toBe(85);
-    expect(result.data.articles.length).toBe(60);
+    expect(result.data.totalArticleCount).toBe(185);
+    expect(result.data.articles.length).toBe(150);
     expect(result.data.allProviders.length).toBe(5);
   });
 });
