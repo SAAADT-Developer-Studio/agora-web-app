@@ -3,15 +3,13 @@ import Autoplay from "embla-carousel-autoplay";
 import useEmblaCarousel from "embla-carousel-react";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { href, Link, useNavigate } from "react-router";
+import { href, Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import {
-  ArrowUpRight,
   Bookmark,
   ChevronLeft,
   ChevronRight,
   Copy,
-  DollarSign,
   Facebook,
   MessageCircle,
   Share,
@@ -33,7 +31,6 @@ import {
 } from "~/components/story-next-stories";
 import { Icon } from "~/components/icon";
 import { ProviderImage } from "~/components/provider-image";
-import { PublisherArticleLink } from "~/components/publisher-article-link";
 import { useSavedStories, type SaveableStory } from "~/hooks/use-saved-stories";
 import { RelativeTime, useClientNow } from "~/components/render-clock";
 import {
@@ -43,13 +40,12 @@ import {
 } from "~/components/ui/tooltip";
 import type { newsProvider } from "~/drizzle/schema";
 import {
+  formatSlovenianShortDate,
   formatSlovenianSpan,
-  formatSlovenianTime,
   formatSlovenianWeekdayDate,
 } from "~/lib/date";
 import { cn } from "~/lib/utils";
 import { biasKeyToColor } from "~/utils/biasKeyToColor";
-import { biasKeyToLabel } from "~/utils/biasKeyToLabel";
 import { getBiasDistribution } from "~/utils/getBiasDistribution";
 import { getCarouselArticleIds } from "~/utils/getCarouselArticleIds";
 import { groupByDay } from "~/utils/groupByDay";
@@ -59,6 +55,22 @@ import type { StoryMention } from "~/utils/socialPost";
 import type { StoryBullet } from "~/utils/storySummary";
 import { config, isCategoryKey, type CategoryKeyValue } from "~/config";
 import { timeDiffInSlovenian } from "~/utils/timeDiffInSlovenian";
+import type { StoryEnrichment } from "~/lib/mock/storyEnrichment";
+import {
+  articlesNoun,
+  outletsNoun,
+  StoryArticleCard,
+  type CoverageProps,
+} from "~/components/story/coverage-shared";
+import { DevelopmentsCoverage } from "~/components/story/coverage-developments";
+import { OutletsCoverage } from "~/components/story/coverage-outlets";
+import { PicksCoverage } from "~/components/story/coverage-picks";
+import {
+  LAYOUT_PARAM,
+  LayoutSwitcher,
+  parseStoryLayout,
+  type StoryLayout,
+} from "~/components/story/layout-switcher";
 
 export type StoryArticle = {
   id: number;
@@ -88,6 +100,8 @@ export type StoryPageData = {
     publishedAt: string;
     /** ISO. Latest of publication, coverage, or a summary rewrite. */
     modifiedAt: string;
+    /** ISO. When the current summary was written; null without one. */
+    summarizedAt?: string | null;
   };
   /** Newest first (capped on mega-stories so HTML stays fast for crawlers). */
   articles: StoryArticle[];
@@ -106,6 +120,8 @@ export type StoryPageData = {
   images: string[];
   /** Other live stories, linked under the coverage. */
   related: RelatedStory[];
+  /** MOCK: to be computed by the scraper (see `app/lib/mock/storyEnrichment.ts`). */
+  enrichment?: StoryEnrichment;
 };
 
 type SideFilter = "all" | BiasSide;
@@ -114,6 +130,8 @@ type SideFilter = "all" | BiasSide;
 const NEXT_STORIES = 3;
 /** Articles the timeline shows on narrow screens before "Prikaži vse". */
 const COLLAPSED_ARTICLES = 4;
+/** Up to this many articles every layout shows the plain timeline. */
+const SHORT_STORY_ARTICLES = 5;
 
 /** `dot` is the bias rating whose colour marks the filter chip. */
 const biasSides: { key: SideFilter; label: string; dot: string | null }[] = [
@@ -134,27 +152,50 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
   ]
     .slice(0, 3)
     .flatMap((key) => config.categories.filter((c) => c.key === key));
+  const [searchParams] = useSearchParams();
+  const [layout, setLayout] = useState<StoryLayout>(() =>
+    parseStoryLayout(searchParams.get(LAYOUT_PARAM)),
+  );
   const [side, setSide] = useState<SideFilter>("all");
   const [expanded, setExpanded] = useState(false);
-  // Render the full, unfiltered timeline before the browser follows an
-  // #article- anchor, so a linked article hidden by the bias filter or the
-  // collapsed mobile list exists to scroll to.
+  // Bumped to open every collapsed group in the coverage layouts.
+  const [revealToken, setRevealToken] = useState(0);
+  // Render the full, unfiltered coverage before the browser follows an
+  // #article- anchor, so a linked article hidden by a filter or a collapsed
+  // group exists to scroll to.
   const showAll = () =>
     flushSync(() => {
       setSide("all");
       setExpanded(true);
+      setRevealToken((n) => n + 1);
     });
   // Same for a shared link that already carries the anchor.
   useEffect(() => {
     const hash = window.location.hash;
     if (!/^#article-\d+$/.test(hash)) return;
-    setExpanded(true);
+    showAll();
     // The browser already tried (and missed) the hidden card; scroll once
     // the expanded list has rendered.
     requestAnimationFrame(() =>
       document.getElementById(hash.slice(1))?.scrollIntoView(),
     );
   }, []);
+
+  const changeLayout = (next: StoryLayout) => {
+    if (next === layout) return;
+    setLayout(next);
+    // No navigation: the loader stays put, the link keeps the choice.
+    const url = new URL(window.location.href);
+    if (next === "a") url.searchParams.delete(LAYOUT_PARAM);
+    else url.searchParams.set(LAYOUT_PARAM, next);
+    window.history.replaceState(window.history.state, "", url);
+    window.posthog?.capture("story_layout_switch", {
+      story_id: story.id,
+      layout: next,
+      from_layout: layout,
+    });
+  };
+
   const nextStories = data.related.slice(0, NEXT_STORIES);
   const moreStories = data.related.slice(NEXT_STORIES);
 
@@ -201,7 +242,10 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
       article_count: totalArticleCount,
       has_summary: story.bullets.length > 0 || fallbackSummaryArticle !== null,
       is_blindspot: isBlindspot,
+      layout,
     });
+    // The layout at load only: a switch is its own event.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     story.id,
     primaryCategory?.key,
@@ -219,8 +263,36 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
     }
   }
 
+  // Coverage the summary doesn't know about yet.
+  const summarizedAt = story.summarizedAt ?? null;
+  const newSinceSummary =
+    summarizedAt && story.bullets.length > 0
+      ? articles.filter(
+          (a) => Date.parse(a.publishedAt) > Date.parse(summarizedAt),
+        ).length
+      : 0;
+
+  const trackExpand = (group: string) =>
+    window.posthog?.capture("story_timeline_expand", {
+      story_id: story.id,
+      article_count: totalArticleCount,
+      layout,
+      group,
+      ...(primaryCategory?.key ? { story_category: primaryCategory.key } : {}),
+    });
+
+  const coverageProps: CoverageProps = {
+    articles,
+    storyCategory: primaryCategory?.key ?? null,
+    mentionCounts,
+    revealToken,
+    onExpand: trackExpand,
+  };
+  const enrichment = data.enrichment;
+  const isShort = articles.length <= SHORT_STORY_ARTICLES || !enrichment;
+
   return (
-    <article className="mx-auto max-w-6xl px-1 py-1 md:py-6">
+    <article className="mx-auto max-w-6xl px-1 py-1 pb-24 md:py-6 md:pb-28">
       <div className="text-primary/60 mb-6 flex items-center gap-3 text-xs font-semibold tracking-widest uppercase md:mb-8">
         <nav aria-label="Drobtine" className="min-w-0">
           <ol className="flex max-h-5 flex-wrap gap-3 overflow-clip">
@@ -253,10 +325,11 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         />
       </div>
 
-      {/* lg: main column (header, hero, coverage) + sidebar. The sidebar spans
-          both rows; on narrow screens it falls between hero and coverage. */}
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0">
+      {/* lg: the reading column (headline, photo, summary, coverage) beside a
+          sticky rail with the bias chart and the next story. On narrow
+          screens the rail falls after the coverage. */}
+      <div className="grid gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col">
           <header className="mb-5 md:mb-6">
             <h1 className="text-primary text-[1.65rem] leading-[1.15] font-bold tracking-tight text-balance first-letter:uppercase md:text-4xl lg:text-[2.6rem] lg:leading-[1.08]">
               {story.title}
@@ -275,36 +348,103 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             onCaptionClick={showAll}
             title={story.title}
           />
-        </div>
 
-        <aside className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          {/* The lead: straight under the photo, where readers look first. */}
           {story.bullets.length > 0 ? (
             <KeyPoints
               bullets={story.bullets}
               articlesById={articlesById}
               onSourceClick={showAll}
-              storyId={story.id}
-              storyTitle={story.title}
-              canonicalUrl={canonicalUrl}
-              categoryKey={primaryCategory?.key ?? null}
+              summarizedAt={summarizedAt}
+              newSinceSummary={newSinceSummary}
             />
           ) : fallbackSummaryArticle ? (
             <FallbackSummary
               article={fallbackSummaryArticle}
               onSourceClick={showAll}
+            />
+          ) : null}
+
+          <BiasStrip biasStats={biasStats} verdict={verdict} />
+
+          <div className="mt-12 flex min-w-0 flex-col gap-12">
+            {isShort ? (
+              <CoverageTimeline
+                articles={articles}
+                totalArticleCount={totalArticleCount}
+                storyCategory={primaryCategory?.key ?? null}
+                side={side}
+                onSideChange={setSide}
+                expanded={expanded}
+                onExpand={() => {
+                  setExpanded(true);
+                  trackExpand("timeline");
+                }}
+                mentionCounts={mentionCounts}
+                oldestDate={oldestDate}
+                newestDate={newestDate}
+              />
+            ) : (
+              <section
+                id="pokritost"
+                aria-labelledby="coverage"
+                className="min-w-0 scroll-mt-24"
+              >
+                <div className="mb-6">
+                  <h2
+                    id="coverage"
+                    className="text-primary text-xl font-bold tracking-tight md:text-2xl"
+                  >
+                    Kako so poročali mediji
+                  </h2>
+                  <p className="text-primary/70 mt-1 text-sm">
+                    {totalArticleCount} {articlesNoun(totalArticleCount)} iz{" "}
+                    {providers.length} {outletsNoun(providers.length)} ·{" "}
+                    {formatSlovenianSpan(oldestDate, newestDate)}
+                  </p>
+                </div>
+                {layout === "a" && enrichment.developments.length >= 2 ? (
+                  <DevelopmentsCoverage
+                    {...coverageProps}
+                    developments={enrichment.developments}
+                    summarizedAt={story.bullets.length > 0 ? summarizedAt : null}
+                  />
+                ) : layout === "b" ? (
+                  <OutletsCoverage
+                    {...coverageProps}
+                    framing={enrichment.framing}
+                    firstReportArticleId={enrichment.firstReportArticleId}
+                    onAnchorClick={showAll}
+                  />
+                ) : (
+                  <PicksCoverage
+                    {...coverageProps}
+                    picks={enrichment.picks}
+                    echoGroups={enrichment.echoGroups}
+                  />
+                )}
+                {totalArticleCount > articles.length && (
+                  <p className="text-primary/50 mt-6 text-xs">
+                    Prikazanih je zadnjih {articles.length} od{" "}
+                    {totalArticleCount} člankov v tej zgodbi.
+                  </p>
+                )}
+              </section>
+            )}
+            {mentions.length > 0 && (
+              <SocialMentions mentions={mentions} articlesById={articlesById} />
+            )}
+            <InlineShareStrip
               storyId={story.id}
               storyTitle={story.title}
               canonicalUrl={canonicalUrl}
               categoryKey={primaryCategory?.key ?? null}
             />
-          ) : null}
-          <BiasStrip biasStats={biasStats} verdict={verdict} />
-          <NextStories
-            stories={nextStories}
-            storyId={story.id}
-            category={primaryCategory}
-          />
-          <div className="hidden lg:sticky lg:top-20 lg:block xl:top-32">
+          </div>
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-20 lg:self-start xl:top-32">
+          <div className="hidden lg:block">
             <BiasDistribution
               biasDistribution={biasStats}
               providers={providers}
@@ -312,34 +452,12 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               minRows={3}
             />
           </div>
-        </aside>
-
-        <div className="flex min-w-0 flex-col gap-10">
-          {mentions.length > 0 && (
-            <SocialMentions mentions={mentions} articlesById={articlesById} />
-          )}
-          <CoverageTimeline
-            articles={articles}
-            totalArticleCount={totalArticleCount}
-            storyCategory={primaryCategory?.key ?? null}
-            side={side}
-            onSideChange={setSide}
-            expanded={expanded}
-            onExpand={() => {
-              setExpanded(true);
-              window.posthog?.capture("story_timeline_expand", {
-                story_id: story.id,
-                article_count: totalArticleCount,
-                ...(primaryCategory?.key
-                  ? { story_category: primaryCategory.key }
-                  : {}),
-              });
-            }}
-            mentionCounts={mentionCounts}
-            oldestDate={oldestDate}
-            newestDate={newestDate}
+          <NextStories
+            stories={nextStories}
+            storyId={story.id}
+            category={primaryCategory}
           />
-        </div>
+        </aside>
       </div>
 
       {moreStories.length > 0 && (
@@ -367,6 +485,15 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
         })}
         . Članki se dodajajo sproti, ko o dogodku poročajo novi viri.
       </p>
+
+      {/* Short stories render the same list in every layout. */}
+      {!isShort && (
+        <LayoutSwitcher
+          value={layout}
+          onChange={changeLayout}
+          sectionId="pokritost"
+        />
+      )}
     </article>
   );
 }
@@ -544,29 +671,30 @@ function CoverageMeta({
   );
 }
 
+/**
+ * The lead: the LLM summary set as body text right under the photo, each
+ * point with the outlets it rests on. Says so when newer coverage arrived
+ * after it was written.
+ */
 function KeyPoints({
   bullets,
   articlesById,
   onSourceClick,
-  storyId,
-  storyTitle,
-  canonicalUrl,
-  categoryKey,
+  summarizedAt,
+  newSinceSummary,
 }: {
   bullets: StoryBullet[];
   articlesById: Map<number, StoryArticle>;
   onSourceClick: () => void;
-  storyId: number;
-  storyTitle: string;
-  canonicalUrl: string;
-  categoryKey: string | null;
+  summarizedAt: string | null;
+  newSinceSummary: number;
 }) {
   return (
-    <section
-      aria-labelledby="key-points"
-      className="bg-surface-light text-surface-light-text rounded-lg border border-current/10 p-4 shadow-xs"
-    >
-      <h2 id="key-points" className="mb-4 font-bold tracking-wide uppercase">
+    <section aria-labelledby="key-points" className="mt-6 md:mt-8">
+      <h2
+        id="key-points"
+        className="text-primary mb-3 text-lg font-bold tracking-tight md:text-xl"
+      >
         Na kratko
       </h2>
 
@@ -575,10 +703,10 @@ function KeyPoints({
           <li key={index} className="flex gap-3">
             <span
               aria-hidden
-              className="bg-electricblue mt-[0.55rem] size-1.5 shrink-0 rounded-full"
+              className="bg-electricblue mt-[0.7rem] size-1.5 shrink-0 rounded-full"
             />
             <div className="min-w-0 flex-1">
-              <p className="text-primary text-[0.95rem] leading-snug text-pretty">
+              <p className="text-primary max-w-[68ch] text-[1.0625rem] leading-relaxed text-pretty md:text-lg md:leading-relaxed">
                 {bullet.text}
               </p>
               <BulletSources
@@ -593,17 +721,39 @@ function KeyPoints({
         ))}
       </ul>
 
-      <p className="text-primary/50 mt-4 flex items-start gap-1.5 text-[11px] leading-snug">
-        <Sparkles className="mt-px size-3 shrink-0" />
-        Samodejni povzetek poročanja. Lahko se posodobi, ko pridejo novi članki.
+      <p className="text-primary/70 mt-4 flex items-start gap-1.5 text-xs leading-snug">
+        <Sparkles className="mt-px size-3 shrink-0" aria-hidden />
+        <span>
+          Samodejni povzetek poročanja
+          {summarizedAt && (
+            <>
+              {" "}
+              z dne{" "}
+              <time dateTime={summarizedAt}>
+                {/* The short date already ends in a period. */}
+                {formatSlovenianShortDate(new Date(summarizedAt)).replace(/\.$/, "")}
+              </time>
+            </>
+          )}
+          .
+          {newSinceSummary > 0 && (
+            <>
+              {" "}
+              Od takrat še{" "}
+              <a href="#pokritost" className="text-link font-semibold hover:underline">
+                {newSinceSummary}{" "}
+                {resolvePlural({
+                  count: newSinceSummary,
+                  singular: "nov članek",
+                  dual: "nova članka",
+                  plural: "novih člankov",
+                })}
+              </a>
+              .
+            </>
+          )}
+        </span>
       </p>
-
-      <InlineShareStrip
-        storyId={storyId}
-        storyTitle={storyTitle}
-        canonicalUrl={canonicalUrl}
-        categoryKey={categoryKey}
-      />
     </section>
   );
 }
@@ -612,27 +762,19 @@ function KeyPoints({
 function FallbackSummary({
   article,
   onSourceClick,
-  storyId,
-  storyTitle,
-  canonicalUrl,
-  categoryKey,
 }: {
   article: StoryArticle;
   onSourceClick: () => void;
-  storyId: number;
-  storyTitle: string;
-  canonicalUrl: string;
-  categoryKey: string | null;
 }) {
   return (
-    <section
-      aria-labelledby="key-points"
-      className="bg-surface-light text-surface-light-text rounded-lg border border-current/10 p-4 shadow-xs"
-    >
-      <h2 id="key-points" className="mb-3 font-bold tracking-wide uppercase">
+    <section aria-labelledby="key-points" className="mt-6 md:mt-8">
+      <h2
+        id="key-points"
+        className="text-primary mb-3 text-lg font-bold tracking-tight md:text-xl"
+      >
         Na kratko
       </h2>
-      <p className="text-primary text-[0.95rem] leading-snug text-pretty">
+      <p className="text-primary max-w-[68ch] text-[1.0625rem] leading-relaxed text-pretty md:text-lg md:leading-relaxed">
         {article.summary}
       </p>
       <div className="mt-2.5 flex items-center gap-2">
@@ -648,12 +790,6 @@ function FallbackSummary({
           {article.newsProvider.name}
         </a>
       </div>
-      <InlineShareStrip
-        storyId={storyId}
-        storyTitle={storyTitle}
-        canonicalUrl={canonicalUrl}
-        categoryKey={categoryKey}
-      />
     </section>
   );
 }
@@ -722,7 +858,7 @@ function InlineShareStrip({
     "text-primary/70 hover:text-primary border-primary/10 bg-primary/[0.03] hover:bg-primary/[0.08] inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors";
 
   return (
-    <div className="border-primary/10 mt-4 flex flex-wrap items-center gap-1.5 border-t pt-3">
+    <div className="border-primary/10 flex flex-wrap items-center gap-1.5 border-t pt-4">
       <span className="text-primary/55 mr-1 text-xs font-semibold">Deli:</span>
       <button
         type="button"
@@ -965,105 +1101,6 @@ function CoverageTimeline({
   );
 }
 
-function StoryArticleCard({
-  article,
-  mentionCount,
-  storyCategory,
-}: {
-  article: StoryArticle;
-  mentionCount: number;
-  storyCategory: string | null;
-}) {
-  const publishedAt = new Date(article.publishedAt);
-  const image = article.imageUrls?.find(
-    (url) => !url.toLowerCase().endsWith(".mp4"),
-  );
-
-  return (
-    <PublisherArticleLink
-      id={`article-${article.id}`}
-      href={article.url}
-      articleId={article.id}
-      outletKey={article.newsProviderKey}
-      source="story"
-      storyCategory={storyCategory}
-      className={cn(
-        "group bg-surface-light border-primary/10 flex scroll-mt-24 gap-3 rounded-xl border p-3.5 shadow-xs transition-all duration-200 sm:gap-4 md:p-5 xl:scroll-mt-36",
-        "hover:border-primary/25 hover:shadow-vidik",
-        "target:ring-electricblue/60 target:ring-2",
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <ProviderImage
-            provider={article.newsProvider}
-            className="border-primary/10 size-5 rounded-full border object-contain"
-          />
-          <span className="text-primary font-bold">
-            {article.newsProvider.name}
-          </span>
-          <span
-            className={cn(
-              "rounded-sm px-1.5 py-px text-[10px] font-semibold uppercase",
-              biasKeyToColor(article.newsProvider.biasRating ?? ""),
-            )}
-          >
-            {biasKeyToLabel(article.newsProvider.biasRating ?? "")}
-          </span>
-          <time
-            dateTime={article.publishedAt}
-            className="text-primary/50 tabular-nums"
-          >
-            {formatSlovenianTime(publishedAt)}
-          </time>
-          {article.isPaywalled && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="text-primary/50">
-                  <DollarSign className="size-3.5" />
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>Članek je plačljiv</TooltipContent>
-            </Tooltip>
-          )}
-          {mentionCount > 0 && (
-            <span className="text-primary/60 flex items-center gap-1">
-              <MessageCircle className="size-3.5" />
-              {mentionCount}
-            </span>
-          )}
-        </div>
-
-        <h4 className="text-primary group-hover:text-link line-clamp-2 text-base leading-snug font-semibold text-pretty transition-colors first-letter:uppercase md:text-lg">
-          {article.title}
-          <ArrowUpRight className="ml-1 inline size-4 opacity-0 transition-opacity group-hover:opacity-60" />
-        </h4>
-
-        {article.summary && (
-          <p className="text-primary/65 mt-1.5 line-clamp-2 text-sm leading-relaxed text-pretty">
-            {article.summary}
-          </p>
-        )}
-
-        {article.author && (
-          <p className="text-primary/45 mt-2 truncate text-xs">
-            {article.author}
-          </p>
-        )}
-      </div>
-
-      {image && (
-        <img
-          src={image}
-          alt=""
-          loading="lazy"
-          className="bg-primary/5 aspect-square w-16 shrink-0 self-start rounded-md object-cover sm:aspect-[4/3] sm:w-28 sm:rounded-lg md:w-36"
-        />
-      )}
-    </PublisherArticleLink>
-  );
-}
-
 const MENTIONS_PREVIEW = 4;
 
 function SocialMentions({
@@ -1186,13 +1223,13 @@ function BiasStrip({
   return (
     <section
       aria-label="Distribucija pristranskosti"
-      className="bg-surface-light text-surface-light-text rounded-lg border border-current/10 p-4 shadow-xs lg:hidden"
+      className="bg-surface-light text-surface-light-text mt-8 rounded-lg border border-current/10 p-4 shadow-xs lg:hidden"
     >
       <div className="mb-2.5 flex items-center justify-between text-sm font-bold tracking-wide uppercase">
         Pristranskost virov
         <BiasInfoTooltip />
       </div>
-      <div className="flex h-2.5 overflow-hidden rounded-full">
+      <div className="ring-primary/15 flex h-2.5 overflow-hidden rounded-full ring-1">
         {segments.map(
           (segment) =>
             segment.percent > 0 && (

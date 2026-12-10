@@ -30,6 +30,7 @@ import type { ArticleType } from "~/lib/services/ranking";
 import { getCategoryCacheKey, homeCacheKey } from "~/lib/kvCache/keys";
 import { storyRankOrderFromEnv } from "~/lib/storyRankOrder";
 import { config } from "~/config";
+import { mockStoryEnrichment } from "~/lib/mock/storyEnrichment";
 import { data, redirect } from "react-router";
 
 /** A story whose newest article is younger than this reads as developing. */
@@ -41,8 +42,10 @@ const STORY_WINDOW_MS = STORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
  * ("Naslednja zgodba"), the rest under the coverage ("Več zgodb"). */
 const RELATED_STORIES = 9;
 
-/** Cap rendered articles on mega-stories so HTML stays well under Googlebot's 2 MB cutoff. */
-const MAX_RENDERED_ARTICLES = 60;
+/** Cap rendered articles on mega-stories so HTML stays well under Googlebot's
+ * 2 MB cutoff. Raised from 60 with the grouped layouts: most members now
+ * render as one-line rows, and a 100-article story should show its start. */
+const MAX_RENDERED_ARTICLES = 150;
 
 /** Cap JSON-LD citations so mega-stories stay lean. */
 const MAX_JSONLD_CITATIONS = 20;
@@ -325,8 +328,12 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
         isDeveloping: Date.now() - newest < DEVELOPING_WINDOW_MS,
         publishedAt: new Date(published).toISOString(),
         modifiedAt: new Date(modifiedAt).toISOString(),
+        summarizedAt: summary ? new Date(summary.createdAt).toISOString() : null,
       },
       articles,
+      // MOCK: to be computed by the scraper. Derived from the rendered
+      // members so every id it names has a card on the page.
+      enrichment: mockStoryEnrichment(articles, summary?.createdAt ?? null),
       totalArticleCount: members.length,
       oldestArticleAt: new Date(oldest).toISOString(),
       newestArticleAt: new Date(newest).toISOString(),
