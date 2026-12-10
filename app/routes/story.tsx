@@ -23,6 +23,7 @@ import { getBiasDistribution } from "~/utils/getBiasDistribution";
 import { collectSocialMentions } from "~/utils/socialPost";
 import { parseStoryBullets } from "~/utils/storySummary";
 import StoryPage, { type StoryPageData } from "~/components/story-page";
+import { buildMockStoryEnrichment } from "~/lib/mock/storyEnrichment";
 import { clanekCacheControl, INT4_MAX } from "~/lib/articleClusterLookup";
 import { STORY_WINDOW_DAYS } from "~/lib/services/storyRanking";
 import { resolveMergedStoryId } from "~/lib/services/storyMerge";
@@ -316,11 +317,20 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
     summary ? Date.parse(summary.createdAt) : 0,
   );
 
+  const storyTitle = cleanSeoText(summary?.title ?? story.title);
+  // MOCK: to be computed by the scraper
+  const enrichment = buildMockStoryEnrichment({
+    storyTitle,
+    bullets,
+    articles,
+    allProviders,
+  });
+
   return data(
     {
       story: {
         id: story.id,
-        title: cleanSeoText(summary?.title ?? story.title),
+        title: storyTitle,
         bullets,
         isDeveloping: Date.now() - newest < DEVELOPING_WINDOW_MS,
         publishedAt: new Date(published).toISOString(),
@@ -346,6 +356,7 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
         : null,
       images: absoluteImages(extractCarouselImages(allArticles, 3)),
       related,
+      enrichment,
     } satisfies StoryPageData,
     { headers: { "Cache-Control": clanekCacheControl(archived) } },
   );
