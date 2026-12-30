@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const findFirst = vi.fn();
 const resolveMergedStoryId = vi.fn();
+const fetchTopicStories = vi.fn();
+const kvGet = vi.fn();
+const putDeferred = vi.fn();
 
 vi.mock("~/lib/appContext", () => ({
   getAppContext: () => ({
     db: { query: { story: { findFirst } } },
-    kvCache: { get: async () => null },
+    kvCache: { get: kvGet, putDeferred },
     measurer: { time: (_label: string, fn: () => unknown) => fn() },
     cloudflare: { env: {} },
   }),
@@ -16,6 +19,11 @@ vi.mock("~/lib/services/storyMerge", () => ({
   resolveMergedStoryId: (...args: unknown[]) => resolveMergedStoryId(...args),
 }));
 
+vi.mock("~/lib/services/topicStories", () => ({
+  fetchTopicStories: (...args: unknown[]) => fetchTopicStories(...args),
+}));
+
+import { topicStoriesCacheKey } from "~/lib/kvCache/keys";
 import { loader } from "~/routes/story";
 
 type LoaderArgs = Parameters<typeof loader>[0];
@@ -74,6 +82,9 @@ const liveStory = {
 beforeEach(() => {
   findFirst.mockReset();
   resolveMergedStoryId.mockReset();
+  fetchTopicStories.mockReset().mockResolvedValue([]);
+  kvGet.mockReset().mockResolvedValue(null);
+  putDeferred.mockReset();
 });
 
 describe("story loader", () => {
@@ -195,5 +206,85 @@ describe("story loader", () => {
     expect(result.data.totalArticleCount).toBe(85);
     expect(result.data.articles.length).toBe(60);
     expect(result.data.allProviders.length).toBe(5);
+  });
+});
+
+describe("stories on the same topic", () => {
+  const topicKey = topicStoriesCacheKey(7);
+  const match = {
+    to: "/zgodba/3",
+    storyId: 3,
+    title: "Prejšnje neurje",
+    image: null,
+    numberOfArticles: 4,
+    providerCount: 3,
+    lastPublishedAt: "2026-12-01T12:00:00.000Z",
+    similarity: 0.7,
+  };
+
+  beforeEach(() => {
+    findFirst.mockResolvedValue(liveStory);
+  });
+
+  it("uses the cached matches without searching again", async () => {
+    kvGet.mockImplementation(async (key: string) =>
+      key === topicKey ? [match] : null,
+    );
+    const result = await load("7");
+    // A plain value, so the block is in the first HTML with no placeholder.
+    expect(result.data.topicStories).toEqual([match]);
+    expect(fetchTopicStories).not.toHaveBeenCalled();
+  });
+
+  it("does not search again when the last search found nothing", async () => {
+    kvGet.mockImplementation(async (key: string) =>
+      key === topicKey ? [] : null,
+    );
+    expect((await load("7")).data.topicStories).toEqual([]);
+    expect(fetchTopicStories).not.toHaveBeenCalled();
+  });
+
+  it("does not hold the page back for a search", async () => {
+    let finish: (stories: (typeof match)[]) => void = () => undefined;
+    fetchTopicStories.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+
+    const result = await load("7");
+    expect(result.data.topicStories).toBeInstanceOf(Promise);
+    expect(putDeferred).not.toHaveBeenCalled();
+
+    finish([match]);
+    expect(await result.data.topicStories).toEqual([match]);
+    expect(putDeferred).toHaveBeenCalledWith(topicKey, [match], {
+      expirationTtl: 60 * 60,
+    });
+  });
+
+  it("keeps matches for an archived story for a week", async () => {
+    findFirst.mockResolvedValue({
+      ...liveStory,
+      lastArticlePublishedAt: "2026-10-01T12:00:00.000Z",
+    });
+    await (
+      await load("7")
+    ).data.topicStories;
+    expect(putDeferred).toHaveBeenCalledWith(expect.anything(), [], {
+      expirationTtl: 7 * 24 * 60 * 60,
+    });
+  });
+
+  it("renders without matches, and caches nothing, when the search fails", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchTopicStories.mockRejectedValue(new Error("statement timeout"));
+
+    const result = await load("7");
+    expect(result.data.story.id).toBe(7);
+    expect(await result.data.topicStories).toEqual([]);
+    expect(putDeferred).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 });
