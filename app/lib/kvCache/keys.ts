@@ -41,6 +41,11 @@ export function utrinkiCacheKey(
   );
 }
 
+/** "Več o tem" on `/zgodba/:storyId`. Bump the version when `RelatedStory` changes shape. */
+export function topicStoriesCacheKey(storyId: number): CacheKey {
+  return `data:story:topic:v1:${storyId}` as CacheKey;
+}
+
 /** `/mediji` outlet landscape. Bump the version when `MediaLandscape` changes shape. */
 export const MEDIA_LANDSCAPE_CACHE_KEY = "data:media-landscape:v2" as CacheKey;
 

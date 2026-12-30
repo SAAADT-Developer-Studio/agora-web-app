@@ -16,6 +16,7 @@ import {
   selectRepresentativeSources,
   storyArticleBody,
   storyDescription,
+  type RelatedStory,
 } from "~/lib/seo/story";
 import { getAppContext } from "~/lib/appContext";
 import { extractCarouselImages } from "~/utils/extractHeroImage";
@@ -26,8 +27,13 @@ import StoryPage, { type StoryPageData } from "~/components/story-page";
 import { clanekCacheControl, INT4_MAX } from "~/lib/articleClusterLookup";
 import { STORY_WINDOW_DAYS } from "~/lib/services/storyRanking";
 import { resolveMergedStoryId } from "~/lib/services/storyMerge";
+import { fetchTopicStories } from "~/lib/services/topicStories";
 import type { ArticleType } from "~/lib/services/ranking";
-import { getCategoryCacheKey, homeCacheKey } from "~/lib/kvCache/keys";
+import {
+  getCategoryCacheKey,
+  homeCacheKey,
+  topicStoriesCacheKey,
+} from "~/lib/kvCache/keys";
 import { storyRankOrderFromEnv } from "~/lib/storyRankOrder";
 import { config } from "~/config";
 import { data, redirect } from "react-router";
@@ -37,9 +43,14 @@ const DEVELOPING_WINDOW_MS = 3 * 60 * 60 * 1000;
 
 const STORY_WINDOW_MS = STORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
-/** Other stories linked from every story: the first few beside the summary
- * ("Naslednja zgodba"), the rest under the coverage ("Več zgodb"). */
+/** Fresh stories from the category and home lists: "Več zgodb" under the
+ * coverage, and "Naslednja zgodba" when no story shares this one's topic. */
 const RELATED_STORIES = 9;
+
+/** How long "Več o tem" is kept. A live story looks for follow-ups hourly; an
+ * archived one is past the window where new stories would outrank its matches. */
+const TOPIC_TTL_SECONDS = 60 * 60;
+const TOPIC_TTL_ARCHIVED_SECONDS = 7 * 24 * 60 * 60;
 
 /** Cap rendered articles on mega-stories so HTML stays well under Googlebot's 2 MB cutoff. */
 const MAX_RENDERED_ARTICLES = 60;
@@ -288,19 +299,23 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
   // Internal links to other live stories. Read from the listing caches only:
   // a cold cache drops the block rather than slowing the story down.
   const storyRankOrder = storyRankOrderFromEnv(cloudflare.env);
-  const [categoryList, homeData] = await measurer.time("relatedStories", () =>
-    Promise.all([
-      primaryCategory
-        ? kvCache
-            .get<
-              ArticleType[]
-            >(getCategoryCacheKey(primaryCategory, storyRankOrder))
-            .catch(() => null)
-        : Promise.resolve(null),
-      kvCache
-        .get<{ home?: ArticleType[] }>(homeCacheKey(storyRankOrder))
-        .catch(() => null),
-    ]),
+  const topicKey = topicStoriesCacheKey(story.id);
+  const [categoryList, homeData, cachedTopicStories] = await measurer.time(
+    "relatedStories",
+    () =>
+      Promise.all([
+        primaryCategory
+          ? kvCache
+              .get<
+                ArticleType[]
+              >(getCategoryCacheKey(primaryCategory, storyRankOrder))
+              .catch(() => null)
+          : Promise.resolve(null),
+        kvCache
+          .get<{ home?: ArticleType[] }>(homeCacheKey(storyRankOrder))
+          .catch(() => null),
+        kvCache.get<RelatedStory[]>(topicKey).catch(() => null),
+      ]),
   );
   const related = pickRelatedStories(
     [categoryList ?? [], homeData?.home ?? []],
@@ -308,6 +323,23 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
     RELATED_STORIES,
     { diversify: true },
   );
+  // Streamed on a cache miss: a cold vector search can take a second, far
+  // longer than the rest of the page. Without it the category list steps in.
+  const topicStories =
+    cachedTopicStories ??
+    fetchTopicStories(db, story.id)
+      .then((stories) => {
+        kvCache.putDeferred(topicKey, stories, {
+          expirationTtl: archived
+            ? TOPIC_TTL_ARCHIVED_SECONDS
+            : TOPIC_TTL_SECONDS,
+        });
+        return stories;
+      })
+      .catch((error: unknown): RelatedStory[] => {
+        console.error("Topic stories failed", error);
+        return [];
+      });
 
   // A rewritten summary changes the page even without a new article.
   const modifiedAt = Math.max(
@@ -346,13 +378,17 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
         : null,
       images: absoluteImages(extractCarouselImages(allArticles, 3)),
       related,
+      topicStories,
     } satisfies StoryPageData,
     { headers: { "Cache-Control": clanekCacheControl(archived) } },
   );
 }
 
 export default function StoryRoute({ loaderData }: Route.ComponentProps) {
-  return <StoryPage data={loaderData} />;
+  // Keyed so the next story starts fresh: its streamed blocks show their
+  // placeholder instead of holding the navigation back, and the bias filter
+  // resets.
+  return <StoryPage key={loaderData.story.id} data={loaderData} />;
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

@@ -247,6 +247,8 @@ export type RelatedStory = {
   numberOfArticles: number;
   providerCount: number;
   lastPublishedAt: string | null;
+  /** Cosine similarity (0–1). Only on same-topic matches, see `topicStories.ts`. */
+  similarity?: number;
 };
 
 /**

@@ -1,9 +1,9 @@
 import type { InferSelectModel } from "drizzle-orm";
 import Autoplay from "embla-carousel-autoplay";
 import useEmblaCarousel from "embla-carousel-react";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { href, Link, useNavigate } from "react-router";
+import { Await, href, Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
   ArrowUpRight,
@@ -27,9 +27,9 @@ import { BiasDistribution } from "~/components/bias-distribution";
 import { BiasInfoTooltip } from "~/components/bias-info-tooltip";
 import {
   NextStories,
+  NextStoriesSkeleton,
   StoryMeta,
   trackRelatedStoryClick,
-  UtrinkiLink,
 } from "~/components/story-next-stories";
 import { Icon } from "~/components/icon";
 import { ProviderImage } from "~/components/provider-image";
@@ -43,6 +43,7 @@ import {
 } from "~/components/ui/tooltip";
 import type { newsProvider } from "~/drizzle/schema";
 import {
+  formatSlovenianShortDate,
   formatSlovenianSpan,
   formatSlovenianTime,
   formatSlovenianWeekdayDate,
@@ -104,14 +105,18 @@ export type StoryPageData = {
   primaryCategory: { key: CategoryKeyValue; name: string; path: string } | null;
   /** Absolute photo URLs for structured data and social cards, best first. */
   images: string[];
-  /** Other live stories, linked under the coverage. */
+  /** Fresh stories from the category and home lists. */
   related: RelatedStory[];
+  /** Stories on the same topic, best first. A promise when not cached yet. */
+  topicStories: RelatedStory[] | Promise<RelatedStory[]>;
 };
 
 type SideFilter = "all" | BiasSide;
 
-/** Related stories shown beside the summary; the rest go under the coverage. */
+/** Category stories shown beside the summary when none share the topic. */
 const NEXT_STORIES = 3;
+/** Stories in "Več zgodb". */
+const MORE_STORIES = 6;
 /** Articles the timeline shows on narrow screens before "Prikaži vse". */
 const COLLAPSED_ARTICLES = 4;
 
@@ -155,15 +160,15 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
       document.getElementById(hash.slice(1))?.scrollIntoView(),
     );
   }, []);
-  const nextStories = data.related.slice(0, NEXT_STORIES);
-  const moreStories = data.related.slice(NEXT_STORIES);
-
   const articlesById = new Map(articles.map((a) => [a.id, a]));
   const providers =
     data.allProviders?.length > 0
       ? data.allProviders
       : uniqueProviders(articles);
   const totalArticleCount = data.totalArticleCount ?? articles.length;
+  // One outlet leaves nothing to compare: its article moves up under the
+  // summary, and the bias chart and coverage timeline are left out.
+  const singleSource = providers.length === 1;
   const biasStats = data.biasDistribution ?? getBiasDistribution(articles);
   const verdict = coverageVerdict({
     leftPercent: biasStats.leftPercent,
@@ -254,8 +259,9 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
       </div>
 
       {/* lg: main column (header, hero, coverage) + sidebar. The sidebar spans
-          both rows; on narrow screens it falls between hero and coverage. */}
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+          both rows; on narrow screens it falls between hero and coverage. A
+          sidebar taller than the main column stretches the second row only. */}
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0">
           <header className="mb-5 md:mb-6">
             <h1 className="text-primary text-[1.65rem] leading-[1.15] font-bold tracking-tight text-balance first-letter:uppercase md:text-4xl lg:text-[2.6rem] lg:leading-[1.08]">
@@ -282,6 +288,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
             <KeyPoints
               bullets={story.bullets}
               articlesById={articlesById}
+              showSources={!singleSource}
               onSourceClick={showAll}
               storyId={story.id}
               storyTitle={story.title}
@@ -291,6 +298,7 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
           ) : fallbackSummaryArticle ? (
             <FallbackSummary
               article={fallbackSummaryArticle}
+              showSource={!singleSource}
               onSourceClick={showAll}
               storyId={story.id}
               storyTitle={story.title}
@@ -298,57 +306,75 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
               categoryKey={primaryCategory?.key ?? null}
             />
           ) : null}
-          <BiasStrip biasStats={biasStats} verdict={verdict} />
-          <NextStories
-            stories={nextStories}
-            storyId={story.id}
-            category={primaryCategory}
-          />
-          <div className="hidden lg:sticky lg:top-20 lg:block xl:top-32">
-            <BiasDistribution
-              biasDistribution={biasStats}
-              providers={providers}
-              verdict={verdict}
-              minRows={3}
+          {singleSource ? (
+            <SourceCard
+              articles={articles}
+              storyTitle={story.title}
+              summarizedArticleId={fallbackSummaryArticle?.id ?? null}
+              storyCategory={primaryCategory?.key ?? null}
+              mentionCounts={mentionCounts}
             />
-          </div>
+          ) : (
+            <BiasStrip biasStats={biasStats} verdict={verdict} />
+          )}
+          <WithTopicStories
+            topicStories={data.topicStories}
+            fallback={<NextStoriesSkeleton />}
+          >
+            {(topic) => (
+              <NextStories
+                stories={nextStories(topic, data.related)}
+                relation={topic.length > 0 ? "topic" : "category"}
+                storyId={story.id}
+                category={primaryCategory}
+              />
+            )}
+          </WithTopicStories>
+          {!singleSource && (
+            <div className="hidden lg:sticky lg:top-20 lg:block xl:top-32">
+              <BiasDistribution
+                biasDistribution={biasStats}
+                providers={providers}
+                verdict={verdict}
+                minRows={3}
+              />
+            </div>
+          )}
         </aside>
 
         <div className="flex min-w-0 flex-col gap-10">
           {mentions.length > 0 && (
             <SocialMentions mentions={mentions} articlesById={articlesById} />
           )}
-          <CoverageTimeline
-            articles={articles}
-            totalArticleCount={totalArticleCount}
-            storyCategory={primaryCategory?.key ?? null}
-            side={side}
-            onSideChange={setSide}
-            expanded={expanded}
-            onExpand={() => {
-              setExpanded(true);
-              window.posthog?.capture("story_timeline_expand", {
-                story_id: story.id,
-                article_count: totalArticleCount,
-                ...(primaryCategory?.key
-                  ? { story_category: primaryCategory.key }
-                  : {}),
-              });
-            }}
-            mentionCounts={mentionCounts}
-            oldestDate={oldestDate}
-            newestDate={newestDate}
-          />
+          {singleSource ? (
+            <MoreStories data={data} />
+          ) : (
+            <CoverageTimeline
+              articles={articles}
+              totalArticleCount={totalArticleCount}
+              storyCategory={primaryCategory?.key ?? null}
+              side={side}
+              onSideChange={setSide}
+              expanded={expanded}
+              onExpand={() => {
+                setExpanded(true);
+                window.posthog?.capture("story_timeline_expand", {
+                  story_id: story.id,
+                  article_count: totalArticleCount,
+                  ...(primaryCategory?.key
+                    ? { story_category: primaryCategory.key }
+                    : {}),
+                });
+              }}
+              mentionCounts={mentionCounts}
+              oldestDate={oldestDate}
+              newestDate={newestDate}
+            />
+          )}
         </div>
       </div>
 
-      {moreStories.length > 0 && (
-        <RelatedStories
-          stories={moreStories}
-          storyId={story.id}
-          category={primaryCategory}
-        />
-      )}
+      {!singleSource && <MoreStories data={data} wide />}
 
       <p className="text-primary/50 mx-auto mt-16 max-w-xl text-center text-xs leading-relaxed text-pretty">
         Vidik je to zgodbo samodejno sestavil iz {totalArticleCount}{" "}
@@ -371,20 +397,78 @@ export default function StoryPage({ data }: { data: StoryPageData }) {
   );
 }
 
+/**
+ * Renders `children` with the same-topic stories: at once when they were
+ * cached, otherwise after the page as they stream in. A failed stream counts
+ * as no matches rather than taking the page down.
+ */
+function WithTopicStories({
+  topicStories,
+  fallback,
+  children,
+}: {
+  topicStories: StoryPageData["topicStories"];
+  fallback: ReactNode;
+  children: (topic: RelatedStory[]) => ReactNode;
+}) {
+  return (
+    <Suspense fallback={fallback}>
+      <Await resolve={topicStories} errorElement={children([])}>
+        {children}
+      </Await>
+    </Suspense>
+  );
+}
+
+/** Beside the summary: the same topic, or the category when nothing matches. */
+function nextStories(topic: RelatedStory[], related: RelatedStory[]) {
+  return topic.length > 0 ? topic : related.slice(0, NEXT_STORIES);
+}
+
+/** "Več zgodb", without the stories already linked beside the summary. */
+function MoreStories({
+  data: { story, related, topicStories, primaryCategory },
+  wide = false,
+}: {
+  data: StoryPageData;
+  wide?: boolean;
+}) {
+  return (
+    <WithTopicStories topicStories={topicStories} fallback={null}>
+      {(topic) => {
+        const shown = new Set(nextStories(topic, related).map((s) => s.to));
+        return (
+          <RelatedStories
+            stories={related
+              .filter((s) => !shown.has(s.to))
+              .slice(0, MORE_STORIES)}
+            storyId={story.id}
+            category={primaryCategory}
+            wide={wide}
+          />
+        );
+      }}
+    </WithTopicStories>
+  );
+}
+
 /** Live stories from the same category (then the home feed): readers get a
  * next click, crawlers a path from every story to the fresh ones. */
 function RelatedStories({
   stories,
   storyId,
   category,
+  wide,
 }: {
   stories: RelatedStory[];
   storyId: number;
   category: StoryPageData["primaryCategory"];
+  /** Spans the page under both columns instead of sitting in the main one. */
+  wide: boolean;
 }) {
-  const utrinkiStart = stories.find((s) => s.storyId !== null)?.storyId;
+  if (stories.length === 0) return null;
   return (
-    <section aria-labelledby="related-stories" className="mt-16">
+    <section aria-labelledby="related-stories" className={cn(wide && "mt-16")}>
       <div className="border-primary/10 mb-5 flex items-baseline justify-between gap-4 border-t pt-6">
         <h2
           id="related-stories"
@@ -399,7 +483,12 @@ function RelatedStories({
           {category ? `Vse iz rubrike ${category.name}` : "Vse zgodbe"}
         </Link>
       </div>
-      <ul className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+      <ul
+        className={cn(
+          "grid gap-x-6 gap-y-5 sm:grid-cols-2",
+          wide && "lg:grid-cols-3",
+        )}
+      >
         {stories.map((related, index) => (
           <li key={related.to}>
             <Link
@@ -408,9 +497,10 @@ function RelatedStories({
               onClick={() =>
                 trackRelatedStoryClick({
                   module: "more_stories",
+                  relation: "category",
                   position: NEXT_STORIES + index,
                   fromStoryId: storyId,
-                  toStoryId: related.storyId,
+                  toStory: related,
                   fromCategory: category?.key ?? null,
                 })
               }
@@ -433,16 +523,6 @@ function RelatedStories({
           </li>
         ))}
       </ul>
-      {utrinkiStart != null && (
-        <div className="mt-8 flex justify-center">
-          <UtrinkiLink
-            storyId={utrinkiStart}
-            fromStoryId={storyId}
-            module="more_stories"
-            fromCategory={category?.key ?? null}
-          />
-        </div>
-      )}
     </section>
   );
 }
@@ -547,6 +627,7 @@ function CoverageMeta({
 function KeyPoints({
   bullets,
   articlesById,
+  showSources,
   onSourceClick,
   storyId,
   storyTitle,
@@ -555,6 +636,8 @@ function KeyPoints({
 }: {
   bullets: StoryBullet[];
   articlesById: Map<number, StoryArticle>;
+  /** Off for a single outlet, where every bullet would repeat the same name. */
+  showSources: boolean;
   onSourceClick: () => void;
   storyId: number;
   storyTitle: string;
@@ -581,13 +664,15 @@ function KeyPoints({
               <p className="text-primary text-[0.95rem] leading-snug text-pretty">
                 {bullet.text}
               </p>
-              <BulletSources
-                articles={bullet.articleIds.flatMap((id) => {
-                  const article = articlesById.get(id);
-                  return article ? [article] : [];
-                })}
-                onClick={onSourceClick}
-              />
+              {showSources && (
+                <BulletSources
+                  articles={bullet.articleIds.flatMap((id) => {
+                    const article = articlesById.get(id);
+                    return article ? [article] : [];
+                  })}
+                  onClick={onSourceClick}
+                />
+              )}
             </div>
           </li>
         ))}
@@ -611,6 +696,7 @@ function KeyPoints({
 /** Lead-article summary when no multi-article story_summary exists yet. */
 function FallbackSummary({
   article,
+  showSource,
   onSourceClick,
   storyId,
   storyTitle,
@@ -618,6 +704,7 @@ function FallbackSummary({
   categoryKey,
 }: {
   article: StoryArticle;
+  showSource: boolean;
   onSourceClick: () => void;
   storyId: number;
   storyTitle: string;
@@ -635,19 +722,21 @@ function FallbackSummary({
       <p className="text-primary text-[0.95rem] leading-snug text-pretty">
         {article.summary}
       </p>
-      <div className="mt-2.5 flex items-center gap-2">
-        <a
-          href={`#article-${article.id}`}
-          onClick={onSourceClick}
-          className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 inline-flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-[11px] font-semibold transition-colors"
-        >
-          <ProviderImage
-            provider={article.newsProvider}
-            className="size-4 rounded-full object-contain"
-          />
-          {article.newsProvider.name}
-        </a>
-      </div>
+      {showSource && (
+        <div className="mt-2.5 flex items-center gap-2">
+          <a
+            href={`#article-${article.id}`}
+            onClick={onSourceClick}
+            className="border-primary/10 bg-primary/[0.04] hover:border-electricblue/50 hover:bg-electricblue/10 text-primary/70 inline-flex items-center gap-1 rounded-full border py-0.5 pr-2 pl-0.5 text-[11px] font-semibold transition-colors"
+          >
+            <ProviderImage
+              provider={article.newsProvider}
+              className="size-4 rounded-full object-contain"
+            />
+            {article.newsProvider.name}
+          </a>
+        </div>
+      )}
       <InlineShareStrip
         storyId={storyId}
         storyTitle={storyTitle}
@@ -655,6 +744,134 @@ function FallbackSummary({
         categoryKey={categoryKey}
       />
     </section>
+  );
+}
+
+/**
+ * The one outlet covering a story, right under the summary: its newest article
+ * with a button, then any others it published on the story.
+ */
+function SourceCard({
+  articles: [lead, ...others],
+  storyTitle,
+  summarizedArticleId,
+  storyCategory,
+  mentionCounts,
+}: {
+  articles: StoryArticle[];
+  /** Often the article's own headline, which then isn't repeated here. */
+  storyTitle: string;
+  /** The article "Na kratko" already quotes, so its summary isn't repeated. */
+  summarizedArticleId: number | null;
+  storyCategory: string | null;
+  mentionCounts: Map<number, number>;
+}) {
+  const biasRating = lead.newsProvider.biasRating ?? "";
+  const linkProps = (article: StoryArticle) => ({
+    id: `article-${article.id}`,
+    href: article.url,
+    articleId: article.id,
+    outletKey: article.newsProviderKey,
+    source: "story" as const,
+    storyCategory,
+  });
+
+  return (
+    <section
+      aria-labelledby="source"
+      className="bg-surface-light text-surface-light-text rounded-lg border border-current/10 p-4 shadow-xs"
+    >
+      <h2 id="source" className="mb-3 font-bold tracking-wide uppercase">
+        Vir
+      </h2>
+      <PublisherArticleLink
+        {...linkProps(lead)}
+        className="group target:ring-electricblue/60 block scroll-mt-28 rounded-md target:ring-2 target:ring-offset-4 xl:scroll-mt-40"
+      >
+        <span className="flex items-center gap-2 text-sm">
+          <ProviderImage
+            provider={lead.newsProvider}
+            className="border-primary/10 size-6 shrink-0 rounded-full border object-contain"
+          />
+          <span className="text-primary min-w-0 truncate font-bold">
+            {lead.newsProvider.name}
+          </span>
+          <span
+            className={cn(
+              "shrink-0 rounded-sm px-1.5 py-px text-[10px] font-semibold uppercase",
+              biasKeyToColor(biasRating),
+            )}
+          >
+            {biasKeyToLabel(biasRating)}
+          </span>
+        </span>
+        {lead.title !== storyTitle && (
+          <span className="text-primary group-hover:text-link mt-2.5 line-clamp-3 leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
+            {lead.title}
+          </span>
+        )}
+        {lead.summary && lead.id !== summarizedArticleId && (
+          <span className="text-primary/65 mt-1.5 line-clamp-2 text-sm leading-relaxed text-pretty">
+            {lead.summary}
+          </span>
+        )}
+        <SourceArticleMeta
+          article={lead}
+          mentionCount={mentionCounts.get(lead.id) ?? 0}
+        />
+        <span className="bg-primary text-primary-text mt-3.5 flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-semibold transition-opacity group-hover:opacity-90">
+          Preberi celoten članek
+          <ArrowUpRight className="size-4" aria-hidden />
+        </span>
+      </PublisherArticleLink>
+
+      {others.length > 0 && (
+        <ul className="border-primary/10 mt-4 space-y-3 border-t pt-4">
+          {others.map((article) => (
+            <li key={article.id}>
+              <PublisherArticleLink
+                {...linkProps(article)}
+                className="group target:ring-electricblue/60 block scroll-mt-28 rounded-md target:ring-2 target:ring-offset-4 xl:scroll-mt-40"
+              >
+                <span className="text-primary group-hover:text-link line-clamp-2 text-sm leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
+                  {article.title}
+                </span>
+                <SourceArticleMeta
+                  article={article}
+                  mentionCount={mentionCounts.get(article.id) ?? 0}
+                />
+              </PublisherArticleLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function SourceArticleMeta({
+  article,
+  mentionCount,
+}: {
+  article: StoryArticle;
+  mentionCount: number;
+}) {
+  const publishedAt = new Date(article.publishedAt);
+  return (
+    <span className="text-primary/50 mt-1 flex flex-wrap items-center gap-x-2 text-xs">
+      <time dateTime={article.publishedAt} className="tabular-nums">
+        {formatSlovenianShortDate(publishedAt)},{" "}
+        {formatSlovenianTime(publishedAt)}
+      </time>
+      {article.author && <span className="truncate">{article.author}</span>}
+      {article.isPaywalled && <span>Plačljiv članek</span>}
+      {mentionCount > 0 && (
+        <span className="flex items-center gap-1">
+          <MessageCircle className="size-3.5" aria-hidden />
+          {mentionCount}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -1368,8 +1585,10 @@ function HeroImageCarousel({
     });
 
   if (carouselItems.length === 0) {
+    // A stand-in keeps the desktop column from looking empty. On phones it
+    // would only push the summary down.
     return (
-      <figure className="bg-muted border-primary/10 relative aspect-video overflow-hidden rounded-xl border">
+      <figure className="bg-muted border-primary/10 relative aspect-video overflow-hidden rounded-xl border max-lg:hidden">
         <img
           src={fallbackArticleImage}
           alt={title}

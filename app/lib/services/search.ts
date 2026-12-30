@@ -24,7 +24,7 @@ import { parseStoryBullets } from "~/utils/storySummary";
  */
 
 /** Predicate of both partial indexes; every story article is newer. */
-const INDEX_SINCE = "2026-09-01";
+export const ARTICLE_INDEX_SINCE = "2026-09-01";
 
 export const SEARCH_QUERY_MAX = 120;
 /** Exact matches below this trigger background semantic enrichment. */
@@ -475,7 +475,7 @@ export async function searchWordsStories(
   const tsQuery = prefixTsQuery(query);
   if (!tsQuery) return [];
 
-  const since = sql.raw(`'${INDEX_SINCE}'`);
+  const since = sql.raw(`'${ARTICLE_INDEX_SINCE}'`);
   // `+ interval '0 seconds'` prevents Postgres from choosing a backward index
   // scan on `ix_article_published_at_news_provider_key`. Computing
   // `setweight(to_tsvector(...))` in the outer query ensures we only
@@ -563,7 +563,7 @@ export async function searchSemanticStories(
   newest = false,
   limit = STORY_LIMIT,
 ): Promise<SearchResult[]> {
-  const since = sql.raw(`'${INDEX_SINCE}'`);
+  const since = sql.raw(`'${ARTICLE_INDEX_SINCE}'`);
   const vector = `[${embedding.join(",")}]`;
   const cleanExclude = excludeStoryIds.filter(
     (id) => Number.isSafeInteger(id) && id > 0,
