@@ -806,12 +806,12 @@ function SourceCard({
           </span>
         </span>
         {lead.title !== storyTitle && (
-          <span className="text-primary group-hover:text-link mt-2.5 line-clamp-3 block leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
+          <span className="text-primary group-hover:text-link mt-2.5 line-clamp-3 leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
             {lead.title}
           </span>
         )}
         {lead.summary && lead.id !== summarizedArticleId && (
-          <span className="text-primary/65 mt-1.5 line-clamp-2 block text-sm leading-relaxed text-pretty">
+          <span className="text-primary/65 mt-1.5 line-clamp-2 text-sm leading-relaxed text-pretty">
             {lead.summary}
           </span>
         )}
@@ -833,7 +833,7 @@ function SourceCard({
                 {...linkProps(article)}
                 className="group target:ring-electricblue/60 block scroll-mt-28 rounded-md target:ring-2 target:ring-offset-4 xl:scroll-mt-40"
               >
-                <span className="text-primary group-hover:text-link line-clamp-2 block text-sm leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
+                <span className="text-primary group-hover:text-link line-clamp-2 text-sm leading-snug font-semibold text-pretty transition-colors first-letter:uppercase">
                   {article.title}
                 </span>
                 <SourceArticleMeta
